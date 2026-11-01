@@ -1508,7 +1508,7 @@ export default function MavisChat() {
           </button>
         ) : (
           <button
-            onClick={sendMessage}
+            onClick={() => sendMessage()}
             disabled={!input.trim()}
             className="w-9 h-9 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary hover:bg-primary/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
             title="Send message"

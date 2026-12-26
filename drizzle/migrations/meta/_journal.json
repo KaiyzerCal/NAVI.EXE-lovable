@@ -64,6 +64,13 @@
       "when": 1798325810017,
       "tag": "0008_alive",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798326051593,
+      "tag": "0009_spar_hours",
+      "breakpoints": true
     }
   ]
 }

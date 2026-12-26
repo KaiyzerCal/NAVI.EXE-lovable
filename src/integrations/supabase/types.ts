@@ -1106,6 +1106,7 @@ export type Database = {
           challenger_score: number
           created_at: string
           ends_at: string | null
+          hours: number
           id: string
           opponent: string
           opponent_base: number
@@ -1121,6 +1122,7 @@ export type Database = {
           challenger_score?: number
           created_at?: string
           ends_at?: string | null
+          hours?: number
           id?: string
           opponent: string
           opponent_base?: number
@@ -1135,6 +1137,7 @@ export type Database = {
           challenger_score?: number
           created_at?: string
           ends_at?: string | null
+          hours?: number
           id?: string
           opponent?: string
           opponent_base?: number
@@ -2194,6 +2197,25 @@ export type Database = {
         }
         Relationships: []
       }
+      xp_grants: {
+        Row: {
+          amount: number
+          at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       xp_ledger: {
         Row: {
           day: string
@@ -2514,7 +2536,7 @@ export type Database = {
         Returns: undefined
       }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }
-      spar_xp: {
+      spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }
         Returns: number
       }

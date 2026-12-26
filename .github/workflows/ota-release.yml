@@ -66,8 +66,16 @@ jobs:
               --target "$GITHUB_SHA" --prerelease --title "Live update ${VERSION}" --notes "Automatic web bundle."
 
       - name: Publish it to the apps
+        env:
+          VERSION: ${{ steps.bundle.outputs.version }}
         run: |
           set -euo pipefail
-          out=$(curl -sS --fail-with-body -X POST https://fjkkcrmhptrzobajjsqg.supabase.co/functions/v1/publish-ota)
-          echo "$out"
-          echo "$out" | grep -qE '"published":true|already_current'
+          # GitHub can list releases a minute late, so wait until this one is live.
+          for attempt in 1 2 3 4 5 6 7 8; do
+            out=$(curl -sS --fail-with-body -X POST https://fjkkcrmhptrzobajjsqg.supabase.co/functions/v1/publish-ota)
+            echo "$out"
+            echo "$out" | grep -q "\"version\":\"${VERSION}\"" && exit 0
+            sleep 30
+          done
+          echo "The apps did not receive ${VERSION}" >&2
+          exit 1

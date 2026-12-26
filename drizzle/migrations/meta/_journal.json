@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798247634658,
+      "tag": "0000_record_ota_policies_and_messaging_realtime",
+      "breakpoints": true
+    }
+  ]
+}

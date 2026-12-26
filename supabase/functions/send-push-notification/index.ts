@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "https://esm.sh/web-push@3.6.7";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +20,12 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? "";
     const callerToken = authHeader.replace("Bearer ", "");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (!serviceRoleKey || callerToken !== serviceRoleKey) {
+    // Internal = service role key as bearer (daily-reminders), OR the managed
+    // scheduling credential, verified by the generated helper.
+    const isInternal =
+      (!!serviceRoleKey && callerToken === serviceRoleKey) ||
+      authenticateCronRequest(req) === null;
+    if (!isInternal) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

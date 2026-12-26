@@ -17,8 +17,12 @@ verify_jwt = false
 [functions.navi-extract-memories]
 verify_jwt = true
 
+# Auth is enforced inside the handler (service role key, managed scheduling
+# credential, or auth.getUser on the caller's token). The managed scheduling
+# credential is not a JWT, so the gateway check has to be off for the cron call
+# to reach the handler at all.
 [functions.navi-agent-runner]
-verify_jwt = true
+verify_jwt = false
 
 # Auth is enforced inside the handler: getAuthedUser() runs before any provider
 # call and returns 401 on its own, so the gateway check is redundant here.

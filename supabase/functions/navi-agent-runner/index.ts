@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
@@ -581,8 +582,14 @@ serve(async (req) => {
     // Service-role callers only — mirrors send-push-notification's
     // caller-token-must-equal-service-role-key gate exactly, so this never
     // resolves through the per-user auth.getUser() path below.
+    // Internal = bearer equals the service role key, OR the bearer is the
+    // managed scheduling credential (pg_cron via Lovable Cloud's managed HTTP
+    // schedule), verified by the generated authenticateCronRequest helper.
     const bearerToken = authHeader.replace("Bearer ", "");
-    if (bearerToken === SUPABASE_SERVICE_KEY) {
+    const isInternal =
+      (!!SUPABASE_SERVICE_KEY && bearerToken === SUPABASE_SERVICE_KEY) ||
+      authenticateCronRequest(req) === null;
+    if (isInternal) {
       const internalBody = await req.json().catch(() => ({}));
       if (internalBody?.action === "run_companion_chatter") {
         const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);

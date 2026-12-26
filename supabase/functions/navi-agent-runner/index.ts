@@ -435,9 +435,11 @@ async function offerMission(sb: any, partyId: string, spoke: Speaker[], dialogue
   await sb.from("navi_offers").insert(spoke.map((p) => ({ user_id: p.id, kind: "mission", from_navi: p.navi_name ?? "NAVI", party_id: partyId, title })));
 }
 
-async function runCompanionChatter(sb: any): Promise<any[]> {
-  const COOLDOWN_MS = 6 * 60 * 60 * 1000; // don't re-chatter the same group more than once per 6h
-  const MAX_GROUPS_PER_RUN = 8; // bound OpenAI cost/latency per cron tick
+// With `only`, this is someone opening the app: just their groups, one at a time,
+// and only when something has actually happened since the Navis last talked.
+async function runCompanionChatter(sb: any, only?: string): Promise<any[]> {
+  const COOLDOWN_MS = (only ? 45 : 6 * 60) * 60 * 1000; // 45 minutes on demand, 6 hours on the schedule
+  const MAX_GROUPS_PER_RUN = only ? 1 : 8; // bound OpenAI cost/latency per cron tick
   const results: any[] = [];
 
   const groups: CompanionGroup[] = [];
@@ -499,6 +501,7 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
   let generated = 0;
   for (const g of groups) {
     if (generated >= MAX_GROUPS_PER_RUN || Date.now() - started > 80_000) break;
+    if (only && !g.participantIds.includes(only)) continue;
 
     let thread: any = null;
     if (g.context_type === "friend") {
@@ -516,6 +519,18 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
     }
 
     if (thread && Date.now() - new Date(thread.last_message_at).getTime() < COOLDOWN_MS) continue;
+
+    const lastTalk = thread ? new Date(thread.last_message_at).getTime() : 0;
+    const since = new Date(Math.max(lastTalk, Date.now() - 864e5)).toISOString();
+    const { data: events } = await sb.from("navi_events").select("user_id, body")
+      .in("user_id", g.participantIds).gt("created_at", since).order("created_at", { ascending: false }).limit(12);
+    if (only && thread) {
+      if (!events?.length) continue;
+      // At most about five watched-on-demand talks a day per group.
+      const { count } = await sb.from("navi_companion_messages").select("id", { count: "exact", head: true })
+        .eq("thread_id", thread.id).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+      if ((count ?? 0) >= 30) continue;
+    }
 
     if (!thread) {
       const { data: created } = await sb.from("navi_companion_threads")
@@ -556,6 +571,9 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
         sb.from("navi_hangout_memories").select("content").eq("user_id", p.id).order("created_at", { ascending: false }).limit(8),
       ]);
       p.card = card?.content ?? "";
+      p.news = (events ?? []).filter((e: any) => e.user_id === p.id).slice(0, 2).map((e: any) => e.body);
+      const { data: rel } = await sb.from("navi_relations").select("other_id, talks, joke").eq("user_id", p.id);
+      p.relations = Object.fromEntries((rel ?? []).map((x: any) => [x.other_id, x]));
       const { data: teach } = await sb.from("navi_routines").select("title").eq("user_id", p.id).eq("teachable", true).limit(3);
       p.teaches = (teach ?? []).map((t: any) => t.title);
       p.notes = (notes ?? []).map((n: any) => n.content).reverse();
@@ -564,26 +582,35 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
     const { data: past } = await sb.from("navi_companion_messages").select("speaker_navi_name, content")
       .eq("thread_id", thread.id).order("created_at", { ascending: false }).limit(12);
 
-    const dialogue = await hangoutDialogue(speakers, mission, (past ?? []).reverse());
-    if (!dialogue) continue;
+    // Claim the group first, so two people opening the app can't start the same talk twice.
+    if (lastTalk) {
+      const { data: claimed } = await sb.from("navi_companion_threads").update({ last_message_at: new Date().toISOString() })
+        .eq("id", thread.id).eq("last_message_at", thread.last_message_at).select("id");
+      if (!claimed?.length) continue;
+    }
 
-    // Spaced timestamps, so the lines keep their order.
-    const base = Date.now();
-    await sb.from("navi_companion_messages").insert(
-      dialogue.map((line, i) => ({
-        created_at: new Date(base + i).toISOString(),
+    const dialogue = await hangoutDialogue(speakers, mission, (past ?? []).reverse(), async (line) => {
+      await sb.from("navi_companion_messages").insert({
         thread_id: thread.id,
         speaker_user_id: line.user_id,
         speaker_navi_name: line.navi_name,
         content: line.content,
-      }))
-    );
+      });
+    });
+    if (!dialogue) continue;
     await sb.from("navi_companion_threads").update({ last_message_at: new Date().toISOString() }).eq("id", thread.id);
 
     // Each Navi keeps a note, may message its operator, and may offer what it saw.
     const spoke = speakers.filter((p) => dialogue.some((l) => l.user_id === p.id));
     await Promise.all(spoke.map(async (p) => {
-      const { note, message } = await takeaway(p, dialogue);
+      const { note, message, joke } = await takeaway(p, dialogue);
+      for (const o of spoke.filter((x) => x.id !== p.id)) {
+        const known = p.relations?.[o.id];
+        await sb.from("navi_relations").upsert({
+          user_id: p.id, other_id: o.id, talks: (known?.talks ?? 0) + 1,
+          joke: joke || known?.joke || "", updated_at: new Date().toISOString(),
+        }, { onConflict: "user_id,other_id" });
+      }
       if (note) await sb.from("navi_hangout_memories").insert({ user_id: p.id, about_ids: spoke.filter((o) => o.id !== p.id).map((o) => o.id), content: note });
       // At most one message a day.
       if (message) await sb.rpc("notify_operator", { _user: p.id, _type: "NAVI", _title: `${p.navi_name ?? "NAVI"} has an idea`, _body: message, _url: "/hangout", _key: "navi-idea", _quiet: "20 hours" });
@@ -626,6 +653,7 @@ serve(async (req) => {
       const internalBody = await req.json().catch(() => ({}));
       if (internalBody?.action === "run_companion_chatter") {
         const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+        await sb.rpc("settle_spars");
         const results = await runCompanionChatter(sb);
         return new Response(JSON.stringify({ ok: true, results }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
@@ -641,6 +669,13 @@ serve(async (req) => {
     const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
     const body = await req.json();
+
+    // Opening the Net or the hangout: if something just happened, the Navis talk now.
+    if (body?.direct_action === "wake_navis") {
+      const { data: me } = await sb.from("profiles").select("ai_consent_at").eq("id", user.id).maybeSingle();
+      const results = me?.ai_consent_at && hasProvider() ? await runCompanionChatter(sb, user.id) : [];
+      return new Response(JSON.stringify({ ok: true, talked: results.length }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const { data: callerProfile } = await sb.from("profiles").select("composio_enabled").eq("id", user.id).maybeSingle();
     const composioEnabled = !!(callerProfile as any)?.composio_enabled;

@@ -40,6 +40,7 @@ const QuestsPage = lazy(() => import("./pages/QuestsPage"));
 const JournalPage = lazy(() => import("./pages/JournalPage"));
 const StatsPage = lazy(() => import("./pages/StatsPage"));
 const PartyPage = lazy(() => import("./pages/PartyPage"));
+const NetPage = lazy(() => import("./pages/NetPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const UpgradePage = lazy(() => import("./pages/UpgradePage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
@@ -279,6 +280,7 @@ function AppShell() {
           <Route path="/character" element={<CharacterPage />} />
           <Route path="/quests" element={<QuestsPage />} />
           <Route path="/party" element={<PartyPage />} />
+          <Route path="/net" element={<NetPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/games" element={<GamesPage />} />

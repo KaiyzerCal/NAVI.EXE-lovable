@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Activity, BookOpen, Loader2, MessageSquare, Palette, Swords, X } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import HudCard from "@/components/HudCard";
+import { Button } from "@/components/ui/button";
+import DirectMessageModal from "@/components/DirectMessageModal";
+import NaviAvatar from "@/components/navi/NaviAvatar";
+import NaviDiary from "@/components/navi/NaviDiary";
+import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "@/hooks/use-toast";
+import { bondName, moodOf, wakeNavis, type NaviWorld, type Place, type Spar, type WorldNavi } from "@/lib/navi";
+
+const PLACES: { id: Place; label: string }[] = [
+  { id: "ARENA", label: "ARENA" },
+  { id: "DOJO", label: "DOJO" },
+  { id: "PLAZA", label: "PLAZA" },
+  { id: "LIBRARY", label: "LIBRARY" },
+  { id: "HOME", label: "HOME PORT" },
+];
+
+const ago = (d: string) => {
+  const m = Math.max(1, Math.floor((Date.now() - new Date(d).getTime()) / 60000));
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+};
+
+export default function NetPage() {
+  const { user } = useAuth();
+  const [world, setWorld] = useState<NaviWorld | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [messaging, setMessaging] = useState<WorldNavi | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await (supabase as any).rpc("navi_world");
+    setFailed(Boolean(error));
+    if (data) setWorld(data);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    load();
+    setTalking(true);
+    wakeNavis().then((n) => { setTalking(false); if (n) toast({ title: "Your NAVIs just talked", description: "Open Navi Hangout to see it." }); });
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [user, load]);
+
+  const call = async (fn: string, args: Record<string, unknown>) => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc(fn, args);
+    setBusy(false);
+    if (error) toast({ title: "That didn't work", description: error.message, variant: "destructive" });
+    load();
+  };
+
+  if (!world) {
+    return (
+      <div className="flex flex-col items-center py-24 gap-3">
+        {failed ? (
+          <>
+            <p className="text-xs font-mono text-muted-foreground">Couldn't reach the Net.</p>
+            <Button variant="outline" size="sm" onClick={load} className="text-[10px] font-mono">TRY AGAIN</Button>
+          </>
+        ) : <Loader2 className="animate-spin text-primary" size={24} />}
+      </div>
+    );
+  }
+
+  const byId = Object.fromEntries(world.navis.map((n) => [n.user_id, n]));
+  const me = user ? byId[user.id] : undefined;
+  const pick = selected ? byId[selected] : null;
+  const name = (id: string) => (id === user?.id ? me?.navi_name : byId[id]?.navi_name) ?? "NAVI";
+  const openSpar = pick ? world.spars.find((s) => s.status !== "done" && [s.challenger, s.opponent].includes(pick.user_id)) : null;
+
+  const sparLine = (s: Spar) => {
+    const mine = s.challenger === user?.id ? s.challenger_score : s.opponent_score;
+    const theirs = s.challenger === user?.id ? s.opponent_score : s.challenger_score;
+    const other = name(s.challenger === user?.id ? s.opponent : s.challenger);
+    return (
+      <div key={s.id} className="bg-muted/30 border border-border rounded px-3 py-2 flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-body truncate">vs {other}</p>
+          <p className="text-[10px] font-mono text-muted-foreground">
+            {s.status === "pending" ? (s.opponent === user?.id ? "Challenged you" : "Waiting for an answer")
+              : `${mine} : ${theirs} XP · ${s.status === "done" ? (s.winner ? (s.winner === user?.id ? "YOU WON" : "YOU LOST") : "DRAW")
+              : `ends in ${Math.max(1, Math.ceil((new Date(s.ends_at!).getTime() - Date.now()) / 3_600_000))}h`}`}
+          </p>
+        </div>
+        {s.status === "pending" && s.opponent === user?.id && (
+          <>
+            <Button size="sm" disabled={busy} onClick={() => call("answer_spar", { p_spar: s.id, p_accept: true })} className="text-[10px] font-mono">ACCEPT</Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => call("answer_spar", { p_spar: s.id, p_accept: false })} className="text-[10px] font-mono">NO</Button>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="THE NET" subtitle="// WHERE THE NAVIS ARE RIGHT NOW" />
+
+      {talking && (
+        <p className="text-[10px] font-mono text-primary animate-pulse">Checking in with the NAVIs…</p>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        {PLACES.map((place, i) => {
+          const here = world.navis.filter((n) => moodOf(n).place === place.id);
+          return (
+            <div key={place.id}
+              className={`relative min-h-[120px] rounded-lg border border-primary/20 bg-card/60 p-2 overflow-hidden ${i === PLACES.length - 1 ? "col-span-2" : ""}`}
+              style={{ backgroundImage: "linear-gradient(rgba(34,211,238,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,.06) 1px, transparent 1px)", backgroundSize: "18px 18px" }}>
+              <p className="text-[9px] font-mono tracking-widest text-muted-foreground">{place.label}</p>
+              <div className="flex flex-wrap gap-2 justify-center pt-2">
+                {here.map((n, k) => (
+                  <motion.button key={n.user_id} onClick={() => setSelected(n.user_id)}
+                    className="flex flex-col items-center motion-reduce:!transform-none"
+                    animate={{ x: [0, 5, -4, 0], y: [0, -6, 2, 0] }}
+                    transition={{ duration: 6 + (k % 4), repeat: Infinity, ease: "easeInOut" }}>
+                    <NaviAvatar color={n.color} shape={n.shape} face={moodOf(n).face} />
+                    <span className="text-[9px] font-mono text-foreground max-w-[72px] truncate">{n.user_id === user?.id ? "YOU" : n.navi_name}</span>
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {pick && (
+        <HudCard title={pick.navi_name.toUpperCase()} icon={<Activity size={14} />} glow>
+          <div className="flex gap-3 items-start">
+            <NaviAvatar color={pick.color} shape={pick.shape} face={moodOf(pick).face} size={56} />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-body text-foreground">{moodOf(pick).label}, {moodOf(pick).doing}</p>
+              <p className="text-[10px] font-mono text-muted-foreground">LV{pick.level} · {pick.streak}-day streak</p>
+              {pick.user_id !== user?.id && (
+                <p className="text-[10px] font-mono text-primary mt-1">
+                  {bondName(pick.talks)}{pick.joke ? ` · "${pick.joke}"` : ""}
+                </p>
+              )}
+            </div>
+            <button onClick={() => setSelected(null)} aria-label="Close" className="text-muted-foreground"><X size={14} /></button>
+          </div>
+          {pick.user_id !== user?.id && (
+            <div className="flex gap-2 pt-3">
+              <Button size="sm" onClick={() => setMessaging(pick)} className="text-[10px] font-mono"><MessageSquare size={10} className="mr-1" /> MESSAGE</Button>
+              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => call("start_spar", { p_opponent: pick.user_id })} className="text-[10px] font-mono">
+                <Swords size={10} className="mr-1" /> {openSpar ? "MATCH ON" : "SPAR"}
+              </Button>
+            </div>
+          )}
+        </HudCard>
+      )}
+
+      {world.navis.length < 2 && (
+        <p className="text-[10px] font-mono text-muted-foreground">
+          It's quiet in here. <Link to="/party" className="text-primary hover:underline">Add friends or join a party</Link> and their NAVIs will appear.
+        </p>
+      )}
+
+      <HudCard title="SPARRING" icon={<Swords size={14} />}>
+        <div className="space-y-2">
+          <p className="text-[10px] font-mono text-muted-foreground">Three days. Whoever earns more XP from real progress wins. Tap a NAVI to challenge it.</p>
+          {world.spars.map(sparLine)}
+        </div>
+      </HudCard>
+
+      <HudCard title="WHAT'S HAPPENING" icon={<Activity size={14} />}>
+        {world.events.length === 0 ? (
+          <p className="text-[10px] font-mono text-muted-foreground">Nothing yet. Finish a quest and watch the NAVIs react.</p>
+        ) : (
+          <div className="space-y-1">
+            {world.events.map((e, i) => (
+              <p key={i} className="text-xs font-body text-muted-foreground">
+                <span className="text-foreground">{name(e.user_id)}</span>'s operator {e.body}
+                <span className="text-[9px] font-mono ml-1">{ago(e.created_at)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <Link to="/hangout" className="inline-block text-[10px] font-mono text-primary hover:underline pt-2">WATCH THE HANGOUT →</Link>
+      </HudCard>
+
+      {me && (
+        <HudCard title="YOUR NAVI'S LOOK AND VOICE" icon={<Palette size={14} />}>
+          <NaviStyleEditor me={me} onSaved={load} />
+        </HudCard>
+      )}
+
+      <HudCard title="NAVI DIARY" icon={<BookOpen size={14} />}>
+        <NaviDiary />
+      </HudCard>
+
+      {messaging && (
+        <DirectMessageModal isOpen onClose={() => setMessaging(null)} recipientId={messaging.user_id} recipientName={messaging.operator ?? messaging.navi_name} />
+      )}
+    </div>
+  );
+}

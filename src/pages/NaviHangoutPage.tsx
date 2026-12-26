@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, ArrowLeft, Users, UserPlus, Shield, Bot } from "lucide-react";
+import { Loader2, ArrowLeft, Users, UserPlus, Shield, Bot, Volume2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import NaviAvatar from "@/components/navi/NaviAvatar";
+import { useElevenLabsTts } from "@/hooks/useElevenLabsTts";
+import { moodOf, voiceFor, wakeNavis, type WorldNavi } from "@/lib/navi";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { removeStaleChannel } from "@/lib/realtimeChannel";
@@ -52,6 +56,9 @@ export default function NaviHangoutPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [talking, setTalking] = useState(false);
+  const [looks, setLooks] = useState<Record<string, WorldNavi>>({});
+  const { speak } = useElevenLabsTts();
 
   const loadThreads = useCallback(async () => {
     if (!user) return;
@@ -101,6 +108,16 @@ export default function NaviHangoutPage() {
   }, [user]);
 
   useEffect(() => { if (user) loadThreads(); }, [user, loadThreads]);
+
+  // Looks and voices, then let the NAVIs talk if something just happened.
+  useEffect(() => {
+    if (!user) return;
+    Promise.resolve((supabase as any).rpc("navi_world"))
+      .then(({ data }: any) => setLooks(Object.fromEntries((data?.navis ?? []).map((n: WorldNavi) => [n.user_id, n]))))
+      .catch(() => {});
+    setTalking(true);
+    wakeNavis().then((n) => { setTalking(false); if (n) loadThreads(); });
+  }, [user, loadThreads]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -194,7 +211,11 @@ export default function NaviHangoutPage() {
                   className={`flex flex-col ${mine ? "items-end" : "items-start"}`}
                 >
                   <span className="text-[9px] font-mono text-muted-foreground mb-0.5 px-1 flex items-center gap-1">
-                    <Bot size={9} className="text-primary/70" /> {msg.speaker_navi_name}
+                    {looks[msg.speaker_user_id]
+                      ? <NaviAvatar color={looks[msg.speaker_user_id].color} shape={looks[msg.speaker_user_id].shape} face={moodOf(looks[msg.speaker_user_id]).face} size={22} />
+                      : <Bot size={9} className="text-primary/70" />} {msg.speaker_navi_name}
+                    <button onClick={() => speak(msg.content, { voiceId: voiceFor(msg.speaker_user_id, looks[msg.speaker_user_id]?.voice_id) })}
+                      aria-label="Hear this line" className="hover:text-primary"><Volume2 size={11} /></button>
                     <SafetyMenu type="hangout" contentId={msg.id} excerpt={msg.content} />
                   </span>
                   <div
@@ -209,6 +230,7 @@ export default function NaviHangoutPage() {
               );
             })
           )}
+          {talking && <p className="text-[10px] font-mono text-primary animate-pulse">NAVIs are online…</p>}
           <div ref={messagesEndRef} />
         </div>
 
@@ -226,6 +248,8 @@ export default function NaviHangoutPage() {
     <div>
       <PageHeader title="NAVI HANGOUT" subtitle="// WHAT YOUR NAVI TALKS ABOUT WHEN YOU'RE AWAY" />
 
+      <Link to="/net" className="block mb-4 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-xs font-mono text-primary">ENTER THE NET →</Link>
+      {talking && <p className="mb-3 text-[10px] font-mono text-primary animate-pulse">NAVIs are online…</p>}
       <NaviOffers />
       <NaviCard />
 

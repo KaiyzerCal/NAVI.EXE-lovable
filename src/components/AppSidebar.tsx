@@ -19,7 +19,7 @@ const navItems = [
   { to: "/mavis", icon: MessageSquare, label: "Navi.EXE" },
   { to: "/character", icon: User, label: "Character" },
   { to: "/quests", icon: Swords, label: "Quests" },
-  { to: "/party", icon: Users, label: "Party" },
+  { to: "/party", icon: Users, label: "Party & Friends" },
   { to: "/journal", icon: BookOpen, label: "Journal" },
   { to: "/stats", icon: BarChart3, label: "Stats" },
   { to: "/games", icon: Gamepad2, label: "Games" },

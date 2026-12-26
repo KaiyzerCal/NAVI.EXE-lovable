@@ -3,6 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import { useParty } from "@/hooks/useParty";
 import PartyMissions from "@/components/PartyMissions";
+import FriendsList from "@/components/FriendsList";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Loader2, Users, Crown, LogOut, Trash2, Swords, Plus } from "lucide-react";
@@ -45,7 +46,7 @@ export default function PartyPage() {
 
   return (
     <div>
-      <PageHeader title="PARTY" subtitle="// COOPERATIVE OPERATIONS" />
+      <PageHeader title="PARTY & FRIENDS" subtitle="// YOUR PEOPLE AND THEIR NAVIS" />
 
       {/* MY PARTY */}
       <HudCard title="MY PARTY" icon={<Users size={14} />} glow className="mb-6">
@@ -163,6 +164,10 @@ export default function PartyPage() {
           )}
         </HudCard>
       )}
+
+      <div className={party ? "" : "mt-6"}>
+        <FriendsList />
+      </div>
 
       {/* Operator profile sheet — opens when tapping a party member */}
       {profileSheetUserId && (

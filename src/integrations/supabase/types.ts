@@ -1271,8 +1271,10 @@ export type Database = {
           personality_engagement_score: number
           quests_completed: number
           streak_freeze_count: number
+          streak_last_date: string | null
           subclass: string | null
           subscription_tier: string
+          timezone: string | null
           updated_at: string
           user_navi_description: string | null
           username: string | null
@@ -1316,8 +1318,10 @@ export type Database = {
           personality_engagement_score?: number
           quests_completed?: number
           streak_freeze_count?: number
+          streak_last_date?: string | null
           subclass?: string | null
           subscription_tier?: string
+          timezone?: string | null
           updated_at?: string
           user_navi_description?: string | null
           username?: string | null
@@ -1360,8 +1364,10 @@ export type Database = {
           personality_engagement_score?: number
           quests_completed?: number
           streak_freeze_count?: number
+          streak_last_date?: string | null
           subclass?: string | null
           subscription_tier?: string
+          timezone?: string | null
           updated_at?: string
           user_navi_description?: string | null
           username?: string | null
@@ -1477,6 +1483,7 @@ export type Database = {
           loot_description: string
           name: string
           progress: number
+          source: string | null
           total: number
           type: string
           updated_at: string
@@ -1497,6 +1504,7 @@ export type Database = {
           loot_description?: string
           name: string
           progress?: number
+          source?: string | null
           total?: number
           type?: string
           updated_at?: string
@@ -1516,6 +1524,7 @@ export type Database = {
           loot_description?: string
           name?: string
           progress?: number
+          source?: string | null
           total?: number
           type?: string
           updated_at?: string
@@ -1553,6 +1562,34 @@ export type Database = {
           },
         ]
       }
+      reminders: {
+        Row: {
+          created_at: string
+          due_at: string
+          id: string
+          sent_at: string | null
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          due_at: string
+          id?: string
+          sent_at?: string | null
+          text: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          due_at?: string
+          id?: string
+          sent_at?: string | null
+          text?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       reported_content: {
         Row: {
           action_taken: string | null
@@ -1584,6 +1621,25 @@ export type Database = {
           reason?: string | null
           reporter_id?: string
           reviewed?: boolean
+        }
+        Relationships: []
+      }
+      rhythm_log: {
+        Row: {
+          day: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          kind?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1837,6 +1893,31 @@ export type Database = {
         }
         Relationships: []
       }
+      xp_ledger: {
+        Row: {
+          day: string
+          game_xp: number
+          quest_rewards: number
+          user_id: string
+          xp: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          game_xp?: number
+          quest_rewards?: number
+          user_id: string
+          xp?: number
+        }
+        Update: {
+          day?: string
+          game_xp?: number
+          quest_rewards?: number
+          user_id?: string
+          xp?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       public_profiles: {
@@ -1937,6 +2018,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_reminder: {
+        Args: { p_text: string; p_user_id?: string; p_when: string }
+        Returns: string
+      }
       award_streak_freeze_if_eligible: {
         Args: { _user_id: string }
         Returns: {
@@ -1948,6 +2033,8 @@ export type Database = {
         Args: { _amount: number; _user_id?: string }
         Returns: number
       }
+      bump_bond: { Args: { _stat: string; _user: string }; Returns: undefined }
+      bump_streak: { Args: { _user: string }; Returns: undefined }
       can_join_guild: {
         Args: { _guild_id: string; _role: string; _user_id: string }
         Returns: boolean
@@ -1956,9 +2043,27 @@ export type Database = {
         Args: { _party_id: string; _role: string; _user_id: string }
         Returns: boolean
       }
+      challenge_scores: {
+        Args: { p_post_id: string }
+        Returns: {
+          challenged: number
+          challenger: number
+        }[]
+      }
+      challenge_stat: {
+        Args: { _type: string; _user: string }
+        Returns: number
+      }
       check_in_party_mission: {
         Args: { p_mission_id: string; p_note?: string }
         Returns: boolean
+      }
+      claim_rhythm: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          kind: string
+          user_id: string
+        }[]
       }
       claim_season_reward: { Args: { p_tier: number }; Returns: number[] }
       complete_party_quest: { Args: { p_party_id: string }; Returns: undefined }
@@ -1972,6 +2077,10 @@ export type Database = {
       }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
+      finish_challenges: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       finish_party_mission: { Args: { p_mission_id: string }; Returns: number }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
@@ -2017,9 +2126,15 @@ export type Database = {
         Returns: undefined
       }
       operator_name: { Args: { _user: string }; Returns: string }
+      operator_today: { Args: { _user: string }; Returns: string }
+      operator_tz: { Args: { _user: string }; Returns: string }
       pay_party_mission: { Args: { _mission_id: string }; Returns: number }
       purchase_quest_pack: { Args: { p_pack_id: string }; Returns: undefined }
       purchase_shop_item: { Args: { p_item_id: string }; Returns: undefined }
+      reset_broken_streaks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       respond_to_challenge: {
         Args: { p_accept: boolean; p_post_id: string }
         Returns: undefined
@@ -2077,6 +2192,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      send_due_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }
       unlock_my_achievements: {

@@ -1,3 +1,4 @@
+import { buildSkillSystemPromptAddition } from "../_shared/naviSkillUnlocks.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
@@ -161,6 +162,39 @@ type NaviAction = { type: string; params: Record<string, unknown> };
 // ── OpenAI function schemas for action extraction ─────────────────────────
 
 const NAVI_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "create_achievement",
+      description: "Add a custom achievement for the operator",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          description: { type: "string" },
+          unlocked: { type: "boolean", description: "True only if the operator has already earned it" },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_achievement",
+      description: "Rename, re-describe or unlock a custom achievement (never a built-in one)",
+      parameters: {
+        type: "object",
+        properties: {
+          achievement_id: { type: "string" },
+          name: { type: "string" },
+          description: { type: "string" },
+          unlocked: { type: "boolean" },
+        },
+        required: ["achievement_id"],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -912,7 +946,7 @@ function buildSystemPrompt(ctx: any, webSearchResults: string, semanticMemories:
   if (ctx.achievements && ctx.achievements.length > 0) {
     appState += "\n[ACHIEVEMENTS]\n";
     for (const a of ctx.achievements) {
-      appState += `- ${a.name} — ${a.unlocked ? "UNLOCKED" : "LOCKED"}\n`;
+      appState += `- ${a.name} — ${a.unlocked ? "UNLOCKED" : "LOCKED"}${a.source === "navi" ? ` — yours to edit — ID: ${a.id}` : ""}\n`;
     }
   }
   if (ctx.media && ctx.media.length > 0) {
@@ -1046,6 +1080,8 @@ ABOUT YOU:
 
 EVOLUTION (Level ${level}):
 ${evolutionState}
+
+${buildSkillSystemPromptAddition(level)}
 
 PERSONALITY — ${personality}:
 ${personalityDesc}

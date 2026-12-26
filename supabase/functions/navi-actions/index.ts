@@ -391,6 +391,40 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
       return;
     }
 
+    // Only achievements NAVI made (source "navi") can be edited. Built-in ones
+    // unlock from real activity, and none of these award XP.
+    case "create_achievement": {
+      const name = String(params.name ?? "").trim().slice(0, 80);
+      if (!name) return;
+      const { count } = await sb.from("achievements").select("id", { count: "exact", head: true })
+        .eq("user_id", userId).eq("source", "navi");
+      if ((count ?? 0) >= 50) return;
+      const unlocked = params.unlocked === true;
+      const { error } = await sb.from("achievements").insert({
+        user_id: userId, name, description: String(params.description ?? "").slice(0, 280),
+        category: "custom", source: "navi", xp: 0, unlocked,
+        unlocked_at: unlocked ? new Date().toISOString() : null,
+      });
+      if (error) throw error;
+      return;
+    }
+
+    case "update_achievement": {
+      if (!params.achievement_id) return;
+      const updates: Record<string, unknown> = {};
+      if (params.name) updates.name = String(params.name).slice(0, 80);
+      if (params.description !== undefined) updates.description = String(params.description).slice(0, 280);
+      if (typeof params.unlocked === "boolean") {
+        updates.unlocked = params.unlocked;
+        updates.unlocked_at = params.unlocked ? new Date().toISOString() : null;
+      }
+      if (Object.keys(updates).length === 0) return;
+      const { error } = await sb.from("achievements").update(updates)
+        .eq("id", String(params.achievement_id)).eq("user_id", userId).eq("source", "navi");
+      if (error) throw error;
+      return;
+    }
+
     case "use_streak_freeze": {
       const { data: p, error: pe } = await sb.from("profiles")
         .select("streak_freeze_count, current_streak")

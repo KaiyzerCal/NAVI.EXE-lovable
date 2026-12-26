@@ -35,3 +35,12 @@ verify_jwt = false
 # actually see, which is otherwise unknowable without Lovable log access.
 [functions.navi-chat]
 verify_jwt = false
+
+# Called by a database trigger with only a message id; the function checks the
+# stored row itself and pushes each message at most once.
+[functions.push-new-message]
+verify_jwt = false
+
+# Takes no input and only mirrors this repository's own release.
+[functions.publish-ota]
+verify_jwt = false

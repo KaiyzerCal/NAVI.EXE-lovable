@@ -1,101 +1,52 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
-import { Trophy, Lock, Check, Star, Calendar, Zap, Coins } from "lucide-react";
+import { Trophy, Check, Calendar, Zap, Coins } from "lucide-react";
 import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
-
-const SEASON_END = new Date("2026-08-16");
-const SEASON_XP_CAP = 3000;
-const XP_PER_TIER = 100;
-const TOTAL_TIERS = 30;
-
-const CLAIMED_KEY = "navi_season1_claimed";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { SEASON, SEASON_NAME, SEASON_END, SEASON_END_LABEL, SEASON_XP_CAP, SEASON_REWARDS, XP_PER_TIER, TOTAL_TIERS, seasonTier, type RewardKind } from "@/lib/season";
 
 function daysLeft(): number {
   return Math.max(0, Math.ceil((SEASON_END.getTime() - Date.now()) / 86400000));
 }
 
-interface Reward {
-  tier: number;
-  name: string;
-  type: "xp" | "codex" | "cali" | "title" | "badge";
-  value: string | number;
-  isPremium: boolean;
-}
-
-const FREE_REWARDS: Reward[] = [
-  { tier: 1,  name: "+50 XP",         type: "xp",    value: 50,                   isPremium: false },
-  { tier: 2,  name: "+25 CP",          type: "codex", value: 25,                   isPremium: false },
-  { tier: 3,  name: "+50 XP",         type: "xp",    value: 50,                   isPremium: false },
-  { tier: 4,  name: "+25 CP",          type: "codex", value: 25,                   isPremium: false },
-  { tier: 5,  name: "+100 CP",         type: "codex", value: 100,                  isPremium: false },
-  { tier: 6,  name: "+75 XP",         type: "xp",    value: 75,                   isPremium: false },
-  { tier: 7,  name: "+25 CP",          type: "codex", value: 25,                   isPremium: false },
-  { tier: 8,  name: "+75 XP",         type: "xp",    value: 75,                   isPremium: false },
-  { tier: 9,  name: "+50 CP",          type: "codex", value: 50,                   isPremium: false },
-  { tier: 10, name: "Title: Awakened", type: "title", value: "Awakened",           isPremium: false },
-  { tier: 11, name: "+100 XP",        type: "xp",    value: 100,                  isPremium: false },
-  { tier: 12, name: "+50 CP",          type: "codex", value: 50,                   isPremium: false },
-  { tier: 13, name: "+100 XP",        type: "xp",    value: 100,                  isPremium: false },
-  { tier: 14, name: "+75 CP",          type: "codex", value: 75,                   isPremium: false },
-  { tier: 15, name: "+200 CP",         type: "codex", value: 200,                  isPremium: false },
-  { tier: 16, name: "+100 XP",        type: "xp",    value: 100,                  isPremium: false },
-  { tier: 17, name: "+75 CP",          type: "codex", value: 75,                   isPremium: false },
-  { tier: 18, name: "+150 XP",        type: "xp",    value: 150,                  isPremium: false },
-  { tier: 19, name: "+100 CP",         type: "codex", value: 100,                  isPremium: false },
-  { tier: 20, name: "Title: Veteran",  type: "title", value: "Digital Veteran",    isPremium: false },
-  { tier: 21, name: "+150 XP",        type: "xp",    value: 150,                  isPremium: false },
-  { tier: 22, name: "+100 CP",         type: "codex", value: 100,                  isPremium: false },
-  { tier: 23, name: "+200 XP",        type: "xp",    value: 200,                  isPremium: false },
-  { tier: 24, name: "+150 CP",         type: "codex", value: 150,                  isPremium: false },
-  { tier: 25, name: "+300 CP",         type: "codex", value: 300,                  isPremium: false },
-  { tier: 26, name: "+200 XP",        type: "xp",    value: 200,                  isPremium: false },
-  { tier: 27, name: "+200 CP",         type: "codex", value: 200,                  isPremium: false },
-  { tier: 28, name: "+300 XP",        type: "xp",    value: 300,                  isPremium: false },
-  { tier: 29, name: "+300 CP",         type: "codex", value: 300,                  isPremium: false },
-  { tier: 30, name: "Title: Legend",   type: "title", value: "Season 1 Legend",    isPremium: false },
-];
-
-const PREMIUM_REWARDS: Reward[] = [
-  { tier: 1,  name: "5 CC",            type: "cali",  value: 5,                    isPremium: true },
-  { tier: 3,  name: "5 CC",            type: "cali",  value: 5,                    isPremium: true },
-  { tier: 5,  name: "10 CC",           type: "cali",  value: 10,                   isPremium: true },
-  { tier: 8,  name: "5 CC",            type: "cali",  value: 5,                    isPremium: true },
-  { tier: 10, name: "10 CC",           type: "cali",  value: 10,                   isPremium: true },
-  { tier: 13, name: "Badge: Pioneer",  type: "badge", value: "Season Pioneer",     isPremium: true },
-  { tier: 15, name: "15 CC",           type: "cali",  value: 15,                   isPremium: true },
-  { tier: 18, name: "10 CC",           type: "cali",  value: 10,                   isPremium: true },
-  { tier: 20, name: "AXIOM Skin",      type: "badge", value: "AXIOM Elite Shard",  isPremium: true },
-  { tier: 25, name: "15 CC",           type: "cali",  value: 15,                   isPremium: true },
-  { tier: 30, name: "20 CC + Champion",type: "cali",  value: 20,                   isPremium: true },
-];
-
-const REWARD_ICONS: Record<Reward["type"], React.ReactNode> = {
+const REWARD_ICONS: Record<RewardKind, React.ReactNode> = {
   xp:    <Zap size={10} className="text-primary" />,
   codex: <Zap size={10} className="text-primary" />,
   cali:  <Coins size={10} className="text-accent" />,
-  title: <Star size={10} className="text-neon-purple" />,
-  badge: <Trophy size={10} className="text-neon-amber" />,
 };
 
 export default function SeasonPage() {
-  const { profile } = useAppData();
-  const [claimed, setClaimed] = useState<Set<number>>(() => {
-    try { return new Set(JSON.parse(localStorage.getItem(CLAIMED_KEY) ?? "[]")); } catch { return new Set(); }
-  });
+  const { profile, refetchProfile } = useAppData();
+  const { user } = useAuth();
+  const [progressRow, setProgressRow] = useState<{ baseline_xp: number; claimed: number[] } | null>(null);
+  const [claiming, setClaiming] = useState<number | null>(null);
 
-  const seasonXp = Math.min((profile.xp_total ?? 0), SEASON_XP_CAP);
-  const currentTier = Math.min(TOTAL_TIERS, Math.floor(seasonXp / XP_PER_TIER) + 1);
+  const load = useCallback(async () => {
+    if (!user) return;
+    const { data } = await (supabase as any)
+      .from("season_progress").select("baseline_xp, claimed").eq("user_id", user.id).eq("season", SEASON).maybeSingle();
+    setProgressRow(data ?? { baseline_xp: 0, claimed: [] });
+  }, [user]);
+  useEffect(() => { load(); }, [load]);
+
+  const claimed = new Set(progressRow?.claimed ?? []);
+  const seasonXp = progressRow ? Math.min(Math.max(0, (profile.xp_total ?? 0) - progressRow.baseline_xp), SEASON_XP_CAP) : 0;
+  const currentTier = seasonTier(seasonXp);
   const tierXp = seasonXp % XP_PER_TIER;
   const progress = Math.round((tierXp / XP_PER_TIER) * 100);
+  const open = daysLeft() > 0;
 
-  const claimReward = (tier: number, reward: Reward) => {
-    const next = new Set(claimed).add(tier);
-    setClaimed(next);
-    localStorage.setItem(CLAIMED_KEY, JSON.stringify([...next]));
-    toast({ title: `Tier ${tier} claimed!`, description: `Reward: ${reward.name}` });
+  const claimReward = async (tier: number, name: string) => {
+    setClaiming(tier);
+    const { error } = await (supabase as any).rpc("claim_season_reward", { p_tier: tier });
+    if (error) toast({ title: "Could not claim", description: error.message, variant: "destructive" });
+    else toast({ title: `Tier ${tier} claimed!`, description: `Reward added: ${name}` });
+    await Promise.all([load(), refetchProfile()]);
+    setClaiming(null);
   };
 
   const TIER_COLORS: Record<number, string> = {};
@@ -103,15 +54,15 @@ export default function SeasonPage() {
 
   return (
     <div>
-      <PageHeader title="SEASON 1" subtitle="// DIGITAL AWAKENING" />
+      <PageHeader title="SEASON 2" subtitle={`// ${SEASON_NAME}`} />
 
       {/* Header Card */}
       <div className="relative mb-6 rounded-lg border border-primary/30 bg-gradient-to-r from-primary/5 via-card to-secondary/5 p-5 overflow-hidden">
         <div className="absolute inset-0 opacity-5 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary via-transparent to-secondary" />
         <div className="relative flex items-start justify-between flex-wrap gap-4">
           <div>
-            <h2 className="font-display text-2xl font-bold text-primary text-glow-cyan">DIGITAL AWAKENING</h2>
-            <p className="text-xs font-mono text-muted-foreground mt-1">Season 1 · Ends August 16, 2026</p>
+            <h2 className="font-display text-2xl font-bold text-primary text-glow-cyan">{SEASON_NAME}</h2>
+            <p className="text-xs font-mono text-muted-foreground mt-1">Season {SEASON} · Ends {SEASON_END_LABEL}</p>
             <div className="flex items-center gap-2 mt-2">
               <Calendar size={12} className="text-muted-foreground" />
               <span className="text-xs font-mono text-neon-amber font-bold">{daysLeft()} days remaining</span>
@@ -141,24 +92,13 @@ export default function SeasonPage() {
         <div className="overflow-x-auto pb-2">
           <div className="flex gap-3 min-w-max">
             {Array.from({ length: TOTAL_TIERS }, (_, i) => i + 1).map(tier => {
-              const freeReward = FREE_REWARDS.find(r => r.tier === tier);
-              const premReward = PREMIUM_REWARDS.find(r => r.tier === tier);
+              const freeReward = SEASON_REWARDS[tier - 1];
               const isUnlocked = tier <= currentTier;
               const isClaimed = claimed.has(tier);
               const isMilestone = [5, 10, 15, 20, 25, 30].includes(tier);
 
               return (
                 <div key={tier} className="flex flex-col items-center gap-1.5 w-16">
-                  {/* Premium reward */}
-                  <div className={`w-14 rounded p-1.5 text-center border ${premReward ? "border-neon-purple/30 bg-neon-purple/5" : "border-transparent"}`}>
-                    {premReward ? (
-                      <div className="space-y-0.5">
-                        <div className="flex justify-center">{REWARD_ICONS[premReward.type]}</div>
-                        <p className="text-[8px] font-mono text-neon-purple leading-tight">{premReward.name}</p>
-                      </div>
-                    ) : <div className="h-8" />}
-                  </div>
-
                   {/* Tier node */}
                   <div className={`relative w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all ${
                     isUnlocked
@@ -177,10 +117,10 @@ export default function SeasonPage() {
                   {/* Free reward */}
                   {freeReward && (
                     <div className={`w-14 rounded p-1.5 text-center border ${isUnlocked ? "border-primary/20 bg-primary/5" : "border-border bg-muted/10"}`}>
-                      <div className="flex justify-center mb-0.5">{REWARD_ICONS[freeReward.type]}</div>
+                      <div className="flex justify-center mb-0.5">{REWARD_ICONS[freeReward.kind]}</div>
                       <p className="text-[8px] font-mono text-muted-foreground leading-tight">{freeReward.name}</p>
-                      {isUnlocked && !isClaimed && (
-                        <button onClick={() => claimReward(tier, freeReward)}
+                      {open && progressRow && isUnlocked && !isClaimed && (
+                        <button onClick={() => claimReward(tier, freeReward.name)} disabled={claiming !== null}
                           className="mt-1 w-full text-[8px] font-mono px-1 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 hover:bg-primary/30 transition-colors">
                           CLAIM
                         </button>
@@ -198,7 +138,7 @@ export default function SeasonPage() {
       {/* Info */}
       <div className="mt-4 p-4 rounded-lg border border-border bg-card">
         <p className="text-[10px] font-mono text-muted-foreground">
-          Earn Season XP by completing quests, writing journal entries, and maintaining your streak. XP caps at {SEASON_XP_CAP.toLocaleString()} this season. Premium track rewards require Elite subscription.
+          Every 100 XP you earn this season unlocks a tier. Claimed rewards are added to your account. Reward XP does not move you up the track.
         </p>
       </div>
     </div>

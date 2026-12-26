@@ -2,56 +2,30 @@ import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import { useParty } from "@/hooks/useParty";
-import { useAppData } from "@/contexts/AppDataContext";
+import PartyMissions from "@/components/PartyMissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Loader2, Users, Crown, LogOut, Trash2, Swords, Plus, CheckCircle, Link2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/hooks/use-toast";
+import { Loader2, Users, Crown, LogOut, Trash2, Swords, Plus } from "lucide-react";
 import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 
 export default function PartyPage() {
-  const { party, members, openParties, loading, myRole, createParty, joinParty, leaveParty, disbandParty, kickMember, completePartyQuest } = useParty();
-  const { quests } = useAppData();
+  const { party, members, openParties, loading, myRole, createParty, joinParty, leaveParty, disbandParty, kickMember } = useParty();
   const { user } = useAuth();
-  const activeQuests = quests.filter(q => !q.completed);
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
-  const [questId, setQuestId] = useState<string | null>(null);
   const [maxMembers, setMaxMembers] = useState(4);
   const [actionLoading, setActionLoading] = useState(false);
-  const [linkingQuest, setLinkingQuest] = useState(false);
-  const [selectedQuestId, setSelectedQuestId] = useState<string>("");
   const [profileSheetUserId, setProfileSheetUserId] = useState<string | null>(null);
   const [profileSheetMemberId, setProfileSheetMemberId] = useState<string | null>(null);
-
-  const linkPartyQuest = async (newQuestId: string | null) => {
-    if (!party) return;
-    setActionLoading(true);
-    const { error } = await supabase
-      .from("parties")
-      .update({ quest_id: newQuestId } as any)
-      .eq("id", party.id);
-    setActionLoading(false);
-    if (error) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: newQuestId ? "Quest linked to party" : "Quest unlinked" });
-      setLinkingQuest(false);
-      setSelectedQuestId("");
-      // realtime parties watcher in useParty will refresh
-    }
-  };
 
   const handleCreate = async () => {
     if (!name.trim()) return;
     setActionLoading(true);
-    await createParty({ name, quest_id: questId, max_members: maxMembers });
+    await createParty({ name, max_members: maxMembers });
     setActionLoading(false);
     setShowCreate(false);
     setName("");
-    setQuestId(null);
     setMaxMembers(4);
   };
 
@@ -86,11 +60,6 @@ export default function PartyPage() {
               <div className="space-y-2">
                 <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Party name..."
                   className="w-full bg-muted border border-border rounded px-3 py-1.5 text-xs font-body text-foreground outline-none focus:border-primary/40" />
-                <select value={questId || ""} onChange={(e) => setQuestId(e.target.value || null)}
-                  className="w-full bg-muted border border-border rounded px-2 py-1.5 text-xs font-body text-foreground outline-none">
-                  <option value="">No linked quest</option>
-                  {activeQuests.map(q => <option key={q.id} value={q.id}>{q.name}</option>)}
-                </select>
                 <div className="flex items-center gap-2">
                   <label className="text-[10px] font-mono text-muted-foreground">MAX MEMBERS</label>
                   <select value={maxMembers} onChange={(e) => setMaxMembers(parseInt(e.target.value))}
@@ -115,49 +84,6 @@ export default function PartyPage() {
                 party.status === "open" ? "bg-neon-green/10 text-neon-green" : "bg-primary/10 text-primary"
               }`}>{party.status.toUpperCase()}</span>
             </div>
-
-            {party.quest_id && (
-              <p className="text-[10px] font-mono text-muted-foreground">
-                <Swords size={10} className="inline mr-1" />
-                LINKED QUEST: {quests.find(q => q.id === party.quest_id)?.name || "Unknown"}
-              </p>
-            )}
-
-            <p className="text-[10px] font-mono text-accent">XP POOL: {party.xp_pool}</p>
-
-            {/* Quest linker — leader only */}
-            {myRole === "leader" && (
-              <div className="border border-border rounded p-2 bg-muted/10">
-                {!linkingQuest ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-mono text-muted-foreground">
-                      {party.quest_id ? "Change the quest your party is hunting." : "No quest linked. Pick one to take on together."}
-                    </p>
-                    <Button variant="outline" size="sm" onClick={() => { setLinkingQuest(true); setSelectedQuestId(party.quest_id ?? ""); }} className="text-[10px] font-mono shrink-0">
-                      <Link2 size={10} className="mr-1" /> {party.quest_id ? "CHANGE QUEST" : "PICK QUEST"}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-[10px] font-mono text-muted-foreground">SELECT A QUEST FROM YOUR ACTIVE LIST</p>
-                    <select value={selectedQuestId} onChange={(e) => setSelectedQuestId(e.target.value)}
-                      className="w-full bg-muted border border-border rounded px-2 py-1.5 text-xs font-body text-foreground outline-none focus:border-primary/40">
-                      <option value="">— No linked quest —</option>
-                      {activeQuests.map(q => <option key={q.id} value={q.id}>{q.name}</option>)}
-                    </select>
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={() => linkPartyQuest(selectedQuestId || null)} disabled={actionLoading} className="text-[10px] font-mono">
-                        {actionLoading ? <Loader2 className="animate-spin" size={12} /> : "SAVE"}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setLinkingQuest(false)} className="text-[10px] font-mono">CANCEL</Button>
-                    </div>
-                    {activeQuests.length === 0 && (
-                      <p className="text-[10px] font-mono text-muted-foreground/70">You have no active quests yet — create one in the Quests tab.</p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* Members */}
             <div className="space-y-1.5">
@@ -190,14 +116,12 @@ export default function PartyPage() {
               ))}
             </div>
 
+            <PartyMissions partyId={party.id} members={members} isLeader={party.created_by === user?.id} />
+
             {/* Actions */}
             <div className="flex flex-wrap gap-2 pt-1">
               {myRole === "leader" && (
                 <>
-                  <Button size="sm" onClick={async () => { setActionLoading(true); await completePartyQuest(); setActionLoading(false); }}
-                    disabled={actionLoading} className="text-[10px] font-mono">
-                    <CheckCircle size={10} className="mr-1" /> COMPLETE QUEST
-                  </Button>
                   <Button variant="destructive" size="sm" onClick={async () => { setActionLoading(true); await disbandParty(); setActionLoading(false); }}
                     disabled={actionLoading} className="text-[10px] font-mono">
                     <Trash2 size={10} className="mr-1" /> DISBAND

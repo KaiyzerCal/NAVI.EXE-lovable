@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import PaywallCard from "@/components/PaywallCard";
+import AgentGuide from "@/components/AgentGuide";
 import { Bot, Plus, Loader2, CheckCircle, XCircle, Clock, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -131,6 +132,8 @@ export default function AgentPage() {
   return (
     <div>
       <PageHeader title="AGENT FRAMEWORK" subtitle="// AUTONOMOUS TASK EXECUTION" />
+
+      <AgentGuide />
 
       <div className="flex justify-end mb-4">
         <button

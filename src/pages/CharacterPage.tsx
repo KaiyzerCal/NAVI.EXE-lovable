@@ -11,6 +11,7 @@ import {
   evolutionTitleFromMbtiAndLevel,
   tierProgressFromLevel,
 } from "@/lib/xpSystem";
+import { stageFromLevel } from "@/lib/classEvolution";
 import { motion, AnimatePresence } from "framer-motion";
 import { Shield, Sword, Brain, Heart, Zap, Star, Eye, Plus, Trash2, Pencil, Check, X, ScanEye, Clover, Coins, Lock, ChevronRight, Layers, Wand2, Loader2 as LoaderIcon } from "lucide-react";
 import GuildPanel from "@/components/GuildPanel";
@@ -344,6 +345,10 @@ export default function CharacterPage() {
                   {mbtiType ? evolutionTitleFromMbtiAndLevel(mbtiType, operatorLevel) : TIER_NAMES[currentTier]}
                 </motion.p>
                 {classInfo && <p className="text-[10px] font-mono text-muted-foreground mt-0.5">{classInfo.className}</p>}
+                <p className="text-[10px] font-mono text-primary mt-0.5">
+                  STAGE {stageFromLevel(operatorLevel)} OF 20
+                  {stageFromLevel(operatorLevel) < 20 ? ` · next at level ${stageFromLevel(operatorLevel) * 5 + 1}` : ""}
+                </p>
               </div>
               <div className="text-right">
                 <span

@@ -1075,8 +1075,8 @@ export default function MavisChat() {
           journal_entries: entries.slice(0, 10).map((j) => ({
             id: j.id, title: j.title, date: new Date(j.created_at).toLocaleDateString(),
           })),
-          achievements: achievements.slice(0, 15).map((a) => ({
-            name: a.name, unlocked: a.unlocked,
+          achievements: achievements.slice(0, 40).map((a: any) => ({
+            id: a.id, name: a.name, unlocked: a.unlocked, source: a.source,
           })),
           buffs: buffs.slice(0, 15).map((b) => ({
             id: b.id, name: b.name, effect_type: (b as any).effect_type || "buff",

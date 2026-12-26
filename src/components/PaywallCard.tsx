@@ -54,7 +54,7 @@ export default function PaywallCard({ feature, limit, compact = false }: Props) 
       <p className="text-[10px] font-mono text-muted-foreground">$7.99 / month</p>
 
       <div className="mt-4 pt-4 border-t border-border text-left space-y-1.5">
-        {["Unlimited quests", "Unlimited AI messages", "All 64 skins", "Push notifications", "Party system", "Full stats depth"].map((f) => (
+        {["Unlimited quests", "Unlimited AI messages", "All 64 skins", "Push notifications", "Full stats depth"].map((f) => (
           <p key={f} className="text-[11px] font-mono text-muted-foreground">
             <span className="text-neon-green mr-2">✓</span>{f}
           </p>

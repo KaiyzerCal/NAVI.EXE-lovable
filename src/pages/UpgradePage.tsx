@@ -1,18 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
-import { Zap, Check, Lock, Loader2, Crown, Package, Swords, ChevronDown, ChevronUp, Coins } from "lucide-react";
+import { Zap, Check, Lock, Loader2, Crown, } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import SubscriptionBadge from "@/components/SubscriptionBadge";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
 
-const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Basic NAVI personality"];
-const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All 64 skins", "All personality modes", "Push notifications", "Party system", "Full stats dashboard", "Guild access"];
+const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Basic NAVI personality", "Party, guild and shared missions"];
+const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All 64 skins", "All personality modes", "Push notifications", "Full stats dashboard"];
 const ELITE_FEATURES = [
   "Everything in Core",
   "GPT-4o model upgrade for NAVI",
@@ -25,68 +23,15 @@ const ELITE_FEATURES = [
   "Exclusive Elite skins",
 ];
 
-interface QuestPack {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  category: string;
-  duration_days: number;
-  quest_count: number;
-  forge_price: number;
-  quest_templates: any[];
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
-  lifestyle: "text-primary border-primary/30 bg-primary/5",
-  business:  "text-amber-400 border-amber-400/30 bg-amber-400/5",
-  fitness:   "text-neon-green border-neon-green/30 bg-neon-green/5",
-};
-
 export default function UpgradePage() {
   const [params] = useSearchParams();
   const { tier, subscription, startCheckout } = useSubscription();
-  const { user, session } = useAuth();
-  const { profile } = useAppData();
-  const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(false);
   const [eliteLoading, setEliteLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
-  const [packs, setPacks] = useState<QuestPack[]>([]);
-  const [ownedPackIds, setOwnedPackIds] = useState<Set<string>>(new Set());
-  const [expandedPack, setExpandedPack] = useState<string | null>(null);
-  const [purchasingPack, setPurchasingPack] = useState<string | null>(null);
   const success = params.get("success") === "1";
   const cancelled = params.get("cancelled") === "1";
-
-  // forge_balance was never a real column on profiles — this always read
-  // undefined ?? 0, so the balance display was silently wrong for every
-  // user regardless of their actual balance. Forge currency lives in its
-  // own forge_balances table (one row per user).
-  const [forgeBalance, setForgeBalance] = useState(0);
-
-  useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const { data } = await (supabase as any).from("forge_balances").select("balance").eq("user_id", user.id).maybeSingle();
-      setForgeBalance(data?.balance ?? 0);
-    })();
-  }, [user]);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await (supabase as any).from("quest_packs").select("*").eq("is_active", true).order("name");
-      if (data) setPacks(data);
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const { data } = await (supabase as any).from("operator_quest_packs").select("pack_id").eq("user_id", user.id);
-      if (data) setOwnedPackIds(new Set((data as any[]).map((r: any) => r.pack_id)));
-    })();
-  }, [user]);
 
   async function handleUpgrade() {
     setLoading(true);
@@ -122,27 +67,6 @@ export default function UpgradePage() {
       toast({ title: "Checkout Error", description: e.message || "Could not start checkout.", variant: "destructive" });
     } finally {
       setEliteLoading(false);
-    }
-  }
-
-  async function handlePackPurchase(pack: QuestPack) {
-    if (!user || !session?.access_token) return;
-    setPurchasingPack(pack.id);
-    try {
-      // Previously inserted quests + the ownership record directly from
-      // the client with zero currency check — forge_price existed on the
-      // pack but was never actually enforced. purchase_quest_pack does
-      // the balance check and both writes server-side, atomically.
-      const { error } = await (supabase as any).rpc("purchase_quest_pack", { p_pack_id: pack.id });
-      if (error) throw error;
-
-      setOwnedPackIds((prev) => new Set([...prev, pack.id]));
-      setForgeBalance((prev) => prev - pack.forge_price);
-      toast({ title: `${pack.name} Activated!`, description: `${pack.quest_count} quests have been added to your board.` });
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message || "Could not activate quest pack.", variant: "destructive" });
-    } finally {
-      setPurchasingPack(null);
     }
   }
 
@@ -283,121 +207,6 @@ export default function UpgradePage() {
         </motion.div>
       </div>
 
-      {/* Quest Packs */}
-      <div className="mb-2">
-        <div className="flex items-center gap-2 mb-1">
-          <Package size={14} className="text-primary" />
-          <h2 className="font-display text-sm font-bold text-primary tracking-widest">QUEST PACKS</h2>
-        </div>
-        <p className="text-xs font-mono text-muted-foreground mb-4">
-          30-day quest arcs for specific life domains. Activate a pack to instantly load all quests onto your board.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {packs.length === 0 ? (
-          <div className="p-6 rounded border border-border text-center">
-            <p className="text-xs font-mono text-muted-foreground">Loading quest packs...</p>
-          </div>
-        ) : (
-          packs.map((pack, i) => {
-            const owned = ownedPackIds.has(pack.id);
-            const expanded = expandedPack === pack.id;
-            const colorClass = CATEGORY_COLORS[pack.category] ?? CATEGORY_COLORS.lifestyle;
-            return (
-              <motion.div
-                key={pack.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.06 }}
-                className={`rounded-lg border p-4 ${owned ? "border-neon-green/30 bg-neon-green/5" : "border-border bg-card"}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Swords size={13} className={owned ? "text-neon-green" : "text-primary"} />
-                      <span className="font-display text-sm font-bold">{pack.name}</span>
-                      <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${colorClass}`}>
-                        {pack.category.toUpperCase()}
-                      </span>
-                      {owned && (
-                        <span className="text-[9px] font-mono text-neon-green border border-neon-green/30 px-1.5 py-0.5 rounded">
-                          ACTIVATED
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs font-body text-muted-foreground mb-2">{pack.description}</p>
-                    <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
-                      <span>{pack.duration_days}d arc</span>
-                      <span>·</span>
-                      <span>{pack.quest_count} quests</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-2 shrink-0">
-                    {owned ? (
-                      <span className="text-[10px] font-mono text-neon-green">ACTIVE</span>
-                    ) : (
-                      // Previously labeled "FREE" and never checked
-                      // forge_price at all — packs cost real Forge
-                      // currency (purchase_quest_pack now enforces this
-                      // server-side); show and gate on the real price.
-                      <button
-                        onClick={() => handlePackPurchase(pack)}
-                        disabled={!!purchasingPack || forgeBalance < pack.forge_price}
-                        title={forgeBalance < pack.forge_price ? "Not enough Forge Points" : undefined}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary/10 border border-primary/30 text-primary text-[10px] font-mono hover:bg-primary/20 transition-colors disabled:opacity-40"
-                      >
-                        {purchasingPack === pack.id ? (
-                          <Loader2 size={10} className="animate-spin" />
-                        ) : (
-                          <>
-                            <Coins size={10} />
-                            {pack.forge_price}
-                          </>
-                        )}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setExpandedPack(expanded ? null : pack.id)}
-                      className="text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    </button>
-                  </div>
-                </div>
-
-                {expanded && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mt-3 pt-3 border-t border-border"
-                  >
-                    <p className="text-[10px] font-mono text-muted-foreground mb-2">INCLUDED QUESTS</p>
-                    <div className="space-y-1.5">
-                      {(pack.quest_templates as any[]).map((t: any, idx: number) => (
-                        <div key={idx} className="flex items-start gap-2">
-                          <span className={`text-[9px] font-mono px-1 py-0.5 rounded shrink-0 mt-0.5 ${
-                            t.type === "Epic" ? "bg-accent/10 text-accent" :
-                            t.type === "Main" ? "bg-neon-purple/10 text-neon-purple" :
-                            t.type === "Weekly" ? "bg-primary/10 text-primary" :
-                            "bg-muted/30 text-muted-foreground"
-                          }`}>{t.type}</span>
-                          <div>
-                            <p className="text-xs font-body">{t.name}</p>
-                            <p className="text-[10px] font-mono text-muted-foreground">{t.xp_reward} XP</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </motion.div>
-            );
-          })
-        )}
-      </div>
     </div>
   );
 }

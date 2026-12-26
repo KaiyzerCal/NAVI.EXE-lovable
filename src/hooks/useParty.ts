@@ -301,28 +301,11 @@ export function useParty() {
     // Realtime DELETE event handles the state update
   }, []);
 
-  const completePartyQuest = useCallback(async (): Promise<boolean> => {
-    if (!party || !user) return false;
-    // Server computes the per-member share from the party's own xp_pool and
-    // member count, and awards every member atomically — a client can't
-    // supply its own share or award to members it isn't validated against.
-    const { data: xpShare, error } = await supabase.rpc("complete_party_quest" as any, { p_party_id: party.id });
-    if (error) {
-      toast({ title: "Error", description: error.message || "Failed to complete party quest.", variant: "destructive" });
-      return false;
-    }
-    const share = xpShare ?? Math.floor(party.xp_pool / Math.max(members.length, 1));
-    toast({ title: "Party Quest Complete!", description: `${share} XP awarded to each member.` });
-    setParty(null);
-    setMembers([]);
-    return true;
-  }, [party, user, members]);
-
   const myRole = members.find((m) => m.user_id === user?.id)?.role ?? null;
 
   return {
     party, members, openParties, loading, myRole,
-    createParty, joinParty, leaveParty, disbandParty, kickMember, completePartyQuest,
+    createParty, joinParty, leaveParty, disbandParty, kickMember,
     refetch: async () => { await fetchMyParty(); await fetchOpenParties(); },
   };
 }

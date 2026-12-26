@@ -129,7 +129,19 @@ export function evolutionTitleFromMbtiAndLevel(mbti: string, level: number): str
   const info = MBTI_CLASS_MAP[(mbti || "").toUpperCase()];
   if (!info) return tierNameFromLevel(level);
   const tier = tierFromLevel(level);
-  return info.tiers[tier - 1];
+  return `${info.tiers[tier - 1]} ${stageRank(level)}`;
+}
+
+/** Class advancement every 5 levels: stage 1 to 20. */
+export function stageFromLevel(level: number): number {
+  return Math.min(20, Math.max(1, Math.ceil(level / 5)));
+}
+
+/** Position of the stage inside its tier, as a Roman numeral. */
+export function stageRank(level: number): string {
+  const tier = tierFromLevel(level);
+  const firstStage = stageFromLevel(TIER_THRESHOLDS[tier].min);
+  return ["I", "II", "III", "IV", "V"][stageFromLevel(level) - firstStage];
 }
 
 export function classNameFromMbti(mbti: string): string {

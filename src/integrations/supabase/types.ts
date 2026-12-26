@@ -808,6 +808,53 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_diary: {
+        Row: {
+          content: string
+          created_at: string
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          day: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      navi_events: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       navi_hangout_memories: {
         Row: {
           about_ids: string[]
@@ -993,6 +1040,31 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_relations: {
+        Row: {
+          joke: string
+          other_id: string
+          talks: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joke?: string
+          other_id: string
+          talks?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          joke?: string
+          other_id?: string
+          talks?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       navi_routines: {
         Row: {
           content: string
@@ -1024,6 +1096,77 @@ export type Database = {
           teachable?: boolean
           title?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      navi_spars: {
+        Row: {
+          challenger: string
+          challenger_base: number
+          challenger_score: number
+          created_at: string
+          ends_at: string | null
+          id: string
+          opponent: string
+          opponent_base: number
+          opponent_score: number
+          starts_at: string | null
+          status: string
+          winner: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          challenger: string
+          challenger_base?: number
+          challenger_score?: number
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          opponent: string
+          opponent_base?: number
+          opponent_score?: number
+          starts_at?: string | null
+          status?: string
+          winner?: string | null
+        }
+        Update: {
+          challenger?: string
+          challenger_base?: number
+          challenger_score?: number
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          opponent?: string
+          opponent_base?: number
+          opponent_score?: number
+          starts_at?: string | null
+          status?: string
+          winner?: string | null
+        }
+        Relationships: []
+      }
+      navi_style: {
+        Row: {
+          color: string
+          shape: number
+          updated_at: string
+          user_id: string
+          voice_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          shape?: number
+          updated_at?: string
+          user_id?: string
+          voice_id?: string | null
+        }
+        Update: {
+          color?: string
+          shape?: number
+          updated_at?: string
+          user_id?: string
+          voice_id?: string | null
         }
         Relationships: []
       }
@@ -2184,6 +2327,10 @@ export type Database = {
         Args: { p_accept: boolean; p_offer_id: string }
         Returns: string
       }
+      answer_spar: {
+        Args: { p_accept: boolean; p_spar: string }
+        Returns: string
+      }
       award_streak_freeze_if_eligible: {
         Args: { _user_id: string }
         Returns: {
@@ -2275,7 +2422,13 @@ export type Database = {
         Returns: boolean
       }
       kick_party_member: { Args: { p_member_id: string }; Returns: undefined }
+      log_navi_event: {
+        Args: { _body: string; _kind: string; _user: string }
+        Returns: undefined
+      }
+      navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
+      navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
       notify_operator: {
         Args: {
           _body: string
@@ -2360,6 +2513,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      settle_spars: { Args: { _uid?: string }; Returns: undefined }
+      spar_xp: {
+        Args: { _from: string; _to: string; _uid: string }
+        Returns: number
+      }
+      start_spar: { Args: { p_opponent: string }; Returns: string }
       thread_is_blocked: { Args: { _thread: string }; Returns: boolean }
       toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }
       unlock_my_achievements: {

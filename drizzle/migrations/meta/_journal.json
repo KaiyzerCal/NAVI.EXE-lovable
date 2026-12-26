@@ -57,6 +57,13 @@
       "when": 1798324640722,
       "tag": "0007_netnavi",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798325810017,
+      "tag": "0008_alive",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
--- Spars last one or three hours, scored from the moment each XP grant happens.
+-- Spars last three hours, scored from the moment each XP grant happens.
 
-alter table public.navi_spars add column hours int not null default 1 check (hours in (1, 3));
+alter table public.navi_spars add column hours int not null default 3 check (hours = 3);
 
 -- When XP was granted. Written only by the server, from the daily ledger.
 create table public.xp_grants (
@@ -27,9 +27,7 @@ returns int language sql stable security definer set search_path to 'public' as 
 $$;
 revoke all on function public.spar_xp_between(uuid, timestamptz, timestamptz) from public, anon, authenticated;
 
-drop function public.start_spar(uuid);
-
-create or replace function public.start_spar(p_opponent uuid, p_hours int default 1)
+create or replace function public.start_spar(p_opponent uuid)
 returns text language plpgsql security definer set search_path to 'public' as $$
 declare me uuid := auth.uid(); who text;
 begin
@@ -43,10 +41,9 @@ begin
   if (select count(*) from navi_spars where challenger = me and status in ('pending','active')) >= 3 then
     raise exception 'Finish a match first (3 at a time)';
   end if;
-  if p_hours is null or p_hours not in (1, 3) then raise exception 'Pick 1 or 3 hours'; end if;
-  insert into navi_spars (challenger, opponent, hours) values (me, p_opponent, p_hours);
+  insert into navi_spars (challenger, opponent) values (me, p_opponent);
   select coalesce(navi_name, 'A NAVI') into who from profiles where id = me;
-  perform notify_operator(p_opponent, 'NAVI', who || ' wants to spar', p_hours || case when p_hours = 1 then ' hour' else ' hours' end || '. Whoever earns more XP wins.', '/net', 'spar:' || me, interval '10 minutes');
+  perform notify_operator(p_opponent, 'NAVI', who || ' wants to spar', 'Three hours. Whoever earns more XP wins.', '/net', 'spar:' || me, interval '10 minutes');
   return 'sent';
 end; $$;
 
@@ -87,8 +84,8 @@ begin
 end; $$;
 revoke all on function public.settle_spars(uuid) from public, anon, authenticated;
 grant execute on function public.settle_spars(uuid) to service_role;
-revoke all on function public.start_spar(uuid, int), public.answer_spar(uuid, boolean) from public, anon;
-grant execute on function public.start_spar(uuid, int), public.answer_spar(uuid, boolean) to authenticated;
+revoke all on function public.start_spar(uuid), public.answer_spar(uuid, boolean) from public, anon;
+grant execute on function public.start_spar(uuid), public.answer_spar(uuid, boolean) to authenticated;
 
 create or replace function public.navi_world()
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
@@ -127,7 +124,7 @@ revoke all on function public.navi_world() from public, anon;
 drop function public.spar_xp(uuid, date, date);
 
 -- Close finished matches promptly. Plain SQL, no web calls.
--- lovable-cron-fallback-reviewed: database-only job; one small query every 5 minutes so 1-hour spars report on time
+-- lovable-cron-fallback-reviewed: database-only job; one small query every 5 minutes so 3-hour spars report on time
 select cron.schedule('navi-settle-spars', '*/5 * * * *', 'select public.settle_spars()');
 
 create or replace function public.delete_account_data(p_user_id uuid)

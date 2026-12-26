@@ -92,7 +92,7 @@ export default function NetPage() {
         <div className="flex-1 min-w-0">
           <p className="text-xs font-body truncate">vs {other}</p>
           <p className="text-[10px] font-mono text-muted-foreground">
-            {s.status === "pending" ? `${s.hours}h match · ${s.opponent === user?.id ? "challenged you" : "waiting for an answer"}`
+            {s.status === "pending" ? (s.opponent === user?.id ? "Challenged you" : "Waiting for an answer")
               : `${mine} : ${theirs} XP · ${s.status === "done" ? (s.winner ? (s.winner === user?.id ? "YOU WON" : "YOU LOST") : "DRAW")
               : endsIn(s.ends_at!)}`}
           </p>
@@ -157,13 +157,9 @@ export default function NetPage() {
           {pick.user_id !== user?.id && (
             <div className="flex flex-wrap gap-2 pt-3">
               <Button size="sm" onClick={() => setMessaging(pick)} className="text-[10px] font-mono"><MessageSquare size={10} className="mr-1" /> MESSAGE</Button>
-              {openSpar ? (
-                <Button variant="outline" size="sm" disabled className="text-[10px] font-mono"><Swords size={10} className="mr-1" /> MATCH ON</Button>
-              ) : [1, 3].map((h) => (
-                <Button key={h} variant="outline" size="sm" disabled={busy} onClick={() => call("start_spar", { p_opponent: pick.user_id, p_hours: h })} className="text-[10px] font-mono">
-                  <Swords size={10} className="mr-1" /> SPAR {h}H
-                </Button>
-              ))}
+              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => call("start_spar", { p_opponent: pick.user_id })} className="text-[10px] font-mono">
+                <Swords size={10} className="mr-1" /> {openSpar ? "MATCH ON" : "SPAR"}
+              </Button>
             </div>
           )}
         </HudCard>
@@ -177,7 +173,7 @@ export default function NetPage() {
 
       <HudCard title="SPARRING" icon={<Swords size={14} />}>
         <div className="space-y-2">
-          <p className="text-[10px] font-mono text-muted-foreground">One or three hours. Whoever earns more XP from real progress wins. Tap a NAVI to challenge it.</p>
+          <p className="text-[10px] font-mono text-muted-foreground">Three hours. Whoever earns more XP from real progress wins. Tap a NAVI to challenge it.</p>
           {world.spars.map(sparLine)}
         </div>
       </HudCard>

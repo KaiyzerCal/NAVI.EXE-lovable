@@ -5,6 +5,7 @@ import {
   BookOpen, MessageSquare, BarChart3, User, ArrowRight, Sparkles
 } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
+import { useQuests } from "@/hooks/useQuests";
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -116,7 +117,7 @@ const TOUR_PAGES: {
   },
 ];
 
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 7;
 
 function StepDots({ current }: { current: number }) {
   return (
@@ -396,12 +397,133 @@ function StepTour({ onNext }: { onNext: () => void }) {
   );
 }
 
+type FirstQuest = { name: string; type: string; xp_reward: number };
+
+const FIRST_QUEST_TYPES = [
+  { id: "Main" as const, label: "Big goal", xp: 100 },
+  { id: "Daily" as const, label: "Daily habit", xp: 50 },
+];
+
+const FIRST_QUEST_IDEAS = ["Walk for 20 minutes", "Read 10 pages", "Finish one thing I keep putting off"];
+
+function StepFirstQuest({
+  naviName,
+  existing,
+  loading,
+  onCreate,
+  onNext,
+}: {
+  naviName: string;
+  existing: FirstQuest | null;
+  loading: boolean;
+  onCreate: (quest: { name: string; type: "Main" | "Daily"; xp_reward: number }) => Promise<boolean>;
+  onNext: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [type, setType] = useState<"Main" | "Daily">("Main");
+  const [saving, setSaving] = useState(false);
+  const xp = FIRST_QUEST_TYPES.find((t) => t.id === type)!.xp;
+  const canCreate = name.trim().length > 0 && !saving && !loading;
+
+  const create = async () => {
+    if (!canCreate) return;
+    setSaving(true);
+    const ok = await onCreate({ name: name.trim(), type, xp_reward: xp });
+    setSaving(false);
+    if (ok) onNext();
+  };
+
+  return (
+    <div className="text-center">
+      <IconRing><Swords size={28} className="text-primary" /></IconRing>
+      <p className="text-[10px] font-mono text-muted-foreground mb-1">STEP 05 // FIRST QUEST</p>
+      <h2 className="font-display text-xl text-primary font-bold mb-3">
+        {existing ? "YOUR FIRST QUEST" : "WHAT WILL YOU DO FIRST?"}
+      </h2>
+
+      {existing ? (
+        <>
+          <p className="text-sm text-foreground/80 mb-6 max-w-xs mx-auto">
+            "{existing.name}" is already in your quest log.
+          </p>
+          <button
+            onClick={onNext}
+            className="w-full py-3 rounded bg-primary/10 border border-primary/40 text-primary font-display text-sm font-bold hover:bg-primary/20 transition-all flex items-center justify-center gap-2"
+          >
+            CONTINUE <ChevronRight size={16} />
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-foreground/80 mb-4 max-w-xs mx-auto">
+            Name one real thing. {naviName || "NAVI"} turns it into a quest.
+          </p>
+          <input
+            type="text"
+            value={name}
+            maxLength={120}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && create()}
+            placeholder="e.g. Apply to two jobs"
+            aria-label="Your first quest"
+            className="w-full bg-card border border-primary/30 rounded px-4 py-3 text-sm font-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary mb-2"
+          />
+          <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+            {FIRST_QUEST_IDEAS.map((idea) => (
+              <button
+                key={idea}
+                onClick={() => setName(idea)}
+                className="px-2 py-1 rounded border border-border text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-primary/40"
+              >
+                {idea}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            {FIRST_QUEST_TYPES.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setType(t.id)}
+                aria-pressed={type === t.id}
+                className={`px-3 py-2 rounded border transition-all ${
+                  type === t.id ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground"
+                }`}
+              >
+                <p className="font-display text-xs font-bold">{t.label}</p>
+                <p className="text-[10px] font-mono text-muted-foreground">+{t.xp} XP</p>
+              </button>
+            ))}
+          </div>
+          <div className="bg-card/50 border border-primary/20 rounded p-3 mb-4 text-left">
+            <p className="text-[9px] font-mono text-primary mb-1">HOW THE LOOP WORKS</p>
+            <p className="text-xs text-foreground/80 leading-relaxed">
+              Do it in real life, mark it done, earn XP. XP levels up you and {naviName || "NAVI"}. Then pick the next one.
+            </p>
+          </div>
+          <button
+            onClick={create}
+            disabled={!canCreate}
+            className="w-full py-3 rounded bg-primary/10 border border-primary/40 text-primary font-display text-sm font-bold hover:bg-primary/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {saving ? "CREATING..." : "CREATE QUEST"} <ChevronRight size={16} />
+          </button>
+          <button onClick={onNext} className="mt-3 text-[10px] font-mono text-muted-foreground hover:text-foreground">
+            I'll do this later
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function StepLaunch({
+  firstQuest,
   operatorName,
   naviName,
   personality,
   onComplete,
 }: {
+  firstQuest: FirstQuest | null;
   operatorName: string;
   naviName: string;
   personality: PersonalityId;
@@ -424,7 +546,7 @@ function StepLaunch({
       <p className="text-[10px] font-mono text-muted-foreground mb-1">// INITIALIZATION COMPLETE</p>
       <h2 className="font-display text-xl text-primary font-bold mb-3">SYSTEMS ONLINE</h2>
       <p className="text-sm text-foreground/80 mb-6 max-w-xs mx-auto">
-        {naviName || "NAVI"} is ready. Your first quest awaits, Operator.
+        {naviName || "NAVI"} is ready. {firstQuest ? "Your first quest is live, Operator." : "Your first quest awaits, Operator."}
       </p>
 
       <div className="bg-card border border-border rounded p-3 mb-4 text-left">
@@ -440,7 +562,9 @@ function StepLaunch({
       <div className="bg-primary/5 border border-primary/20 rounded p-3 mb-6 text-left">
         <p className="text-[9px] font-mono text-primary mb-1">RECOMMENDED FIRST MOVE</p>
         <p className="text-xs text-foreground/80 leading-relaxed">
-          Head to Quests and create one Main quest that matters to you right now. One goal. That's all it takes to start the engine.
+          {firstQuest
+            ? `Do "${firstQuest.name}", then open Quests and mark it done to earn your first ${firstQuest.xp_reward} XP.`
+            : "Head to Quests and create one Main quest that matters to you right now. One goal. That's all it takes to start the engine."}
         </p>
       </div>
 
@@ -456,6 +580,9 @@ function StepLaunch({
 
 export default function Onboarding({ onComplete }: OnboardingProps) {
   const { updateProfile } = useProfile();
+  const { quests, loading: questsLoading, createQuest } = useQuests();
+  // Setup can be closed and reopened; never make a second "first" quest.
+  const firstQuest = quests.find((q) => !q.completed) ?? null;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>({
     display_name: "",
@@ -543,7 +670,17 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           )}
           {step === 4 && <StepTour onNext={() => setStep(5)} />}
           {step === 5 && (
+            <StepFirstQuest
+              naviName={form.navi_name}
+              existing={firstQuest}
+              loading={questsLoading}
+              onCreate={async (q) => !!(await createQuest({ ...q, total: 1 }))}
+              onNext={() => setStep(6)}
+            />
+          )}
+          {step === 6 && (
             <StepLaunch
+              firstQuest={firstQuest}
               operatorName={form.display_name}
               naviName={form.navi_name}
               personality={form.navi_personality}

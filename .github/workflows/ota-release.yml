@@ -11,6 +11,7 @@ on:
       - "public/**"
       - "index.html"
       - "package.json"
+      - "package-lock.json"
       - "vite.config.ts"
       - "capacitor.config.ts"
       - ".github/workflows/ota-release.yml"

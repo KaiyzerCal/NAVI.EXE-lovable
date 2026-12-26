@@ -123,9 +123,23 @@ revoke all on function public.navi_world() from public, anon;
 
 drop function public.spar_xp(uuid, date, date);
 
--- Close finished matches promptly. Plain SQL, no web calls.
--- lovable-cron-fallback-reviewed: database-only job; one small query every 5 minutes so 3-hour spars report on time
-select cron.schedule('navi-settle-spars', '*/5 * * * *', 'select public.settle_spars()');
+create or replace function public.send_due_reminders()
+returns void language plpgsql security definer set search_path to 'public' as $$
+declare r record;
+begin
+  for r in update public.reminders set sent_at = now() where id in (
+      select id from public.reminders where sent_at is null and due_at <= now() order by due_at limit 200 for update skip locked)
+    returning * loop
+    perform public.notify_operator(r.user_id, 'REMINDER', 'Reminder', r.text, '/notifications', 'reminder:' || r.id);
+  end loop;
+  -- Close finished spars on the same tick, so no new schedule is needed.
+  begin
+    perform public.settle_spars();
+  exception when others then
+    raise warning 'spar settle failed: %', sqlerrm;
+  end;
+end;
+$$;
 
 create or replace function public.delete_account_data(p_user_id uuid)
 returns void language plpgsql security definer set search_path to 'public' as $$

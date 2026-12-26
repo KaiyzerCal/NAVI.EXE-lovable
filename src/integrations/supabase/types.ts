@@ -855,6 +855,7 @@ export type Database = {
           deleted_by_recipient: boolean
           deleted_by_sender: boolean
           id: string
+          push_sent_at: string | null
           sender_navi_name: string
           sender_user_id: string
           thread_id: string
@@ -869,6 +870,7 @@ export type Database = {
           deleted_by_recipient?: boolean
           deleted_by_sender?: boolean
           id?: string
+          push_sent_at?: string | null
           sender_navi_name?: string
           sender_user_id?: string
           thread_id: string
@@ -882,6 +884,7 @@ export type Database = {
           deleted_by_recipient?: boolean
           deleted_by_sender?: boolean
           id?: string
+          push_sent_at?: string | null
           sender_navi_name?: string
           sender_user_id?: string
           thread_id?: string
@@ -1123,6 +1126,78 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "party_members_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_mission_checkins: {
+        Row: {
+          created_at: string
+          mission_id: string
+          note: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          mission_id: string
+          note?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          mission_id?: string
+          note?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_mission_checkins_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "party_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_missions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          party_id: string
+          status: string
+          title: string
+          xp_reward: number
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          party_id: string
+          status?: string
+          title: string
+          xp_reward?: number
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          party_id?: string
+          status?: string
+          title?: string
+          xp_reward?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_missions_party_id_fkey"
             columns: ["party_id"]
             isOneToOne: false
             referencedRelation: "parties"
@@ -1506,6 +1581,28 @@ export type Database = {
         }
         Relationships: []
       }
+      season_progress: {
+        Row: {
+          baseline_xp: number
+          claimed: number[]
+          season: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          baseline_xp?: number
+          claimed?: number[]
+          season: number
+          user_id: string
+        }
+        Update: {
+          baseline_xp?: number
+          claimed?: number[]
+          season?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       skills: {
         Row: {
           category: string
@@ -1845,6 +1942,19 @@ export type Database = {
         Args: { _amount: number; _user_id?: string }
         Returns: number
       }
+      can_join_guild: {
+        Args: { _guild_id: string; _role: string; _user_id: string }
+        Returns: boolean
+      }
+      can_join_party: {
+        Args: { _party_id: string; _role: string; _user_id: string }
+        Returns: boolean
+      }
+      check_in_party_mission: {
+        Args: { p_mission_id: string; p_note?: string }
+        Returns: boolean
+      }
+      claim_season_reward: { Args: { p_tier: number }; Returns: number[] }
       complete_party_quest: { Args: { p_party_id: string }; Returns: undefined }
       complete_quest: {
         Args: { p_quest_id: string; p_user_id?: string }
@@ -1856,6 +1966,7 @@ export type Database = {
       }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
+      finish_party_mission: { Args: { p_mission_id: string }; Returns: number }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
@@ -1887,6 +1998,7 @@ export type Database = {
       }
       kick_party_member: { Args: { p_member_id: string }; Returns: undefined }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
+      pay_party_mission: { Args: { _mission_id: string }; Returns: number }
       purchase_quest_pack: { Args: { p_pack_id: string }; Returns: undefined }
       purchase_shop_item: { Args: { p_item_id: string }; Returns: undefined }
       search_navi_memories: {

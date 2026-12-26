@@ -1,4 +1,4 @@
-package com.mavislite.app;
+package com.naviexe.app;
 
 import com.getcapacitor.BridgeActivity;
 

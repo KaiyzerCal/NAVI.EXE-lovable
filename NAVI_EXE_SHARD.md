@@ -22,7 +22,7 @@ push notifications, and a paid subscription tier (**Core Operator**).
 
 ⚠️ **Naming drift:** the app is branded NAVI.EXE, but the chat page component is
 `MavisChat`, the primary chat route is `/mavis`, and `capacitor.config.ts` still
-ships `appId: 'com.mavislite.app'` / `appName: 'Mavis-Lite'`. Expect "Mavis" and
+ships `appId: 'com.naviexe.app'` / `appName: 'Mavis-Lite'`. Expect "Mavis" and
 "NAVI" to refer to the same companion.
 
 ---
@@ -37,7 +37,7 @@ ships `appId: 'com.mavislite.app'` / `appName: 'Mavis-Lite'`. Expect "Mavis" and
 | AI Utility | OpenAI `gpt-4o-mini` (action extraction, quest gen), `gpt-4o` (media analysis), `text-embedding-3-small` (memory), `dall-e-3` (skins) |
 | Web Search | Tavily — env var is **`Tavily_API`** (not `TAVILY_API_KEY`) |
 | Payments | Stripe Embedded Checkout + Customer Portal |
-| Mobile | Capacitor (`appId: com.mavislite.app`, iOS + Android) |
+| Mobile | Capacitor (`appId: com.naviexe.app`, iOS + Android) |
 | Push | WebPush / VAPID (service worker) |
 | Testing | Vitest (unit), Playwright (e2e) |
 | Package manager | **npm only** (`package-lock.json`; Bun lockfiles removed) |

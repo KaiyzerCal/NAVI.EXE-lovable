@@ -30,8 +30,11 @@ export default function AiConsentGate({ children }: { children: ReactNode }) {
         <p className="text-sm font-body text-muted-foreground">
           Your Navi is an AI. To reply, plan missions and remember things, NAVI.EXE sends your chat messages, quests,
           journal entries, memories and uploaded files to AI providers: Lovable AI Gateway, OpenAI, Google, Groq and
-          Anthropic. If you use voice, replies go to ElevenLabs. Navi can be wrong, so don't rely on it for medical,
-          legal or money decisions.
+          Anthropic. Navi can be wrong, so don't rely on it for medical, legal or money decisions.
+        </p>
+        <p className="text-sm font-body text-muted-foreground">
+          If you use voice, your device or browser reads replies aloud and turns your speech into text, and may send
+          them to its maker (such as Google, Apple or Microsoft) to do it. Premium voices use ElevenLabs.
         </p>
         <p className="text-sm font-body text-muted-foreground">
           Community rules: no harassment, hate, sexual content, threats or spam. You can report or block anyone.

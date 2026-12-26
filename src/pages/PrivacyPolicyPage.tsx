@@ -60,7 +60,8 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc list-inside space-y-1 ml-2">
               <li><strong>Supabase</strong> — database, authentication, file storage, and backend functions</li>
               <li><strong>AI model providers</strong> — Lovable AI Gateway, OpenAI, Google (Gemini), Groq and Anthropic. They write your NAVI's replies, daily missions, weekly recap and goal plans, describe files you upload, and pick out memories. To do that they receive the relevant chat messages, quests, journal titles or text, memories and files. If one is unavailable, another answers. OpenAI also generates the embeddings behind memory search</li>
-              <li><strong>ElevenLabs</strong> — turns NAVI's replies into speech when you use voice</li>
+              <li><strong>Voice</strong> — if you use voice, your device or browser reads replies aloud and turns your speech into text, and may send the text or audio to its maker (such as Google, Apple or Microsoft) to do it</li>
+              <li><strong>ElevenLabs</strong> — turns NAVI's replies into speech when a premium voice is used</li>
               <li><strong>Composio</strong> — only if you turn on agent actions, connects the outside accounts you choose</li>
               <li><strong>Tavily</strong> — provides web search results used by certain AI features</li>
               <li><strong>Stripe</strong> — payment processing for subscriptions</li>

@@ -437,10 +437,7 @@ grant execute on function public.add_reminder(text, text, uuid), public.challeng
 revoke execute on function public.award_xp(integer, uuid), public.complete_quest(uuid, uuid) from anon;
 revoke execute on function public.consume_message_credit() from public, anon, authenticated;
 
--- 9. Schedules (no secrets: the functions only do what is already due) -------------------
+-- 9. Schedules that only run SQL -------------------
 select cron.schedule('navi-reminders', '* * * * *', 'select public.send_due_reminders()');
 select cron.schedule('navi-challenges-streaks', '5 * * * *', 'select public.finish_challenges(); select public.reset_broken_streaks()');
-select cron.schedule('navi-rhythm', '10 * * * *', $cron$
-  select net.http_post(url := 'https://fjkkcrmhptrzobajjsqg.supabase.co/functions/v1/navi-rhythm',
-    headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 60000)
-$cron$);
+-- navi-rhythm runs hourly through a Lovable managed HTTP schedule (10 * * * *), not from this file.

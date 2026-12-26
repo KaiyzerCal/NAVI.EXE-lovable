@@ -20,12 +20,21 @@ async function sha256(bytes: ArrayBuffer): Promise<string> {
 
 Deno.serve(async () => {
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "navi-publish-ota" },
-    });
-    if (!res.ok) return reply({ published: false, reason: `github_${res.status}` }, 502);
-    // Releases come newest first.
-    const release = (await res.json()).find((r: any) => r.tag_name?.startsWith("ota-") && !r.draft);
+    // GitHub does not return releases in date order, so read them all and pick
+    // the one built from the newest commit.
+    const releases: any[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, {
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "navi-publish-ota" },
+      });
+      if (!res.ok) return reply({ published: false, reason: `github_${res.status}` }, 502);
+      const batch = await res.json();
+      releases.push(...batch);
+      if (batch.length < 100) break;
+    }
+    const release = releases
+      .filter((r) => r.tag_name?.startsWith("ota-") && !r.draft)
+      .sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))[0];
     const version = release?.tag_name.slice(4);
     if (!version || !/^[0-9a-f]{12}$/.test(version)) return reply({ published: false, reason: "no_release" });
 

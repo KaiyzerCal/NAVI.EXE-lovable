@@ -50,6 +50,13 @@
       "when": 1798324140877,
       "tag": "0006_navi_card",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798324640722,
+      "tag": "0007_netnavi",
+      "breakpoints": true
     }
   ]
 }

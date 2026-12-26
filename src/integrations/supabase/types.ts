@@ -916,6 +916,61 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_offers: {
+        Row: {
+          created_at: string
+          from_navi: string
+          from_user: string | null
+          id: string
+          kind: string
+          party_id: string | null
+          routine_id: string | null
+          status: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          from_navi?: string
+          from_user?: string | null
+          id?: string
+          kind: string
+          party_id?: string | null
+          routine_id?: string | null
+          status?: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_navi?: string
+          from_user?: string | null
+          id?: string
+          kind?: string
+          party_id?: string | null
+          routine_id?: string | null
+          status?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "navi_offers_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_offers_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "navi_routines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       navi_persona: {
         Row: {
           content: string
@@ -934,6 +989,40 @@ export type Database = {
           content?: string
           shared?: boolean
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      navi_routines: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          learned_from: string | null
+          learned_from_navi: string | null
+          teachable: boolean
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          learned_from?: string | null
+          learned_from_navi?: string | null
+          teachable?: boolean
+          title: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          learned_from?: string | null
+          learned_from_navi?: string | null
+          teachable?: boolean
+          title?: string
           user_id?: string
         }
         Relationships: []
@@ -2089,6 +2178,10 @@ export type Database = {
     Functions: {
       add_reminder: {
         Args: { p_text: string; p_user_id?: string; p_when: string }
+        Returns: string
+      }
+      answer_navi_offer: {
+        Args: { p_accept: boolean; p_offer_id: string }
         Returns: string
       }
       award_streak_freeze_if_eligible: {

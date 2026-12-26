@@ -1,6 +1,7 @@
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
+import TodayPanel from "@/components/TodayPanel";
 import { motion } from "framer-motion";
 import { Swords, Star, BookOpen, Activity, TrendingUp, Zap, MessageSquare, Wifi, Heart, Loader2, Snowflake, Shield } from "lucide-react";
 import { useAppData } from "@/contexts/AppDataContext";
@@ -83,6 +84,8 @@ export default function Dashboard() {
 
   return (
     <div>
+      <TodayPanel />
+
       {/* Hero: Navi Partner */}
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}

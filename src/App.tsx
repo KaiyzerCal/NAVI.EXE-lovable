@@ -20,6 +20,10 @@ import EvolutionEvent from "@/components/EvolutionEvent";
 import GlobalErrorBoundary from "./components/GlobalErrorBoundary";
 import AuthPage from "./pages/AuthPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import DeleteAccountPage from "./pages/DeleteAccountPage";
+import AiConsentGate from "@/components/safety/AiConsentGate";
+import { captureInvite, pendingInvite, clearInvite } from "@/lib/invite";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
@@ -57,7 +61,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const queryClient = new QueryClient();
 
 function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, loading, recovering } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
@@ -79,6 +83,22 @@ function AppContent() {
       });
   }, [user]);
 
+  // Someone who came through an invite link follows the friend who sent it.
+  useEffect(() => {
+    if (!user) return;
+    const inviter = pendingInvite(user.user_metadata);
+    const doneKey = `navi_invite_done_${user.id}`;
+    if (!inviter || inviter === user.id || localStorage.getItem(doneKey)) return;
+    supabase
+      .from("operator_follows" as any)
+      .upsert({ follower_id: user.id, following_id: inviter }, { onConflict: "follower_id,following_id", ignoreDuplicates: true })
+      .then(({ error }) => {
+        if (error) return console.warn("[invite] follow failed:", error.message);
+        localStorage.setItem(doneKey, "1");
+        clearInvite();
+      });
+  }, [user]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -86,6 +106,9 @@ function AppContent() {
       </div>
     );
   }
+
+  // The reset link may land on the home page if the address isn't on the allow list.
+  if (recovering && user) return <ResetPasswordPage />;
 
   if (!user) {
     const path = window.location.pathname;
@@ -95,10 +118,15 @@ function AppContent() {
   }
 
   if (showOnboarding) {
-    return <Onboarding onComplete={() => setShowOnboarding(false)} />;
+    return (
+      <AiConsentGate>
+        <Onboarding onComplete={() => setShowOnboarding(false)} />
+      </AiConsentGate>
+    );
   }
 
   return (
+    <AiConsentGate>
     <AppDataProvider>
       <FeedProvider>
         <UnreadMessagesProvider>
@@ -106,6 +134,7 @@ function AppContent() {
         </UnreadMessagesProvider>
       </FeedProvider>
     </AppDataProvider>
+    </AiConsentGate>
   );
 }
 
@@ -280,6 +309,8 @@ function AppShell() {
   );
 }
 
+captureInvite();
+
 const App = () => (
   <GlobalErrorBoundary>
     <QueryClientProvider client={queryClient}>
@@ -294,6 +325,8 @@ const App = () => (
               <Routes>
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms" element={<TermsOfServicePage />} />
+                <Route path="/delete-account" element={<DeleteAccountPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/*" element={<AppContent />} />
               </Routes>
             </AuthProvider>

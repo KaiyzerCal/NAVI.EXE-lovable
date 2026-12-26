@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { PUSH_UNSUPPORTED_HINT, sendTestAlert } from "@/components/PushPrompt";
+import BlockedList from "@/components/safety/BlockedList";
 
 const ENCOURAGEMENT_OPTIONS = ["Low", "Moderate", "High"] as const;
 const STYLE_OPTIONS = ["Casual", "Direct", "Poetic", "Technical"] as const;
@@ -234,6 +235,8 @@ export default function SettingsPage() {
     <div>
       <PageHeader title="SETTINGS" subtitle="// SYSTEM CONFIG" />
       <div className="space-y-4">
+
+        <BlockedList />
 
         {/* Profile */}
         <HudCard title="PROFILE" icon={<User size={14} />}>

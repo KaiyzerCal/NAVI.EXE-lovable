@@ -11,6 +11,7 @@ import { useAppData } from "@/contexts/AppDataContext";
 import { supabase } from "@/integrations/supabase/client";
 import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import PageHeader from "@/components/PageHeader";
+import SafetyMenu from "@/components/safety/SafetyMenu";
 
 const TYPE_CFG: Record<string, { icon: React.ComponentType<any>; color: string; label: string }> = {
   CUSTOM:         { icon: Radio,    color: "text-foreground", label: "STATUS" },
@@ -141,6 +142,7 @@ function FeedCard({
             <Icon size={8} />{cfg.label}
           </span>
           <span className="text-[9px] font-mono text-muted-foreground whitespace-nowrap">{relTime(post.created_at)}</span>
+          {!isOwner && <SafetyMenu type="post" contentId={post.id} userId={post.operator_id} excerpt={post.content} />}
           {isOwner && !confirmDelete && !editing && (
             <>
               <button onClick={startEdit} className="text-muted-foreground hover:text-primary transition-colors p-0.5">
@@ -243,7 +245,7 @@ function FeedCard({
             {replies.map((r) => (
               <div key={r.id} className="flex gap-2 pl-4 border-l-2 border-border">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-mono text-primary mb-0.5">{r.display_name}</p>
+                  <p className="text-[9px] font-mono text-primary mb-0.5 flex items-center gap-1">{r.display_name}<SafetyMenu type="reply" contentId={r.id} userId={r.operator_id} excerpt={r.content} /></p>
                   <p className="text-xs font-body text-foreground">{r.content}</p>
                 </div>
               </div>

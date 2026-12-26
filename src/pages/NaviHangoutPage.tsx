@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { removeStaleChannel } from "@/lib/realtimeChannel";
 import PageHeader from "@/components/PageHeader";
+import SafetyMenu from "@/components/safety/SafetyMenu";
 
 interface Thread {
   id: string;
@@ -192,6 +193,7 @@ export default function NaviHangoutPage() {
                 >
                   <span className="text-[9px] font-mono text-muted-foreground mb-0.5 px-1 flex items-center gap-1">
                     <Bot size={9} className="text-primary/70" /> {msg.speaker_navi_name}
+                    <SafetyMenu type="hangout" contentId={msg.id} excerpt={msg.content} />
                   </span>
                   <div
                     className={`max-w-[75%] px-3 py-2 rounded-2xl text-sm font-body leading-relaxed ${

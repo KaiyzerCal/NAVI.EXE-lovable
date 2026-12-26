@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { tierFromLevel, TIER_NAMES, TIER_COLORS } from "@/lib/classEvolution";
 import { useAuth } from "@/contexts/AuthContext";
 import DirectMessageModal from "./DirectMessageModal";
+import SafetyMenu from "@/components/safety/SafetyMenu";
 
 interface OperatorProfile {
   id: string;
@@ -226,6 +227,7 @@ export default function OperatorProfileSheet({
                         <p className="text-[10px] font-mono text-muted-foreground mt-1">
                           {profile.navi_name} // LV.{profile.navi_level}
                         </p>
+                        <SafetyMenu type="profile" contentId={profile.id} userId={profile.id} label="Report or block" />
                       </div>
                     </div>
 

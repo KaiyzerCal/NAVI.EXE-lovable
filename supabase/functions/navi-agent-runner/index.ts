@@ -537,7 +537,9 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
 
     const { data: profiles } = await sb.from("profiles")
       .select("id, navi_name, character_class, mbti_type, subclass, bond_affection, bond_trust, bond_loyalty")
-      .in("id", g.participantIds);
+      .in("id", g.participantIds)
+      // Only people who agreed to AI processing take part.
+      .not("ai_consent_at", "is", null);
     if (!profiles || (profiles as any[]).length < 2) continue;
 
     let mission = "";

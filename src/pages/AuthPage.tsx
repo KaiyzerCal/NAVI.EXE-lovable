@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { Bot, Loader2 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { WEB_URL, pendingInvite } from "@/lib/invite";
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -25,7 +27,7 @@ export default function AuthPage() {
           email,
           password,
           options: {
-            data: { display_name: displayName || email.split("@")[0] },
+            data: { display_name: displayName || email.split("@")[0], invited_by: pendingInvite() ?? undefined },
             emailRedirectTo: window.location.origin,
           },
         });
@@ -44,6 +46,20 @@ export default function AuthPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const forgotPassword = async () => {
+    if (!email) {
+      toast({ title: "Enter your email first", description: "Then tap Forgot password again." });
+      return;
+    }
+    setLoading(true);
+    const home = Capacitor.isNativePlatform() ? WEB_URL : window.location.origin;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${home}/reset-password` });
+    setLoading(false);
+    toast(error
+      ? { title: "Couldn't send the email", description: error.message, variant: "destructive" }
+      : { title: "Check your email", description: "If that address has an account, a reset link is on its way." });
   };
 
   return (
@@ -122,6 +138,12 @@ export default function AuthPage() {
               {loading ? <Loader2 size={14} className="animate-spin" /> : null}
               {isLogin ? "AUTHENTICATE" : "INITIALIZE"}
             </button>
+            {isLogin && (
+              <button type="button" onClick={forgotPassword} disabled={loading}
+                className="w-full py-1 text-[11px] font-mono text-muted-foreground hover:text-primary">
+                Forgot password?
+              </button>
+            )}
           </form>
         </div>
 

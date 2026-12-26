@@ -8,6 +8,7 @@ import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import { removeStaleChannel } from "@/lib/realtimeChannel";
 import { toast } from "@/hooks/use-toast";
 import OperatorProfileSheet from "@/components/OperatorProfileSheet";
+import SafetyMenu from "@/components/safety/SafetyMenu";
 
 interface Thread {
   id: string;
@@ -495,6 +496,9 @@ export default function InboxPage() {
               <p className="text-[9px] font-mono text-muted-foreground">{activeThread.other_navi_name ?? "NAVI"}</p>
             </div>
           </button>
+          <div className="ml-auto">
+            <SafetyMenu type="message" contentId={activeThread.id} userId={activeThread.other_user_id} label="Report or block" onBlocked={() => window.location.reload()} />
+          </div>
         </div>
 
         {/* Messages */}

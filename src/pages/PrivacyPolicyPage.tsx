@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
-const EFFECTIVE_DATE = "August 3, 2026";
-const CONTACT_EMAIL = "support@navi.exe";
+const EFFECTIVE_DATE = "December 26, 2026";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -59,8 +59,9 @@ export default function PrivacyPolicyPage() {
             <p>We rely on the following processors to run NAVI.EXE. Each only receives the data necessary to perform its function:</p>
             <ul className="list-disc list-inside space-y-1 ml-2">
               <li><strong>Supabase</strong> — database, authentication, file storage, and backend functions</li>
-              <li><strong>Lovable AI Gateway</strong> — routes your messages to the AI model that generates your NAVI companion's responses</li>
-              <li><strong>OpenAI</strong> — generates the embeddings that power your NAVI's long-term memory search, and helps identify which in-app actions NAVI confirmed during a conversation</li>
+              <li><strong>AI model providers</strong> — Lovable AI Gateway, OpenAI, Google (Gemini), Groq and Anthropic. They write your NAVI's replies, daily missions, weekly recap and goal plans, describe files you upload, and pick out memories. To do that they receive the relevant chat messages, quests, journal titles or text, memories and files. If one is unavailable, another answers. OpenAI also generates the embeddings behind memory search</li>
+              <li><strong>ElevenLabs</strong> — turns NAVI's replies into speech when you use voice</li>
+              <li><strong>Composio</strong> — only if you turn on agent actions, connects the outside accounts you choose</li>
               <li><strong>Tavily</strong> — provides web search results used by certain AI features</li>
               <li><strong>Stripe</strong> — payment processing for subscriptions</li>
               <li><strong>Sentry</strong> — crash and error reporting</li>

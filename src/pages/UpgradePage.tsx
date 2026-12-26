@@ -8,20 +8,11 @@ import { useSubscription } from "@/hooks/useSubscription";
 import SubscriptionBadge from "@/components/SubscriptionBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { Capacitor } from "@capacitor/core";
 
-const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Basic NAVI personality", "Party, guild and shared missions"];
-const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All 64 skins", "All personality modes", "Push notifications", "Full stats dashboard"];
-const ELITE_FEATURES = [
-  "Everything in Core",
-  "GPT-4o model upgrade for NAVI",
-  "Voice NAVI (ElevenLabs speech)",
-  "Agent automation & scheduling",
-  "Advanced semantic memory (25 results)",
-  "Memory consolidation & learning",
-  "Priority AI response speed",
-  "Codex Points & Cali Coins 2× earn rate",
-  "Exclusive Elite skins",
-];
+const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Push notifications and reminders", "Party, guild and shared missions"];
+const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All standard skins", "All personality modes"];
+const ELITE_FEATURES = ["Everything in Core", "Stronger AI model for NAVI chat", "Exclusive Elite skins"];
 
 export default function UpgradePage() {
   const [params] = useSearchParams();
@@ -29,7 +20,6 @@ export default function UpgradePage() {
     const [loading, setLoading] = useState(false);
   const [eliteLoading, setEliteLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
-  const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
   const success = params.get("success") === "1";
   const cancelled = params.get("cancelled") === "1";
 
@@ -68,6 +58,19 @@ export default function UpgradePage() {
     } finally {
       setEliteLoading(false);
     }
+  }
+
+  if (Capacitor.isNativePlatform()) {
+    return (
+      <div>
+        <PageHeader title="YOUR PLAN" subtitle="// OPERATOR ACCESS" />
+        <div className="flex items-center gap-3 p-4 rounded border border-border bg-muted/20">
+          <span className="text-xs font-mono text-muted-foreground">CURRENT TIER:</span>
+          <SubscriptionBadge tier={tier} />
+        </div>
+        <p className="mt-3 text-sm font-body text-muted-foreground">Plans aren't sold in this app.</p>
+      </div>
+    );
   }
 
   return (
@@ -182,10 +185,6 @@ export default function UpgradePage() {
           <p className="text-[10px] font-mono text-muted-foreground mb-4">per month</p>
           {tier === "elite" ? (
             <div className="py-2 text-center text-xs font-mono text-secondary">// ACTIVE — ELITE</div>
-          ) : waitlistSubmitted ? (
-            <div className="py-1.5 text-center rounded border border-amber-500/40 bg-amber-500/10">
-              <span className="text-[10px] font-mono text-amber-400 font-bold tracking-widest">YOU'RE ON THE LIST</span>
-            </div>
           ) : (
             <div className="space-y-2">
               <button
@@ -195,12 +194,6 @@ export default function UpgradePage() {
               >
                 {eliteLoading ? <Loader2 size={14} className="animate-spin" /> : <Crown size={14} />}
                 UPGRADE TO ELITE
-              </button>
-              <button
-                onClick={() => setWaitlistSubmitted(true)}
-                className="w-full py-1.5 text-center rounded border border-secondary/20 bg-transparent text-[10px] font-mono text-muted-foreground hover:text-secondary hover:border-secondary/40 transition-colors"
-              >
-                JOIN WAITLIST INSTEAD
               </button>
             </div>
           )}

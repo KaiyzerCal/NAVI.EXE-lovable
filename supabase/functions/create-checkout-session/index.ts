@@ -36,12 +36,12 @@ serve(async (req) => {
     const TIER_PRICING: Record<"core" | "elite", { name: string; description: string; unit_amount: number }> = {
       core: {
         name: "Core Operator",
-        description: "Unlimited quests · Unlimited AI · All 64 skins · Push notifications",
+        description: "Unlimited quests · Unlimited AI · All standard skins · All personality modes",
         unit_amount: 799,
       },
       elite: {
         name: "Elite Operator",
-        description: "Everything in Core · GPT-4o NAVI · Voice NAVI · Agent automation · 2× currency earn rate · Exclusive Elite skins",
+        description: "Everything in Core · Stronger AI model for NAVI chat · Exclusive Elite skins",
         unit_amount: 1999,
       },
     };

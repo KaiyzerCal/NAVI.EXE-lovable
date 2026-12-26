@@ -1,4 +1,5 @@
 import { Lock, Zap } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
@@ -20,12 +21,14 @@ export function UnlockWithCoreCard({ title = "UNLOCK WITH CORE", description, cl
         <div className="font-mono text-xs font-bold text-primary tracking-wider">{title}</div>
         <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
       </div>
+      {!Capacitor.isNativePlatform() && (
       <Button asChild size="sm" className="font-mono shrink-0">
         <Link to="/upgrade">
           <Zap size={12} className="mr-1" />
           UPGRADE
         </Link>
       </Button>
+      )}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
-const EFFECTIVE_DATE = "August 3, 2026";
-const CONTACT_EMAIL = "support@navi.exe";
+const EFFECTIVE_DATE = "December 26, 2026";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -69,7 +69,11 @@ export default function TermsOfServicePage() {
           </Section>
 
           <Section title="6. USER CONDUCT">
-            <p>By using social features (the Feed, guilds, direct messages), you agree not to:</p>
+            <p>
+              There is no tolerance for objectionable content or abusive users. You can report any post, message,
+              profile or AI reply, and block any person. We review reports and may remove content or accounts.
+              By using social features (the Feed, guilds, direct messages), you agree not to:
+            </p>
             <ul className="list-disc list-inside space-y-1 ml-2">
               <li>Harass, threaten, or abuse other users</li>
               <li>Post illegal, hateful, or sexually explicit content</li>

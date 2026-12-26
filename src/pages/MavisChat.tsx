@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Capacitor } from "@capacitor/core";
 import { useElevenLabsTts } from "@/hooks/useElevenLabsTts";
 import { getRunningBundleLabel } from "@/lib/liveUpdate";
+import SafetyMenu from "@/components/safety/SafetyMenu";
 
 const CHAT_URL             = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/navi-chat`;
 const NAVI_ACTIONS_URL     = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/navi-actions`;
@@ -1395,6 +1396,7 @@ export default function MavisChat() {
                   >
                     <Copy size={11} />
                   </button>
+                {msg.role === "assistant" && <SafetyMenu type="ai_reply" contentId={msg.id} excerpt={msg.content} />}
                 </div>
               </div>
             </div>

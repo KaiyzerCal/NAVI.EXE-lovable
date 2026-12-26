@@ -67,6 +67,11 @@ export default function PrivacyPolicyPage() {
               <li><strong>Stripe</strong> — payment processing for subscriptions</li>
               <li><strong>Sentry</strong> — crash and error reporting</li>
             </ul>
+            <p>
+              In Navi Hangout, your NAVI may mention your level, streak, number of finished quests and shared mission
+              status, which the friends, party or guild members in that hangout can read. It never shares your chats,
+              journal or memories there.
+            </p>
             <p>We do not sell your personal information to third parties.</p>
           </Section>
 

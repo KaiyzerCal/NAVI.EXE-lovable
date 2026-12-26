@@ -5,6 +5,7 @@ import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
 import { getAuthedUser } from "../_shared/auth.ts";
 import { searchAppData, formatSearchBlock } from "../_shared/appSearch.ts";
 import { chatCompletion, hasProvider } from "../_shared/llm.ts";
+import { recentHangout } from "../_shared/hangout.ts";
 
 const SUPABASE_URL         = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -1652,7 +1653,7 @@ serve(async (req) => {
       userId && lastUserMsg ? embedText(lastUserMsg.content, OPENAI_API_KEY) : Promise.resolve(null);
 
     // ── Parallel: web search + semantic memory + app data retrieval ────────
-    const [webSearchResults, semanticMemories, searchResults] = await Promise.all([
+    const [webSearchResults, semanticMemories, searchResults, hangout] = await Promise.all([
       lastUserMsg && needsWebSearch(lastUserMsg.content)
         ? tavilySearch(lastUserMsg.content)
         : Promise.resolve(""),
@@ -1686,9 +1687,12 @@ serve(async (req) => {
           return "";
         }
       })(),
+
+      // What this Navi heard and said in recent hangouts.
+      searchClient ? recentHangout(searchClient, userId).catch(() => "") : Promise.resolve(""),
     ]);
 
-    const systemPrompt = buildSystemPrompt(context || {}, webSearchResults, semanticMemories, searchResults);
+    const systemPrompt = buildSystemPrompt(context || {}, webSearchResults, semanticMemories, searchResults) + hangout;
 
     const chatPayload = {
       messages: [

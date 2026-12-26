@@ -155,7 +155,7 @@ export default function Dashboard() {
       {/* Streak Freeze */}
       {((profile as any).streak_freeze_count > 0 || profile.current_streak > 0) && (
         <motion.div {...fadeIn} className="bg-card border border-blue-400/20 rounded p-4 mb-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex items-center gap-2 shrink-0">
               <Snowflake size={18} className="text-blue-400" />
               <div>
@@ -163,7 +163,7 @@ export default function Dashboard() {
                 <p className="font-display text-xl font-bold text-blue-400">{(profile as any).streak_freeze_count ?? 0}</p>
               </div>
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="order-last sm:order-none w-full sm:w-auto sm:flex-1 min-w-0">
               <p className="text-xs font-mono text-muted-foreground">Protects your streak if you miss a day. Earned every 7-day milestone.</p>
               <p className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">Earn 1 freeze every 7 days</p>
             </div>

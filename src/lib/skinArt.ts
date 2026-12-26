@@ -11,9 +11,19 @@
 // lost, but nothing reads from them any more.
 const BASE = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/navi-skins/cgi`;
 
+/**
+ * DEFAULT has no artwork of its own in the bucket, so it borrows Netop (the
+ * other skin every operator starts with). Without this, every new account
+ * sees a broken picture.
+ */
+function artName(skinName: string | null | undefined): string {
+  const name = String(skinName || "DEFAULT").toLowerCase();
+  return name === "default" ? "netop" : name;
+}
+
 /** Full-resolution artwork (1024², ~2 MB). Use only where it's shown large. */
 export function skinArtUrl(skinName: string | null | undefined): string {
-  return `${BASE}/${String(skinName ?? "").toLowerCase()}.png`;
+  return `${BASE}/${artName(skinName)}.png`;
 }
 
 /**
@@ -24,7 +34,7 @@ export function skinArtUrl(skinName: string | null | undefined): string {
  * Reach for skinArtUrl only when the art is actually displayed large.
  */
 export function skinThumbUrl(skinName: string | null | undefined): string {
-  return `${BASE}/thumb/${String(skinName ?? "").toLowerCase()}.png`;
+  return `${BASE}/thumb/${artName(skinName)}.png`;
 }
 
 /**
@@ -34,7 +44,7 @@ export function skinThumbUrl(skinName: string | null | undefined): string {
  * loads all eight, which would otherwise be ~16 MB for a ~300px viewer.
  */
 export function skinTurntableUrl(skinName: string | null | undefined, deg: number): string {
-  return `${BASE}/turntable/${String(skinName ?? "").toLowerCase()}/thumb/${deg}.png`;
+  return `${BASE}/turntable/${artName(skinName)}/thumb/${deg}.png`;
 }
 
 export const TURNTABLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;

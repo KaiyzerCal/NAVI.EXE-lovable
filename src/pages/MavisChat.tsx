@@ -1241,7 +1241,10 @@ export default function MavisChat() {
   // emoji picker, CJK input) which was causing the "sends before I'm done" bug.
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      // On phones and tablets the keyboard's Return adds a line; only the Send
+      // button sends, so a half-typed message can't go out by accident.
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !touch) {
         e.preventDefault();
         sendMessage();
       }
@@ -1283,7 +1286,7 @@ export default function MavisChat() {
   return (
     <>
     <div className="flex flex-col h-[calc(100vh-2rem)]">
-      <PageHeader title="NAVI AI" subtitle={bundleLabel ? `// NEURAL LINK ACTIVE · ${bundleLabel}` : "// NEURAL LINK ACTIVE"}>
+      <PageHeader title="NAVI.EXE" subtitle={bundleLabel ? `// NEURAL LINK ACTIVE · ${bundleLabel}` : "// NEURAL LINK ACTIVE"}>
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
@@ -1491,7 +1494,7 @@ export default function MavisChat() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Message NAVI... (Enter to send, Shift+Enter for new line)"
+          placeholder="Message NAVI..."
           disabled={isLoading}
           rows={1}
           className="flex-1 bg-muted/60 border border-border rounded px-3 py-2 text-sm font-body text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary/40 transition-colors resize-none disabled:opacity-50 min-h-[40px] max-h-[160px] leading-relaxed"
@@ -1522,7 +1525,7 @@ export default function MavisChat() {
         const tier = (profile as any).subscription_tier ?? "free";
         const isFree = tier === "free";
         if (!isFree) return (
-          <p className="text-[10px] font-mono text-muted-foreground/50 text-center mt-1.5">
+          <p className="text-[10px] font-mono text-muted-foreground/50 text-center mt-1.5 [@media(pointer:coarse)]:hidden">
             Enter to send · Shift+Enter for new line
           </p>
         );
@@ -1535,7 +1538,7 @@ export default function MavisChat() {
         const urgent = remaining <= 3;
         return (
           <div className="flex items-center justify-between mt-1.5 px-1">
-            <p className="text-[10px] font-mono text-muted-foreground/50">
+            <p className="text-[10px] font-mono text-muted-foreground/50 [@media(pointer:coarse)]:invisible">
               Enter to send · Shift+Enter for new line
             </p>
             <span className={`text-[10px] font-mono ${urgent ? "text-amber-400" : "text-muted-foreground/50"}`}>

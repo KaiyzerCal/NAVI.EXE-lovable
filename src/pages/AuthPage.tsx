@@ -57,7 +57,7 @@ export default function AuthPage() {
           <div className="w-16 h-16 rounded bg-primary/10 border border-primary/30 flex items-center justify-center mx-auto mb-4">
             <Bot size={32} className="text-primary" />
           </div>
-          <h1 className="font-display text-2xl text-foreground tracking-wider">MAVIS</h1>
+          <h1 className="font-display text-2xl text-foreground tracking-wider">NAVI.EXE</h1>
           <p className="font-mono text-xs text-muted-foreground mt-1">// OPERATOR AUTHENTICATION REQUIRED</p>
         </div>
 

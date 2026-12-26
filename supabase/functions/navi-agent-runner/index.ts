@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
 import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
-import { hangoutDialogue, type Speaker } from "../_shared/hangout.ts";
+import { hangoutDialogue, takeaway, type Speaker } from "../_shared/hangout.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
 // stub ("No AI provider available") that predates the real OpenAI
@@ -519,6 +519,12 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
       const { count } = await sb.from("quests").select("id", { count: "exact", head: true })
         .eq("user_id", p.id).eq("completed", true).gte("updated_at", weekAgo);
       p.quests_done_week = count ?? 0;
+      const [{ data: card }, { data: notes }] = await Promise.all([
+        sb.from("navi_persona").select("content").eq("user_id", p.id).eq("shared", true).maybeSingle(),
+        sb.from("navi_hangout_memories").select("content").eq("user_id", p.id).order("created_at", { ascending: false }).limit(8),
+      ]);
+      p.card = card?.content ?? "";
+      p.notes = (notes ?? []).map((n: any) => n.content).reverse();
     }
     // Memory: the end of the last conversation in this thread.
     const { data: past } = await sb.from("navi_companion_messages").select("speaker_navi_name, content")
@@ -539,6 +545,13 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
       }))
     );
     await sb.from("navi_companion_threads").update({ last_message_at: new Date().toISOString() }).eq("id", thread.id);
+
+    // Each Navi keeps its own note of what it took away.
+    const spoke = speakers.filter((p) => dialogue.some((l) => l.user_id === p.id));
+    await Promise.all(spoke.map(async (p) => {
+      const note = await takeaway(p, dialogue);
+      if (note) await sb.from("navi_hangout_memories").insert({ user_id: p.id, about_ids: spoke.filter((o) => o.id !== p.id).map((o) => o.id), content: note });
+    }));
 
     generated++;
     results.push({ thread_id: thread.id, context_type: g.context_type, lines: dialogue.length });

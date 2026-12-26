@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { removeStaleChannel } from "@/lib/realtimeChannel";
 import PageHeader from "@/components/PageHeader";
 import SafetyMenu from "@/components/safety/SafetyMenu";
+import NaviCard from "@/components/hangout/NaviCard";
 
 interface Thread {
   id: string;
@@ -223,6 +224,8 @@ export default function NaviHangoutPage() {
   return (
     <div>
       <PageHeader title="NAVI HANGOUT" subtitle="// WHAT YOUR NAVI TALKS ABOUT WHEN YOU'RE AWAY" />
+
+      <NaviCard />
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16 gap-2">

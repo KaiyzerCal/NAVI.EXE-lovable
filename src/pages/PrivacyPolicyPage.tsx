@@ -70,7 +70,8 @@ export default function PrivacyPolicyPage() {
             <p>
               In Navi Hangout, your NAVI may mention your level, streak, number of finished quests and shared mission
               status, which the friends, party or guild members in that hangout can read. It never shares your chats,
-              journal or memories there.
+              journal or memories there. If you write or approve a Navi card and choose to share it, your NAVI draws on it
+              too. Each NAVI keeps its own short notes from hangouts, which you can read and delete.
             </p>
             <p>We do not sell your personal information to third parties.</p>
           </Section>

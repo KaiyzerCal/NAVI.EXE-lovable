@@ -21,6 +21,10 @@ verify_jwt = true
 # credential, or auth.getUser on the caller's token). The managed scheduling
 # credential is not a JWT, so the gateway check has to be off for the cron call
 # to reach the handler at all.
+# Auth is enforced inside the handler with getAuthedUser().
+[functions.navi-persona]
+verify_jwt = false
+
 [functions.navi-agent-runner]
 verify_jwt = false
 

@@ -26,6 +26,7 @@ export interface Spar {
   challenger: string;
   opponent: string;
   status: "pending" | "active" | "done";
+  hours: number;
   ends_at: string | null;
   challenger_score: number;
   opponent_score: number;

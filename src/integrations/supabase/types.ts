@@ -897,6 +897,7 @@ export type Database = {
           created_at: string
           id: string
           metadata: NonNullable<Json>
+          push_sent_at: string | null
           read: boolean
           title: string
           type: string
@@ -908,6 +909,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: NonNullable<Json>
+          push_sent_at?: string | null
           read?: boolean
           title: string
           type?: string
@@ -918,6 +920,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: NonNullable<Json>
+          push_sent_at?: string | null
           read?: boolean
           title?: string
           type?: string
@@ -1377,6 +1380,7 @@ export type Database = {
       push_subscriptions: {
         Row: {
           created_at: string | null
+          endpoint: string | null
           id: string
           subscription: NonNullable<Json>
           user_id: string
@@ -1384,12 +1388,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          endpoint?: never
           id?: string
           subscription: NonNullable<Json>
           user_id: string
         }
         Update: {
           created_at?: string | null
+          endpoint?: never
           id?: string
           subscription?: NonNullable<Json>
           user_id?: string
@@ -1398,14 +1404,14 @@ export type Database = {
           {
             foreignKeyName: "push_subscriptions_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "push_subscriptions_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "public_profiles"
             referencedColumns: ["id"]
           },
@@ -1998,9 +2004,26 @@ export type Database = {
       }
       kick_party_member: { Args: { p_member_id: string }; Returns: undefined }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
+      notify_operator: {
+        Args: {
+          _body: string
+          _key: string
+          _quiet?: string
+          _title: string
+          _type: string
+          _url: string
+          _user: string
+        }
+        Returns: undefined
+      }
+      operator_name: { Args: { _user: string }; Returns: string }
       pay_party_mission: { Args: { _mission_id: string }; Returns: number }
       purchase_quest_pack: { Args: { p_pack_id: string }; Returns: undefined }
       purchase_shop_item: { Args: { p_item_id: string }; Returns: undefined }
+      respond_to_challenge: {
+        Args: { p_accept: boolean; p_post_id: string }
+        Returns: undefined
+      }
       search_navi_memories: {
         Args: {
           match_count?: number
@@ -2055,6 +2078,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }
       unlock_my_achievements: {
         Args: { p_ids: string[] }
         Returns: {

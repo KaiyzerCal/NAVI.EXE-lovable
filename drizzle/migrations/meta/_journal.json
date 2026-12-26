@@ -15,6 +15,13 @@
       "when": 1798253614487,
       "tag": "0001_finish_navi",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798311091693,
+      "tag": "0002_notifications",
+      "breakpoints": true
     }
   ]
 }

@@ -1235,6 +1235,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_consent_at: string | null
           beta_tester: boolean
           bond_affection: number
           bond_loyalty: number
@@ -1282,6 +1283,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_consent_at?: string | null
           beta_tester?: boolean
           bond_affection?: number
           bond_loyalty?: number
@@ -1328,6 +1330,7 @@ export type Database = {
           xp_total?: number
         }
         Update: {
+          ai_consent_at?: string | null
           beta_tester?: boolean
           bond_affection?: number
           bond_loyalty?: number
@@ -1849,6 +1852,25 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -2095,6 +2117,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_blocked: { Args: { a: string; b: string }; Returns: boolean }
       is_guild_member: {
         Args: { _guild_id: string; _user_id: string }
         Returns: boolean
@@ -2197,6 +2220,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      thread_is_blocked: { Args: { _thread: string }; Returns: boolean }
       toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }
       unlock_my_achievements: {
         Args: { p_ids: string[] }

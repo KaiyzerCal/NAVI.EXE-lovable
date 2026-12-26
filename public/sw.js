@@ -1,7 +1,7 @@
 // NAVI.EXE service worker — push notifications + minimal static asset cache.
 // Supabase API calls are never cached (stale data is worse than no data).
 
-const CACHE_NAME = 'navi-exe-v1';
+const CACHE_NAME = 'navi-exe-v2';
 const STATIC_ASSETS = ['/', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -61,6 +61,23 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/functions/')) return;
+
+  // Pages come from the network so a new release shows on the next visit.
+  // The saved copy is only for when there's no connection.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/', clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match('/'))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

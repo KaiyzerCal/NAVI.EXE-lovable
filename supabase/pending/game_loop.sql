@@ -1,3 +1,4 @@
+-- lovable-cron-fallback-reviewed: reminders must fire within a minute of their due time (1,440 small runs a day)
 -- Game loop and assistant. Apply through Lovable.
 
 -- 1. New data ---------------------------------------------------------------------

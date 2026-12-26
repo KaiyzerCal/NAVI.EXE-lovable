@@ -33,8 +33,9 @@ export default function AiConsentGate({ children }: { children: ReactNode }) {
           Anthropic. Navi can be wrong, so don't rely on it for medical, legal or money decisions.
         </p>
         <p className="text-sm font-body text-muted-foreground">
-          If you use voice, your device or browser reads replies aloud and turns your speech into text, and may send
-          them to its maker (such as Google, Apple or Microsoft) to do it. Premium voices use ElevenLabs.
+          If you use voice, replies are read by ElevenLabs or, when it isn't available, by your device or browser's own
+          voice. Your device or browser also turns your speech into text. It may send the words or audio to its maker
+          (such as Google, Apple or Microsoft) to do this.
         </p>
         <p className="text-sm font-body text-muted-foreground">
           Community rules: no harassment, hate, sexual content, threats or spam. You can report or block anyone.

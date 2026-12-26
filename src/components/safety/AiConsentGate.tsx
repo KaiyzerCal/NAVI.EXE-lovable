@@ -38,7 +38,8 @@ export default function AiConsentGate({ children }: { children: ReactNode }) {
           (such as Google, Apple or Microsoft) to do this.
         </p>
         <p className="text-sm font-body text-muted-foreground">
-          Community rules: no harassment, hate, sexual content, threats or spam. You can report or block anyone.
+          Community rules: no harassment, hate, sexual content, threats or spam. If you feel someone is violating these
+          rules, please report and/or block them.
         </p>
         <p className="text-xs font-mono text-muted-foreground">
           <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">Privacy Policy</a>{" · "}

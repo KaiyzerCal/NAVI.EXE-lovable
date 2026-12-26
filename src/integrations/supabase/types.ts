@@ -808,6 +808,31 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_hangout_memories: {
+        Row: {
+          about_ids: string[]
+          content: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          about_ids?: string[]
+          content: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          about_ids?: string[]
+          content?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       navi_message_threads: {
         Row: {
           created_at: string
@@ -888,6 +913,28 @@ export type Database = {
           sender_navi_name?: string
           sender_user_id?: string
           thread_id?: string
+        }
+        Relationships: []
+      }
+      navi_persona: {
+        Row: {
+          content: string
+          shared: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          shared?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          shared?: boolean
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

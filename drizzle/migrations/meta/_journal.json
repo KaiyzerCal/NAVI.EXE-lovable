@@ -43,6 +43,13 @@
       "when": 1798320195427,
       "tag": "0005_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798324140877,
+      "tag": "0006_navi_card",
+      "breakpoints": true
     }
   ]
 }

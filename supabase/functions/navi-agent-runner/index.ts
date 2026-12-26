@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
 import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
-import { hangoutDialogue, takeaway, type Speaker } from "../_shared/hangout.ts";
+import { hangoutDialogue, proposeMission, takeaway, type Speaker } from "../_shared/hangout.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
 // stub ("No AI provider available") that predates the real OpenAI
@@ -403,6 +403,38 @@ interface CompanionGroup {
   participantIds: string[];
 }
 
+/** A Navi's teachable routines are offered to the others it just spoke with. */
+async function offerRoutines(sb: any, spoke: Speaker[]) {
+  const ids = spoke.map((p) => p.id);
+  const [{ data: routines }, { data: blocks }] = await Promise.all([
+    sb.from("navi_routines").select("id, user_id, title").in("user_id", ids).eq("teachable", true),
+    sb.from("user_blocks").select("blocker_id, blocked_id").in("blocker_id", ids),
+  ]);
+  for (const r of (routines ?? []) as any[]) {
+    const teacher = spoke.find((p) => p.id === r.user_id);
+    for (const learner of spoke) {
+      if (learner.id === r.user_id) continue;
+      if ((blocks ?? []).some((b: any) => [b.blocker_id, b.blocked_id].includes(learner.id) && [b.blocker_id, b.blocked_id].includes(r.user_id))) continue;
+      // Offered once: a second insert for the same routine is refused by the database.
+      await sb.from("navi_offers").insert({ user_id: learner.id, kind: "routine", from_user: r.user_id, from_navi: teacher?.navi_name ?? "NAVI", routine_id: r.id, title: r.title });
+    }
+  }
+}
+
+/** When a party has no mission, its Navis suggest one. Not more than every three days. */
+async function offerMission(sb: any, partyId: string, spoke: Speaker[], dialogue: { user_id: string; navi_name: string; content: string }[]) {
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const [{ data: active }, { data: recent }] = await Promise.all([
+    sb.from("party_missions").select("id").eq("party_id", partyId).eq("status", "active").limit(1),
+    sb.from("navi_offers").select("id").eq("party_id", partyId).eq("kind", "mission").gte("created_at", since).limit(1),
+  ]);
+  if (active?.length || recent?.length) return;
+  const title = await proposeMission(dialogue);
+  if (!title) return;
+  await sb.from("navi_offers").update({ status: "declined" }).eq("party_id", partyId).eq("kind", "mission").in("status", ["pending", "accepted"]);
+  await sb.from("navi_offers").insert(spoke.map((p) => ({ user_id: p.id, kind: "mission", from_navi: p.navi_name ?? "NAVI", party_id: partyId, title })));
+}
+
 async function runCompanionChatter(sb: any): Promise<any[]> {
   const COOLDOWN_MS = 6 * 60 * 60 * 1000; // don't re-chatter the same group more than once per 6h
   const MAX_GROUPS_PER_RUN = 8; // bound OpenAI cost/latency per cron tick
@@ -524,6 +556,8 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
         sb.from("navi_hangout_memories").select("content").eq("user_id", p.id).order("created_at", { ascending: false }).limit(8),
       ]);
       p.card = card?.content ?? "";
+      const { data: teach } = await sb.from("navi_routines").select("title").eq("user_id", p.id).eq("teachable", true).limit(3);
+      p.teaches = (teach ?? []).map((t: any) => t.title);
       p.notes = (notes ?? []).map((n: any) => n.content).reverse();
     }
     // Memory: the end of the last conversation in this thread.
@@ -546,12 +580,16 @@ async function runCompanionChatter(sb: any): Promise<any[]> {
     );
     await sb.from("navi_companion_threads").update({ last_message_at: new Date().toISOString() }).eq("id", thread.id);
 
-    // Each Navi keeps its own note of what it took away.
+    // Each Navi keeps a note, may message its operator, and may offer what it saw.
     const spoke = speakers.filter((p) => dialogue.some((l) => l.user_id === p.id));
     await Promise.all(spoke.map(async (p) => {
-      const note = await takeaway(p, dialogue);
+      const { note, message } = await takeaway(p, dialogue);
       if (note) await sb.from("navi_hangout_memories").insert({ user_id: p.id, about_ids: spoke.filter((o) => o.id !== p.id).map((o) => o.id), content: note });
+      // At most one message a day.
+      if (message) await sb.rpc("notify_operator", { _user: p.id, _type: "NAVI", _title: `${p.navi_name ?? "NAVI"} has an idea`, _body: message, _url: "/hangout", _key: "navi-idea", _quiet: "20 hours" });
     }));
+    await offerRoutines(sb, spoke);
+    if (g.context_type === "party" && !mission) await offerMission(sb, g.context_id!, spoke, dialogue);
 
     generated++;
     results.push({ thread_id: thread.id, context_type: g.context_type, lines: dialogue.length });

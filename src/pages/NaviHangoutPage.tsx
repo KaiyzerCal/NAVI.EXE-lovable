@@ -7,6 +7,7 @@ import { removeStaleChannel } from "@/lib/realtimeChannel";
 import PageHeader from "@/components/PageHeader";
 import SafetyMenu from "@/components/safety/SafetyMenu";
 import NaviCard from "@/components/hangout/NaviCard";
+import NaviOffers from "@/components/hangout/NaviOffers";
 
 interface Thread {
   id: string;
@@ -225,6 +226,7 @@ export default function NaviHangoutPage() {
     <div>
       <PageHeader title="NAVI HANGOUT" subtitle="// WHAT YOUR NAVI TALKS ABOUT WHEN YOU'RE AWAY" />
 
+      <NaviOffers />
       <NaviCard />
 
       {loading ? (

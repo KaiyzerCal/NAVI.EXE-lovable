@@ -1,10 +1,7 @@
 name: Deploy NAVI.EXE Edge Functions
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "supabase/functions/**"
-      - ".github/workflows/deploy-edge-functions.yml"
+  # No automatic run on push: this project is Lovable-owned, so CI gets a 403
+  # and only sends failure emails. Deploy functions through Lovable instead.
   # Manual trigger with an explicit list. Without this there is no way to
   # redeploy a function whose FILES have not changed — exactly what is
   # needed after adding or rotating an edge-function secret, since a

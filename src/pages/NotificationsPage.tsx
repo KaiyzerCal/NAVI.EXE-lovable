@@ -21,6 +21,7 @@ import { removeStaleChannel } from "@/lib/realtimeChannel";
 import PageHeader from "@/components/PageHeader";
 import { useNavigate } from "react-router-dom";
 import PushPrompt from "@/components/PushPrompt";
+import ReminderList from "@/components/ReminderList";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -301,6 +302,7 @@ export default function NotificationsPage() {
       </PageHeader>
 
       <PushPrompt />
+      <ReminderList />
 
       {/* Unread summary */}
       <AnimatePresence>

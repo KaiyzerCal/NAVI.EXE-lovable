@@ -18,6 +18,8 @@ export interface Quest {
   completed: boolean;
   created_at: string;
   updated_at: string;
+  /** "navi_daily" for Navi's morning missions, which are outside the free quest limit. */
+  source?: string | null;
 }
 
 export interface CreateQuestInput {

@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 // diff logic silently deployed nothing).
 import { getAuthedUser, serviceClient } from "../_shared/auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
+import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,13 +40,9 @@ serve(async (req) => {
   const { message } = await req.json();
   if (!message) return new Response("missing params", { status: 400 });
 
-  const openaiKey = Deno.env.get("OPENAI_API");
-  if (!openaiKey) return new Response("no openai key", { status: 500 });
+  if (!hasProvider()) return new Response("no AI provider", { status: 500 });
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const res = await chatCompletion({
       model: "gpt-4o-mini",
       temperature: 0,
       response_format: { type: "json_object" },
@@ -53,15 +50,14 @@ serve(async (req) => {
         { role: "system", content: EXTRACTION_PROMPT },
         { role: "user",   content: message.slice(0, 1500) },
       ],
-    }),
-  });
+    });
 
-  if (!res.ok) return new Response("openai error", { status: 500 });
+  if (!res.ok) return new Response("AI provider error", { status: 500 });
 
   const data = await res.json();
   let memories: any[] = [];
   try {
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+    const parsed = parseJson(data.choices?.[0]?.message?.content ?? "{}");
     memories = parsed.memories ?? [];
   } catch {
     return new Response(JSON.stringify({ inserted: 0 }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });

@@ -386,25 +386,7 @@ export default function NaviPage() {
             <ProgressBar value={profile.bond_trust} max={100} variant="cyan" label="TRUST" size="md" />
             <ProgressBar value={profile.bond_loyalty} max={100} variant="green" label="LOYALTY" size="md" />
           </div>
-          {editMode && (
-            <div className="mt-3 space-y-2 border-t border-border pt-3">
-              <p className="text-[10px] font-mono text-muted-foreground">OWNER EDIT</p>
-              {(["bond_affection", "bond_trust", "bond_loyalty"] as const).map((key) => (
-                <div key={key} className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono text-muted-foreground w-20">{key.split("_")[1].toUpperCase()}</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={profile[key]}
-                    onChange={(e) => updateProfile({ [key]: parseInt(e.target.value) })}
-                    className="flex-1"
-                  />
-                  <span className="text-xs font-mono w-8">{profile[key]}</span>
-                </div>
-              ))}
-            </div>
-          )}
+          <p className="mt-3 text-[10px] font-mono text-muted-foreground">Grows once a day each: chat (affection), journal (trust), finish a quest (loyalty).</p>
         </HudCard>
 
         <HudCard title="NAVI SKILLS" icon={<Zap size={14} />} glow>

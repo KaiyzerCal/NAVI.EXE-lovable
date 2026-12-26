@@ -28,6 +28,7 @@ const CLIENT_FALLBACK_ACTION_TYPES = new Set([
   "update_journal",
   "delete_journal",
   "create_quest",
+  "create_reminder",
   "update_quest",
   "update_quest_progress",
   "delete_quest",

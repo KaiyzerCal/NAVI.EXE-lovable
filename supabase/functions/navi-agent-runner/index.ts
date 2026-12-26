@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
+import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
 // stub ("No AI provider available") that predates the real OpenAI
@@ -412,8 +413,8 @@ interface NaviProfile {
   bond_loyalty: number | null;
 }
 
-async function generateNaviDialogue(profiles: NaviProfile[], openaiKey: string, mission = ""): Promise<{ user_id: string; navi_name: string; content: string }[] | null> {
-  if (!openaiKey) return null;
+async function generateNaviDialogue(profiles: NaviProfile[], mission = ""): Promise<{ user_id: string; navi_name: string; content: string }[] | null> {
+  if (!hasProvider()) return null;
 
   const roster = profiles
     .map((p, i) => `${i}: ${p.navi_name ?? "NAVI"} — a ${p.character_class ?? "Operator"}-class NAVI, ${p.mbti_type ?? ""} ${p.subclass ?? ""}, bond levels affection ${p.bond_affection ?? 0}/trust ${p.bond_trust ?? 0}/loyalty ${p.bond_loyalty ?? 0}.`)
@@ -427,10 +428,7 @@ ${mission ? `\nTheir operators share a mission. Work it into the talk. The missi
 Respond with strict JSON only: {"lines":[{"speaker_index": number, "content": string}, ...]}`;
 
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const res = await chatCompletion({
         model: "gpt-4o-mini",
         messages: [
           { role: "system", content: system },
@@ -438,12 +436,10 @@ Respond with strict JSON only: {"lines":[{"speaker_index": number, "content": st
         ],
         response_format: { type: "json_object" },
         temperature: 0.9,
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
+      });
     if (!res.ok) return null;
     const json = await res.json();
-    const parsed = JSON.parse(json.choices?.[0]?.message?.content ?? "{}");
+    const parsed = parseJson(json.choices?.[0]?.message?.content ?? "{}");
     const lines = (Array.isArray(parsed.lines) ? parsed.lines : [])
       .filter((l: any) => typeof l.speaker_index === "number" && profiles[l.speaker_index] && typeof l.content === "string" && l.content.trim())
       .slice(0, 8)
@@ -458,7 +454,7 @@ Respond with strict JSON only: {"lines":[{"speaker_index": number, "content": st
   }
 }
 
-async function runCompanionChatter(sb: any, openaiKey: string): Promise<any[]> {
+async function runCompanionChatter(sb: any): Promise<any[]> {
   const COOLDOWN_MS = 6 * 60 * 60 * 1000; // don't re-chatter the same group more than once per 6h
   const MAX_GROUPS_PER_RUN = 8; // bound OpenAI cost/latency per cron tick
   const results: any[] = [];
@@ -557,7 +553,7 @@ async function runCompanionChatter(sb: any, openaiKey: string): Promise<any[]> {
       }
     }
 
-    const dialogue = await generateNaviDialogue(profiles as NaviProfile[], openaiKey, mission);
+    const dialogue = await generateNaviDialogue(profiles as NaviProfile[], mission);
     if (!dialogue) continue;
 
     await sb.from("navi_companion_messages").insert(
@@ -584,7 +580,6 @@ serve(async (req) => {
     const SUPABASE_URL      = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const OPENAI_API_KEY    = Deno.env.get("OPENAI_API") ?? Deno.env.get("OPENAI_API_KEY") ?? "";
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -606,7 +601,7 @@ serve(async (req) => {
       const internalBody = await req.json().catch(() => ({}));
       if (internalBody?.action === "run_companion_chatter") {
         const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-        const results = await runCompanionChatter(sb, OPENAI_API_KEY);
+        const results = await runCompanionChatter(sb);
         return new Response(JSON.stringify({ ok: true, results }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       return new Response(JSON.stringify({ error: "Unknown internal action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -675,9 +670,9 @@ serve(async (req) => {
     // Mark in-progress
     await sb.from("agent_tasks").update({ status: "in_progress" }).eq("id", task_id);
 
-    if (!OPENAI_API_KEY) {
-      await sb.from("agent_tasks").update({ status: "failed", result: { error: "no openai key" } }).eq("id", task_id);
-      return new Response(JSON.stringify({ error: "no openai key" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!hasProvider()) {
+      await sb.from("agent_tasks").update({ status: "failed", result: { error: "no AI provider" } }).eq("id", task_id);
+      return new Response(JSON.stringify({ error: "no AI provider" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const messages: any[] = [
@@ -690,11 +685,7 @@ serve(async (req) => {
 
     // Agentic loop — up to 5 tool call rounds
     for (let i = 0; i < 5; i++) {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-4o-mini", messages, tools: availableTools(composioEnabled), tool_choice: "auto" }),
-      });
+      const res = await chatCompletion({ model: "gpt-4o-mini", messages, tools: availableTools(composioEnabled), tool_choice: "auto" });
 
       if (!res.ok) break;
       const data = await res.json();

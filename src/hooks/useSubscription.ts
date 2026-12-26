@@ -5,7 +5,7 @@ import { useOwner } from "@/hooks/useOwner";
 export type SubscriptionTier = "free" | "core" | "elite";
 
 export function useSubscription() {
-  const { profile, updateProfile, isReady, refetchProfile } = useAppData() as any;
+  const { profile, isReady, refetchProfile } = useAppData() as any;
   const isOwner = useOwner();
 
   const rawTier = (profile as any).subscription_tier ?? "free";
@@ -22,27 +22,6 @@ export function useSubscription() {
   // Must stay in sync with navi-chat/index.ts's FREE_LIMIT.
   const messageLimit = isFree ? 15 : Infinity;
   const questLimit   = isFree ? 3  : Infinity;
-
-  async function checkMessageAllowed(): Promise<boolean> {
-    if (isOwner || !isFree) return true;
-    const today = new Date().toISOString().slice(0, 10);
-    const resetDate = (profile as any).message_count_reset_date;
-    const count = (profile as any).daily_message_count ?? 0;
-    if (resetDate !== today) {
-      await updateProfile({ daily_message_count: 0, message_count_reset_date: today } as any);
-      return true;
-    }
-    return count < messageLimit;
-  }
-
-  async function incrementMessageCount() {
-    if (isOwner || !isFree) return;
-    const today = new Date().toISOString().slice(0, 10);
-    const resetDate = (profile as any).message_count_reset_date;
-    const count = (profile as any).daily_message_count ?? 0;
-    const newCount = resetDate === today ? count + 1 : 1;
-    await updateProfile({ daily_message_count: newCount, message_count_reset_date: today } as any);
-  }
 
   async function startCheckout(checkoutTier: "core" | "elite" = "core") {
     const { data: { session } } = await supabase.auth.getSession();
@@ -87,8 +66,6 @@ export function useSubscription() {
     refetch,
     messageLimit,
     questLimit,
-    checkMessageAllowed,
-    incrementMessageCount,
     startCheckout,
     openPortal,
   };

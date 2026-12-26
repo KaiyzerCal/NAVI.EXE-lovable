@@ -21,8 +21,10 @@ interface Challenge {
     target: number;
     duration_days: number;
     status: "pending" | "active" | "completed" | "declined";
-    winner_id?: string;
+    winner_id?: string | null;
     ends_at: string;
+    score_challenger?: number;
+    score_challenged?: number;
   };
 }
 
@@ -48,6 +50,7 @@ export default function ChallengePage() {
   const { user } = useAuth();
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scores, setScores] = useState<Record<string, { challenger: number; challenged: number }>>({});
   const [showCreate, setShowCreate] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -71,7 +74,14 @@ export default function ChallengePage() {
       .or(`operator_id.eq.${user.id},metadata->>challenged_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(50);
-    setChallenges((data ?? []) as Challenge[]);
+    const rows = (data ?? []) as Challenge[];
+    setChallenges(rows);
+    const live: Record<string, { challenger: number; challenged: number }> = {};
+    await Promise.all(rows.filter(c => c.metadata?.status === "active").map(async c => {
+      const { data: s } = await (supabase as any).rpc("challenge_scores", { p_post_id: c.id });
+      if (s?.[0]) live[c.id] = s[0];
+    }));
+    setScores(live);
     setLoading(false);
   };
 
@@ -96,6 +106,7 @@ export default function ChallengePage() {
     if (!user || !selectedOpponent) return;
     setSubmitting(true);
     const { data: myProfile } = await supabase.from("profiles").select("display_name").eq("id", user.id).single();
+    // The server sets the real end time when the challenge is accepted.
     const ends_at = new Date(Date.now() + duration * 86400000).toISOString();
     await supabase.from("operator_feed").insert({
       operator_id: user.id,
@@ -160,6 +171,20 @@ export default function ChallengePage() {
             "text-muted-foreground border-border"
           }`}>{(m?.status ?? "").toUpperCase()}</span>
         </div>
+        {(() => {
+          const s = m?.status === "completed"
+            ? { challenger: m.score_challenger ?? 0, challenged: m.score_challenged ?? 0 }
+            : scores[c.id];
+          if (!s) return null;
+          return (
+            <p className="text-xs font-mono">
+              You {isChallenger ? s.challenger : s.challenged} · {oppName} {isChallenger ? s.challenged : s.challenger}
+              {m.status === "completed" && (
+                <span className="ml-2 text-neon-green">{!m.winner_id ? "DRAW" : m.winner_id === user?.id ? "YOU WON" : `${oppName} WON`}</span>
+              )}
+            </p>
+          );
+        })()}
         {m?.status === "pending" && m?.challenged_id === user?.id && (
           <div className="flex gap-2">
             <button onClick={() => respondToChallenge(c, true)}

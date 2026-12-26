@@ -101,7 +101,7 @@ export default function CipherDecode() {
           <div className="text-center py-6">
             <p className="text-4xl font-display font-bold text-primary mb-1">{score}</p>
             <p className="text-sm font-mono text-muted-foreground mb-1">/ {shuffled.length} CORRECT</p>
-            <p className="text-xs font-mono text-neon-green mb-6">+{score * 3} XP EARNED</p>
+            <p className="text-xs font-mono text-neon-green mb-6">+{Math.min(50, score * 3)} XP · games pay up to 100 a day</p>
             <p className="text-xs font-body text-muted-foreground mb-4">
               Each Caesar cipher shifts each letter by +1. Decode the word before time runs out.
             </p>

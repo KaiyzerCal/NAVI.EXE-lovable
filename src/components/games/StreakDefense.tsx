@@ -121,7 +121,7 @@ export default function StreakDefense() {
             <>
               <p className="text-4xl font-display font-bold text-accent mb-1">{score}</p>
               <p className="text-sm font-mono text-muted-foreground mb-1">/ {shuffled.length} CORRECT</p>
-              <p className="text-xs font-mono text-neon-green mb-6">+{score * 7} XP EARNED</p>
+              <p className="text-xs font-mono text-neon-green mb-6">+{Math.min(50, score * 7)} XP · games pay up to 100 a day</p>
             </>
           )}
           <p className="text-xs font-body text-muted-foreground mb-4 max-w-xs mx-auto">

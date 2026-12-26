@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 // a49326f's fix to deploy-edge-functions.yml. This touch gets it deployed
 // for real through the now-fixed pipeline.
 import { getAuthedUser, serviceClient } from "../_shared/auth.ts";
+import { chatCompletion, hasProvider } from "../_shared/llm.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,8 +31,7 @@ serve(async (req) => {
     }
 
     const { media_id } = await req.json();
-    const OPENAI_API_KEY = Deno.env.get("OPENAI_API");
-    if (!OPENAI_API_KEY) throw new Error("OPENAI_API secret not set");
+    if (!hasProvider()) throw new Error("No AI provider is configured");
 
     const sb = serviceClient();
 
@@ -55,13 +55,7 @@ serve(async (req) => {
     let description = "";
 
     if (file_type === "image") {
-      const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${OPENAI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const resp = await chatCompletion({
           model: "gpt-4o",
           messages: [
             {
@@ -72,8 +66,7 @@ serve(async (req) => {
               ],
             },
           ],
-        }),
-      });
+        }, { vision: true, timeoutMs: 60_000 });
       if (resp.ok) {
         const data = await resp.json();
         description = data.choices?.[0]?.message?.content || "";
@@ -91,19 +84,12 @@ serve(async (req) => {
 
       if (textContent) {
         const truncated = textContent.slice(0, 3000);
-        const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${OPENAI_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+        const resp = await chatCompletion({
             model: "gpt-4o",
             messages: [
               { role: "user", content: `Summarize this document in 3-4 sentences:\n\n${truncated}` },
             ],
-          }),
-        });
+          }, { timeoutMs: 60_000 });
         if (resp.ok) {
           const data = await resp.json();
           description = data.choices?.[0]?.message?.content || "";

@@ -44,3 +44,6 @@ verify_jwt = false
 # Takes no input and only mirrors this repository's own release.
 [functions.publish-ota]
 verify_jwt = false
+
+[functions.navi-rhythm]
+verify_jwt = false

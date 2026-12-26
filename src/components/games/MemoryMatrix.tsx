@@ -105,7 +105,7 @@ export default function MemoryMatrix() {
             <>
               <p className="text-4xl font-display font-bold text-secondary mb-1">{score}</p>
               <p className="text-sm font-mono text-muted-foreground mb-1">POINTS · LEVEL {level}</p>
-              <p className="text-xs font-mono text-neon-green mb-6">+{score} XP EARNED</p>
+              <p className="text-xs font-mono text-neon-green mb-6">+{Math.min(50, score)} XP · games pay up to 100 a day</p>
             </>
           )}
           <p className="text-xs font-body text-muted-foreground mb-4 max-w-xs mx-auto">

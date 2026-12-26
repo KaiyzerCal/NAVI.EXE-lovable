@@ -517,7 +517,7 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         // navi-chat/index.ts — no legitimate reason for this action to set
         // them) are deliberately excluded. Kept in sync with
         // navi-actions/index.ts's profileAllowedKeys.
-        const allowed = ["display_name", "character_class", "mbti_type", "navi_level", "navi_name", "navi_personality", "equipped_skin", "bond_affection", "bond_trust", "bond_loyalty", "subclass", "perception", "luck", "onboarding_done", "notification_settings", "user_navi_description"];
+        const allowed = ["display_name", "character_class", "mbti_type", "navi_name", "navi_personality", "equipped_skin", "subclass", "perception", "luck", "onboarding_done", "notification_settings", "user_navi_description"];
         const updates: any = {};
         for (const key of allowed) if (p[key] !== undefined) updates[key] = p[key];
         if (!Object.keys(updates).length) return fail(type, "No updatable profile fields provided");
@@ -527,6 +527,14 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         return ok(type, `Profile updated: ${Object.keys(updates).join(", ")}.`, {
           affectedTables: ["profiles", "activity_log"],
         });
+      }
+
+      // ───────── REMINDERS ─────────
+      case "create_reminder": {
+        if (!p.text || !p.when) return fail(type, "A reminder needs text and a time");
+        const { error } = await supabase.rpc("add_reminder" as any, { p_text: p.text, p_when: p.when });
+        if (error) return fail(type, "Failed to set reminder", error.message);
+        return ok(type, `Reminder set: ${p.text}`, { affectedTables: ["reminders"] });
       }
 
       // ───────── JOURNAL ─────────

@@ -96,6 +96,13 @@ export function useProfile() {
         if (error) console.error("[useProfile] fetch error:", error);
         if (data) setProfile(data as any);
         setLoading(false);
+        // Streaks, missions and reminders run on the operator's own clock.
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (data && zone && (data as any).timezone !== zone) {
+          supabase.from("profiles").update({ timezone: zone } as any).eq("id", user.id).then(({ error: zoneError }) => {
+            if (zoneError) console.warn("[useProfile] timezone not saved:", zoneError.message);
+          });
+        }
       });
   }, [user]);
 

@@ -32,10 +32,13 @@ const corsHeaders = {
 // xp_total), locked at the DB level by protect_privileged_profile_columns()
 // the same as operator_level. Listing it here would just mean a non-admin
 // write attempt fails at the trigger instead of never being offered.
+// Boosts with real value are sold, not granted by chat.
+const SHOP_ONLY_STATS = ["xp_multiplier", "quest_slots", "skin_trial"];
+
+// Bond grows from activity (database triggers), so it is not settable here.
 const profileAllowedKeys = [
   "display_name", "character_class", "mbti_type",
-  "navi_name", "navi_personality", "equipped_skin", "bond_affection", "bond_trust",
-  "bond_loyalty", "subclass", "perception",
+  "navi_name", "navi_personality", "equipped_skin", "subclass", "perception",
   "luck", "onboarding_done", "notification_settings", "user_navi_description", "last_active",
 ] as const;
 
@@ -231,6 +234,13 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
       return;
     }
 
+    case "create_reminder": {
+      if (!params.text || !params.when) throw new Error("A reminder needs text and a time");
+      const { error } = await sb.rpc("add_reminder", { p_text: String(params.text), p_when: String(params.when), p_user_id: userId });
+      if (error) throw error;
+      return;
+    }
+
     case "create_journal": {
       const title = String(params.title || "New Entry");
       const xpEarned = Number(params.xp_earned || 10);
@@ -350,6 +360,7 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
     }
 
     case "create_buff": {
+      if (SHOP_ONLY_STATS.includes(String(params.stat_affected))) throw new Error("That boost can only come from the shop");
       const expiresAt = params.duration_hours ? new Date(Date.now() + Number(params.duration_hours) * 3600000).toISOString() : null;
       const effectType = String(params.effect_type || "buff");
       const { data, error } = await sb.from("buffs").insert({
@@ -371,6 +382,7 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
 
     case "update_buff": {
       if (!params.buff_id) throw new Error("Missing buff_id");
+      if (SHOP_ONLY_STATS.includes(String(params.stat_affected))) throw new Error("That boost can only come from the shop");
       const updates: Record<string, unknown> = {};
       for (const key of ["name", "description", "effect_type", "stat_affected", "modifier_value", "duration_hours", "source", "expires_at"]) {
         if (params[key] !== undefined) updates[key] = params[key];

@@ -1,0 +1,43 @@
+// One chat-completion call with fallbacks, in the OpenAI request/response shape.
+// If a provider is down, out of credit or unset, the next one answers.
+type Provider = { name: string; url: string; key: string; model: string; vision: boolean };
+
+function providers(): Provider[] {
+  const env = (k: string) => Deno.env.get(k) ?? "";
+  return [
+    { name: "openai", url: "https://api.openai.com/v1/chat/completions", key: env("OPENAI_API") || env("OPENAI_API_KEY"), model: "gpt-4o-mini", vision: true },
+    { name: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: env("GEMINI_API_KEY"), model: "gemini-flash-latest", vision: false },
+    { name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: env("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash", vision: true },
+    { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: env("GROQ_API_KEY"), model: env("GROQ_MODEL") || "openai/gpt-oss-120b", vision: false },
+    { name: "anthropic", url: "https://api.anthropic.com/v1/chat/completions", key: env("ANTHROPIC_API_KEY"), model: env("ANTHROPIC_MODEL") || "claude-haiku-4-5-20251001", vision: false },
+  ].filter((p) => p.key);
+}
+
+export const hasProvider = () => providers().length > 0;
+
+/** Returns the first successful response; otherwise the last failure. `model` in the body is replaced. */
+export async function chatCompletion(body: Record<string, unknown>, opts: { vision?: boolean; timeoutMs?: number } = {}): Promise<Response> {
+  let last = new Response(JSON.stringify({ error: "No AI provider is configured" }), { status: 503 });
+  for (const p of providers()) {
+    if (opts.vision && !p.vision) continue;
+    try {
+      const res = await fetch(p.url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, model: p.model }),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+      });
+      if (res.ok) return res;
+      console.error(`[llm] ${p.name} answered ${res.status}`);
+      last = res;
+    } catch (e) {
+      console.error(`[llm] ${p.name} failed:`, e instanceof Error ? e.message : e);
+    }
+  }
+  return last;
+}
+
+/** Parses a JSON reply even when a provider wraps it in a code fence. */
+export function parseJson(text: string): any {
+  return JSON.parse(text.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim());
+}

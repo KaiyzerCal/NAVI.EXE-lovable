@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { useAppData } from "@/contexts/AppDataContext";
 import type { Quest, QuestType, CreateQuestInput } from "@/hooks/useQuests";
 import UploadZone from "@/components/UploadZone";
+import GoalPlanner from "@/components/GoalPlanner";
 import { usePaywall } from "@/hooks/usePaywall";
 import { UnlockWithCoreCard } from "@/components/UnlockWithCoreCard";
 
@@ -405,7 +406,7 @@ function QuestDetailModal({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function QuestsPage() {
-  const { quests, questsLoading: loading, questStats: stats, createQuest, updateQuest, toggleQuest, deleteQuest, entries, skills } = useAppData();
+  const { quests, questsLoading: loading, questStats: stats, createQuest, updateQuest, toggleQuest, deleteQuest, refetchQuests, entries, skills } = useAppData();
   const paywall = usePaywall();
   const [filter, setFilter] = useState<"all" | "active" | "completed">("active");
   const [typeFilter, setTypeFilter] = useState<QuestType | "all">("all");
@@ -417,7 +418,7 @@ export default function QuestsPage() {
   const [templateCategory, setTemplateCategory] = useState<string>("Fitness");
   const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null);
 
-  const activeCount = quests.filter((q) => !q.completed).length;
+  const activeCount = quests.filter((q) => !q.completed && q.source !== "navi_daily").length;
   const canCreate = paywall.canCreateQuest(activeCount);
   const atQuestLimit = !canCreate;
 
@@ -533,6 +534,8 @@ export default function QuestsPage() {
           />
         </div>
       )}
+
+      <GoalPlanner onCreated={refetchQuests} />
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-2 mb-5">

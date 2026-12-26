@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
 import { getAuthedUser } from "../_shared/auth.ts";
 import { searchAppData, formatSearchBlock } from "../_shared/appSearch.ts";
+import { chatCompletion, hasProvider } from "../_shared/llm.ts";
 
 const SUPABASE_URL         = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -192,6 +193,21 @@ const NAVI_TOOLS = [
           unlocked: { type: "boolean" },
         },
         required: ["achievement_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_reminder",
+      description: "Set a reminder that will notify the operator at a given time",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "What to remind them of, under 160 characters" },
+          when: { type: "string", description: "The operator's local time as YYYY-MM-DDTHH:MM, with no timezone suffix" },
+        },
+        required: ["text", "when"],
       },
     },
   },
@@ -622,13 +638,22 @@ const NAVI_TOOLS = [
 
 // ── Extract actions via OpenAI function calling ───────────────────────────
 
+function safeZone(tz: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(tz) });
+    return String(tz);
+  } catch {
+    return "America/New_York";
+  }
+}
+
 async function extractActionsViaFunctionCalling(
   userMessage: string,
   naviResponse: string,
   ctx: any,
   openaiKey: string
 ): Promise<NaviAction[]> {
-  if (!openaiKey || !naviResponse.trim()) return [];
+  if (!hasProvider() || !naviResponse.trim()) return [];
 
   // Build a compact app-state string for ID lookups
   const appStateLines: string[] = [];
@@ -680,19 +705,16 @@ Rules:
 
 NAVI responded: "${naviResponse.slice(0, 1500)}"
 
+The operator's local time now: ${new Date().toLocaleString("sv-SE", { timeZone: safeZone(ctx.timezone) })}
+
 App state (for ID reference):
 ${appStateSummary}
 
 What actions did NAVI explicitly confirm performing?`;
 
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openaiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    // Bounded: a hang here would hold the stream open and lose the finished reply.
+    const res = await chatCompletion({
         model: "gpt-4o-mini",
         messages: [
           { role: "system", content: systemPrompt },
@@ -702,17 +724,7 @@ What actions did NAVI explicitly confirm performing?`;
         tool_choice: "auto",
         max_tokens: 800,
         temperature: 0,
-      }),
-      // Bounded. This was the only unbounded fetch left in the file, and it
-      // runs from the stream transform's flush — AFTER the reply has already
-      // been generated. A hang here never closes the stream, so Supabase kills
-      // the whole invocation at its 150s idle limit and the finished reply is
-      // discarded. That is the "Request idle timeout limit (150s) reached"
-      // seen on device: the chat was working and throwing the answer away.
-      // Failure is already non-fatal here (the catch returns []), so a timeout
-      // costs the action extraction for that turn and nothing else.
-      signal: AbortSignal.timeout(T.actions),
-    });
+      }, { timeoutMs: T.actions });
 
     if (!res.ok) {
       console.error("Action extraction API error:", res.status, await res.text());
@@ -1095,6 +1107,9 @@ HOW TO TALK:
 
 ACTIONS:
 When the Operator asks you to create, update, complete, or delete quests, skills, journal entries, equipment, buffs, or update their stats, confirm it naturally in your response ("Done!", "Quest added!", "Logged it.", "Marked complete."). The system automatically extracts and executes actions from your confirmation — you do NOT need to include any JSON or special formatting in your response.
+
+REMINDERS:
+You can set reminders that reach the Operator as a notification. When they ask to be reminded, confirm with the exact date and time ("Reminder set for Sunday, Dec 27 at 5:00 PM."). If they gave no time, ask for one first.
 
 WEB SEARCH:
 - You have access to live web search results when relevant.
@@ -1995,7 +2010,7 @@ serve(async (req) => {
 
         // Extract structured actions via OpenAI function calling
         let actions: NaviAction[] = [];
-        if (fullResponseText && lastUserMsg?.content && OPENAI_API_KEY) {
+        if (fullResponseText && lastUserMsg?.content && hasProvider()) {
           try {
             actions = await extractActionsViaFunctionCalling(
               lastUserMsg.content,

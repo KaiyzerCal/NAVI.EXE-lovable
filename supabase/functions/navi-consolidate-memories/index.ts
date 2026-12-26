@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { chatCompletion, hasProvider } from "../_shared/llm.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,7 +8,6 @@ const corsHeaders = {
 
 const SUPABASE_URL         = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const OPENAI_API_KEY       = Deno.env.get("OPENAI_API") ?? "";
 
 async function fetchMemories(userId: string) {
   const res = await fetch(
@@ -37,20 +37,16 @@ async function deleteMemory(id: string) {
 }
 
 async function summarizeAndReplace(userId: string, memories: any[]): Promise<number> {
-  if (!OPENAI_API_KEY || memories.length < 2) return 0;
+  if (!hasProvider() || memories.length < 2) return 0;
   const combined = memories.map((m) => `[${m.memory_type}] ${m.content}`).join("\n");
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const res = await chatCompletion({
       model: "gpt-4o-mini",
       messages: [
         { role: "system", content: "Summarize these NAVI memory entries into one concise paragraph capturing the key facts, patterns, and important details. Be specific and retain names, dates, and numbers. Under 300 words." },
         { role: "user", content: combined.slice(0, 6000) },
       ],
       max_tokens: 400,
-    }),
-  });
+    });
   if (!res.ok) return 0;
   const data = await res.json();
   const summary = data.choices?.[0]?.message?.content?.trim() ?? "";

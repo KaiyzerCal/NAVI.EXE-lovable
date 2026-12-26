@@ -113,7 +113,7 @@ export default function ReflexStrike() {
               <p className="text-xs font-mono text-muted-foreground mb-1">
                 HIT: {times.length}/{ROUNDS} · MISSED: {missedRounds}
               </p>
-              <p className="text-xs font-mono text-neon-green mb-6">+{Math.max(5, score)} XP EARNED</p>
+              <p className="text-xs font-mono text-neon-green mb-6">+{Math.min(50, Math.max(5, score))} XP · games pay up to 100 a day</p>
             </>
           )}
           <p className="text-xs font-body text-muted-foreground mb-4 max-w-xs mx-auto">

@@ -125,9 +125,8 @@ export default function ChallengePage() {
   };
 
   const respondToChallenge = async (challenge: Challenge, accept: boolean) => {
-    await supabase.from("operator_feed").update({
-      metadata: { ...challenge.metadata, status: accept ? "active" : "declined" },
-    }).eq("id", challenge.id);
+    const { error } = await (supabase as any).rpc("respond_to_challenge", { p_post_id: challenge.id, p_accept: accept });
+    if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: accept ? "Challenge accepted!" : "Challenge declined" });
     loadChallenges();
   };

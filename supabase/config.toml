@@ -38,7 +38,7 @@ verify_jwt = false
 
 # Called by a database trigger with only a message id; the function checks the
 # stored row itself and pushes each message at most once.
-[functions.push-new-message]
+[functions.push-notify]
 verify_jwt = false
 
 # Takes no input and only mirrors this repository's own release.

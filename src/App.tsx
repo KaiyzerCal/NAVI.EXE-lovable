@@ -173,26 +173,19 @@ function AppShell() {
     prevNewPostCountRef.current = newPostCount;
   }, [newPostCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Global DM toast notification — watches navi_messages (the unified message table).
-  // RLS limits delivery to threads the user participates in; we skip messages the
-  // user sent themselves so only incoming messages produce a toast.
+  // Toast every new notification (messages, follows, party and mission activity).
   useEffect(() => {
     if (!user) return;
-    const channelName = `global-dm-toast-${user.id}`;
+    const channelName = `global-notification-toast-${user.id}`;
     removeStaleChannel(channelName);
     const channel = supabase
       .channel(channelName)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "navi_messages" },
+        { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
         (payload) => {
-          const msg = payload.new as any;
-          // Only toast for messages from someone else
-          if (!msg.sender_user_id || msg.sender_user_id === user.id) return;
-          toast({
-            title: `${msg.sender_navi_name ?? "Operator"} sent you a message`,
-            description: msg.content?.slice(0, 60) ?? "",
-          });
+          const n = payload.new as any;
+          toast({ title: n.title, description: n.body?.slice(0, 60) ?? "" });
         }
       )
       .subscribe();

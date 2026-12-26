@@ -14,6 +14,16 @@ export function isPushSupported() {
   return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
 }
 
+// The server's own key, so the browser can never subscribe with the wrong one.
+async function serverKey(): Promise<string> {
+  try {
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/push-notify`);
+    const { publicKey } = await res.json();
+    if (publicKey) return publicKey;
+  } catch { /* fall back to the built-in key */ }
+  return import.meta.env.VITE_VAPID_PUBLIC_KEY;
+}
+
 export function usePushNotifications() {
   const { user } = useAuth();
   const { profile, updateProfile } = useAppData();
@@ -26,12 +36,19 @@ export function usePushNotifications() {
       setChecking(false);
       return;
     }
+    if (!user) return;
+    // On only if this browser is subscribed AND the server has it for this account.
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setSubscribed(!!sub))
+      .then(async (sub) => {
+        if (!sub) return setSubscribed(false);
+        const { data } = await (supabase as any)
+          .from("push_subscriptions").select("id").eq("user_id", user.id).eq("endpoint", sub.endpoint);
+        setSubscribed(!!data?.length);
+      })
       .catch(() => setSubscribed(false))
       .finally(() => setChecking(false));
-  }, []);
+  }, [user]);
 
   const setPushFlag = useCallback(
     (value: boolean) => updateProfile({ notification_settings: { ...profile.notification_settings, push: value } }),
@@ -51,14 +68,17 @@ export function usePushNotifications() {
         return false;
       }
       const reg = await navigator.serviceWorker.ready;
-      const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+      const key = urlBase64ToUint8Array(await serverKey());
+      // A leftover subscription made with another key would block the new one.
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey).slice().buffer as ArrayBuffer,
+        applicationServerKey: key.slice().buffer as ArrayBuffer,
       });
-      await (supabase as any)
+      const { error: saveError } = await (supabase as any)
         .from("push_subscriptions")
-        .upsert({ user_id: user.id, subscription: sub.toJSON() }, { onConflict: "user_id" });
+        .upsert({ user_id: user.id, subscription: sub.toJSON() }, { onConflict: "user_id,endpoint" });
+      if (saveError) throw new Error(saveError.message);
       await setPushFlag(true);
       setSubscribed(true);
       return true;
@@ -73,8 +93,10 @@ export function usePushNotifications() {
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
-      if (sub) await sub.unsubscribe();
-      if (user) await (supabase as any).from("push_subscriptions").delete().eq("user_id", user.id);
+      if (sub) {
+        if (user) await (supabase as any).from("push_subscriptions").delete().eq("user_id", user.id).eq("endpoint", sub.endpoint);
+        await sub.unsubscribe();
+      }
       await setPushFlag(false);
       setSubscribed(false);
     } catch (e) {

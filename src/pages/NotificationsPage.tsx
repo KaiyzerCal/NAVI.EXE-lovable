@@ -19,6 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { removeStaleChannel } from "@/lib/realtimeChannel";
 import PageHeader from "@/components/PageHeader";
+import { useNavigate } from "react-router-dom";
+import PushPrompt from "@/components/PushPrompt";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -50,6 +52,11 @@ const TYPE_ICON: Record<string, IconConfig> = {
   PARTY_INVITE:  { icon: Users,        color: "text-green-400" },
   GUILD_INVITE:  { icon: Shield,       color: "text-blue-400" },
   FEED_LIKE:     { icon: Heart,        color: "text-red-400" },
+  FEED_REPLY:    { icon: MessageSquare, color: "text-red-400" },
+  FOLLOW:        { icon: Users,        color: "text-green-400" },
+  MISSION:       { icon: Swords,       color: "text-green-400" },
+  CHALLENGE:     { icon: Swords,       color: "text-amber-400" },
+  HANGOUT:       { icon: MessageSquare, color: "text-purple-400" },
 };
 const DEFAULT_ICON: IconConfig = { icon: Bell, color: "text-muted-foreground" };
 
@@ -106,6 +113,8 @@ function NotifCard({
   notif: Notification;
   onRead: (id: string) => void;
 }) {
+  const navigate = useNavigate();
+  const url = (notif as any).metadata?.url as string | undefined;
   const cfg = getIconCfg(notif.type);
   const Icon = cfg.icon;
 
@@ -115,10 +124,13 @@ function NotifCard({
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
-      onClick={() => !notif.read && onRead(notif.id)}
+      onClick={() => {
+        if (!notif.read) onRead(notif.id);
+        if (url?.startsWith("/")) navigate(url);
+      }}
       className={`relative p-4 rounded-lg border bg-card flex items-start gap-3 transition-colors ${
         notif.read
-          ? "border-border cursor-default"
+          ? `border-border ${url ? "cursor-pointer" : "cursor-default"}`
           : "border-border border-l-primary cursor-pointer hover:bg-muted/10"
       }`}
       style={
@@ -287,6 +299,8 @@ export default function NotificationsPage() {
           </button>
         )}
       </PageHeader>
+
+      <PushPrompt />
 
       {/* Unread summary */}
       <AnimatePresence>

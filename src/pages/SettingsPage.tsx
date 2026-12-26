@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { PUSH_UNSUPPORTED_HINT, sendTestAlert } from "@/components/PushPrompt";
 
 const ENCOURAGEMENT_OPTIONS = ["Low", "Moderate", "High"] as const;
 const STYLE_OPTIONS = ["Casual", "Direct", "Poetic", "Technical"] as const;
@@ -319,10 +320,13 @@ export default function SettingsPage() {
               <p className="text-sm font-body">Push Notifications</p>
               <p className="text-[10px] font-mono text-muted-foreground max-w-xs">
                 {push.supported
-                  ? "Get streak alerts, quest reminders, and nudges from your Navi even when the app is closed."
-                  : "Not supported in this browser."}
+                  ? "Get messages, party and mission activity, and Navi reminders even when the app is closed."
+                  : PUSH_UNSUPPORTED_HINT}
               </p>
               {push.error && <p className="text-[10px] font-mono text-destructive mt-1">{push.error}</p>}
+              {push.subscribed && (
+                <button onClick={sendTestAlert} className="text-[10px] font-mono text-primary underline mt-1">SEND TEST ALERT</button>
+              )}
             </div>
             {push.supported && (
               <button

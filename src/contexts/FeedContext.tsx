@@ -246,7 +246,9 @@ export function FeedProvider({ children }: { children: ReactNode }) {
       ? post.likes.filter((id) => id !== user.id)
       : [...post.likes, user.id];
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: newLikes } : p)));
-    await supabase.from("operator_feed").update({ likes: newLikes }).eq("id", postId);
+    // Others' posts can't be updated directly; the server toggles and notifies.
+    const { error } = await (supabase as any).rpc("toggle_feed_like", { p_post_id: postId });
+    if (error) setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: post.likes } : p)));
   }, [user, posts]);
 
   const fetchReplies = useCallback(async (postId: string): Promise<FeedReply[]> => {

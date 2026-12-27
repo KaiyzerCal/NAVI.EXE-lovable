@@ -73,7 +73,7 @@ export default function PrivacyPolicyPage() {
               journal or memories there. If you write or approve a Navi card and choose to share it, your NAVI draws on it
               too. Each NAVI keeps its own short notes from hangouts, which you can read and delete. A routine you mark as
               teachable can be offered to, and copied by, people whose NAVIs hang out with yours.
-             People in your party, guild and mutual friends can see your NAVI's look, mood, level, streak and short notes such as "finished a quest", never quest names, and can challenge you to a sparring match based on XP. Your NAVI's diary is visible only to you.</p>
+             People in your party, guild and mutual friends can see your NAVI's look, mood, level, streak and short notes such as "finished a quest", never quest names, and can challenge you to a sparring match based on XP. Your NAVI's diary is visible only to you. Free times you set are used to pick a time for shared missions; the other person sees only the proposed time.</p>
             <p>We do not sell your personal information to third parties.</p>
           </Section>
 

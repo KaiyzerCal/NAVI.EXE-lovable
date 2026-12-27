@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import DirectMessageModal from "@/components/DirectMessageModal";
 import NaviAvatar from "@/components/navi/NaviAvatar";
 import NaviDiary from "@/components/navi/NaviDiary";
+import NaviPlans from "@/components/navi/NaviPlans";
 import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,6 +41,8 @@ export default function NetPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [messaging, setMessaging] = useState<WorldNavi | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mission, setMission] = useState("");
+  const [planned, setPlanned] = useState(0);
 
   const load = useCallback(async () => {
     const { data, error } = await (supabase as any).rpc("navi_world");
@@ -62,6 +65,16 @@ export default function NetPage() {
     setBusy(false);
     if (error) toast({ title: "That didn't work", description: error.message, variant: "destructive" });
     load();
+  };
+
+  const plan = async (friend: string) => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("propose_plan", { p_friend: friend, p_title: mission.trim() });
+    setBusy(false);
+    if (error) return toast({ title: "Couldn't plan it", description: error.message, variant: "destructive" });
+    setMission("");
+    setPlanned((n) => n + 1);
+    toast({ title: "Time found", description: "It's under Missions Together, waiting for a yes." });
   };
 
   if (!world) {
@@ -162,6 +175,14 @@ export default function NetPage() {
               </Button>
             </div>
           )}
+          {pick.user_id !== user?.id && (
+            <form className="flex gap-2 pt-2" onSubmit={(e) => { e.preventDefault(); if (mission.trim()) plan(pick.user_id); }}>
+              <input value={mission} onChange={(e) => setMission(e.target.value)} maxLength={80} aria-label="Mission to do together"
+                placeholder="Mission together, e.g. gym session"
+                className="flex-1 min-w-0 bg-muted border border-border rounded px-3 py-1.5 text-xs font-body text-foreground outline-none focus:border-primary/40" />
+              <Button type="submit" size="sm" disabled={busy || !mission.trim()} className="text-[10px] font-mono">FIND A TIME</Button>
+            </form>
+          )}
         </HudCard>
       )}
 
@@ -170,6 +191,8 @@ export default function NetPage() {
           It's quiet in here. <Link to="/party" className="text-primary hover:underline">Add friends or join a party</Link> and their NAVIs will appear.
         </p>
       )}
+
+      <NaviPlans name={name} refresh={planned} />
 
       <HudCard title="SPARRING" icon={<Swords size={14} />}>
         <div className="space-y-2">

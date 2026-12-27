@@ -660,7 +660,7 @@ NAVI_TOOLS.push(
   fn("cancel_reminder", "Cancel an open reminder (this also stops it repeating)", { reminder_id: str("Its id from the briefing") }, ["reminder_id"]) as any,
   fn("send_friend_message", "Prepare a direct message to a friend for the operator to approve", { friend: WHO, text: str("The message, in the operator's voice, with only what they asked to say") }, ["friend", "text"]) as any,
   fn("plan_with_friend", "Prepare a shared mission with a friend; the app finds a time both are free", { friend: WHO, title: str("Mission name") }, ["friend", "title"]) as any,
-  fn("spar_friend", "Prepare a 3 hour XP spar challenge", { friend: WHO }, ["friend"]) as any,
+  fn("spar_friend", "Prepare a spar challenge", { friend: WHO, hours: { type: "number", description: "How long, 1 to 24. 3 if they did not say" } }, ["friend"]) as any,
   fn("invite_friend", "Prepare an invite to the operator's party or guild", { friend: WHO, kind: { type: "string", enum: ["party", "guild"] } }, ["friend", "kind"]) as any,
   fn("answer_request", "Prepare accepting or declining a waiting shared mission, spar or group invite", { friend: WHO, kind: { type: "string", enum: ["plan", "spar", "invite"] }, accept: { type: "boolean" } }, ["friend", "kind", "accept"]) as any,
 );

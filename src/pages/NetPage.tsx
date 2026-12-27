@@ -16,6 +16,7 @@ import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
+import { startSpar } from "@/lib/startSpar";
 import SparRules from "@/components/navi/SparRules";
 import { bondName, moodOf, wakeNavis, type NaviWorld, type Place, type Spar, type WorldNavi } from "@/lib/navi";
 
@@ -47,8 +48,8 @@ export default function NetPage() {
   const [busy, setBusy] = useState(false);
   const [mission, setMission] = useState("");
   const [planned, setPlanned] = useState(0);
-  const [arena, setArena] = useState("mix");
-  const [sheets, setSheets] = useState<Record<string, { quests: { name: string; points: number }[]; mine: number[]; theirs: number[] }>>({});
+  const [hours, setHours] = useState(3);
+  const [sheets, setSheets] = useState<Record<string, { quests: { name: string; label?: string; points: number }[]; their_quests?: { name: string; points: number }[] | null; mine: number[]; theirs: number[] }>>({});
 
   const load = useCallback(async () => {
     const { data, error } = await (supabase as any).rpc("navi_world");
@@ -72,6 +73,15 @@ export default function NetPage() {
     const { error } = await (supabase as any).rpc(fn, args);
     setBusy(false);
     if (error) toast({ title: "That didn't work", description: error.message, variant: "destructive" });
+    load();
+  };
+
+  const challenge = async (opponent: string) => {
+    setBusy(true);
+    const error = await startSpar(opponent, hours);
+    setBusy(false);
+    if (error) toast({ title: "That didn't work", description: error, variant: "destructive" });
+    else toast({ title: "Challenge sent" });
     load();
   };
 
@@ -134,13 +144,24 @@ export default function NetPage() {
             <label key={i} className="flex items-center gap-2 text-xs font-body">
               <input type="checkbox" checked={done} disabled={!live || busy}
                 onChange={() => call("mark_spar_quest", { p_spar: s.id, p_idx: i, p_done: !done })} />
-              <span className={`flex-1 ${done ? "line-through text-muted-foreground" : ""}`}>{q.name}</span>
+              <span className={`flex-1 ${done ? "line-through text-muted-foreground" : ""}`}>
+                {q.name}
+                {q.label && <span className="block text-[10px] font-mono text-muted-foreground">They see: {q.label}</span>}
+              </span>
               <span className="text-[10px] font-mono text-muted-foreground">
-                {sheet.theirs.includes(i) ? "THEY DID IT · " : ""}{q.points}
+                {!sheet.their_quests && sheet.theirs.includes(i) ? "THEY DID IT · " : ""}{q.points}
               </span>
             </label>
           );
         })}
+        {sheet?.their_quests && s.status !== "done" && (
+          <div className="text-[10px] font-mono text-muted-foreground">
+            <p>THEIR THREE</p>
+            {sheet.their_quests.map((q, i) => (
+              <p key={i} className="flex gap-2"><span className="flex-1">{sheet.theirs.includes(i) ? "✓ " : "· "}{q.name}</span>{q.points}</p>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -195,11 +216,11 @@ export default function NetPage() {
           {pick.user_id !== user?.id && (
             <div className="flex flex-wrap gap-2 pt-3">
               <Button size="sm" onClick={() => setMessaging(pick)} className="text-[10px] font-mono"><MessageSquare size={10} className="mr-1" /> MESSAGE</Button>
-              <select value={arena} onChange={(e) => setArena(e.target.value)} aria-label="Spar arena"
+              <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label="Spar length"
                 className="bg-muted border border-border rounded px-2 py-1 text-[10px] font-mono">
-                <option value="mix">Mixed arena</option><option value="body">Body</option><option value="mind">Mind</option><option value="life">Life</option>
+                {[1, 3, 6, 12, 24].map((h) => <option key={h} value={h}>{h === 1 ? "1 hour" : `${h} hours`}</option>)}
               </select>
-              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => call("start_spar", { p_opponent: pick.user_id, p_arena: arena })} className="text-[10px] font-mono">
+              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => challenge(pick.user_id)} className="text-[10px] font-mono">
                 <Swords size={10} className="mr-1" /> {openSpar ? "MATCH ON" : "SPAR"}
               </Button>
             </div>
@@ -225,7 +246,7 @@ export default function NetPage() {
 
       <HudCard title="SPARRING" icon={<Swords size={14} />}>
         <div className="space-y-2">
-          <p className="text-[10px] font-mono text-muted-foreground">Three hours, three matched quests. Tap a NAVI to challenge it.</p>
+          <p className="text-[10px] font-mono text-muted-foreground">Three matched quests each, 1 to 24 hours. Tap a NAVI to challenge it.</p>
           <SparRules />
           {world.spars.map(sparLine)}
         </div>

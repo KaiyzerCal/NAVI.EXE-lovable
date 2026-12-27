@@ -1,3 +1,4 @@
+import { startSpar } from "@/lib/startSpar";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +52,7 @@ export function findFriend(circle: any[], said: string): { id: string; name: str
 function summarize(type: string, p: Record<string, any>, name: string): string {
   if (type === "send_friend_message") return `Send ${name} this message`;
   if (type === "plan_with_friend") return `Propose the mission "${p.title}" to ${name}`;
-  if (type === "spar_friend") return `Challenge ${name} to a 3 hour spar`;
+  if (type === "spar_friend") return `Challenge ${name} to a ${Math.min(24, Math.max(1, Math.round(Number(p.hours)) || 3))} hour spar`;
   if (type === "invite_friend") return `Invite ${name} to your ${p.kind}`;
   return `${p.accept ? "Accept" : "Decline"} the ${p.kind === "plan" ? "shared mission" : p.kind === "spar" ? "spar" : "group invite"} from ${name}`;
 }
@@ -97,7 +98,8 @@ async function run(a: Pending, me: string, naviName: string): Promise<string> {
     return "Proposed. You'll hear when they answer.";
   }
   if (type === "spar_friend") {
-    must(await db.rpc("start_spar", { p_opponent: friend.id }));
+    const failed = await startSpar(friend.id, Number(p.hours) || 3);
+    if (failed) throw new Error(failed);
     return "Challenge sent.";
   }
   if (type === "send_friend_message") {

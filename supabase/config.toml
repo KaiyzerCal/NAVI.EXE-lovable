@@ -72,3 +72,6 @@ verify_jwt = false
 
 [functions.navi-orders]
 verify_jwt = false
+
+[functions.navi-spar]
+verify_jwt = false

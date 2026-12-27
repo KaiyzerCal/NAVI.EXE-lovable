@@ -89,6 +89,9 @@ const StarmarkNavi    = React.lazy(() => import('./StarmarkNavi'));
 const EyeoftruthNavi  = React.lazy(() => import('./EyeoftruthNavi'));
 const OracleNavi      = React.lazy(() => import('./OracleNavi'));
 const AnchorNavi      = React.lazy(() => import('./AnchorNavi'));
+const AxiomNavi      = React.lazy(() => import('./AxiomNavi'));
+const SovereignNavi  = React.lazy(() => import('./SovereignNavi'));
+const SpecterNavi    = React.lazy(() => import('./SpecterNavi'));
 
 export const NAVI_CHARACTER_REGISTRY: Record<string, React.LazyExoticComponent<React.FC<NaviProps>>> = {
   // ELEMENTAL
@@ -173,6 +176,9 @@ export const NAVI_CHARACTER_REGISTRY: Record<string, React.LazyExoticComponent<R
   EYEOFTRUTH: EyeoftruthNavi,
   ORACLE:     OracleNavi,
   ANCHOR:     AnchorNavi,
+  AXIOM:      AxiomNavi,
+  SOVEREIGN:  SovereignNavi,
+  SPECTER:    SpecterNavi,
 };
 
 export const NAVI_CHARACTER_NAMES = Object.keys(NAVI_CHARACTER_REGISTRY) as string[];

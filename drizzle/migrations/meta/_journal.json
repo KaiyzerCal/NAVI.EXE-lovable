@@ -85,6 +85,13 @@
       "when": 1798387381703,
       "tag": "0011_elite",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798389151723,
+      "tag": "0012_standout",
+      "breakpoints": true
     }
   ]
 }

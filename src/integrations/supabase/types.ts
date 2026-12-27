@@ -704,6 +704,53 @@ export type Database = {
         }
         Relationships: []
       }
+      health_days: {
+        Row: {
+          day: string
+          steps: number
+          updated_at: string
+          user_id: string
+          workout_minutes: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          steps?: number
+          updated_at?: string
+          user_id: string
+          workout_minutes?: number
+        }
+        Update: {
+          day?: string
+          steps?: number
+          updated_at?: string
+          user_id?: string
+          workout_minutes?: number
+        }
+        Relationships: []
+      }
+      health_keys: {
+        Row: {
+          created_at: string
+          key_hash: string
+          last_seen_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          key_hash: string
+          last_seen_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key_hash?: string
+          last_seen_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       journal_entries: {
         Row: {
           category: string
@@ -1952,8 +1999,44 @@ export type Database = {
         }
         Relationships: []
       }
+      quest_proofs: {
+        Row: {
+          bonus: number
+          comment: string
+          created_at: string
+          id: string
+          image_hash: string
+          quest_id: string
+          user_id: string
+          verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          bonus?: number
+          comment?: string
+          created_at?: string
+          id?: string
+          image_hash: string
+          quest_id: string
+          user_id: string
+          verified?: boolean
+        }
+        Update: {
+          bonus?: number
+          comment?: string
+          created_at?: string
+          id?: string
+          image_hash?: string
+          quest_id?: string
+          user_id?: string
+          verified?: boolean
+        }
+        Relationships: []
+      }
       quests: {
         Row: {
+          auto_metric: string | null
+          auto_target: number | null
           buff_reward_id: string | null
           campaign_id: string | null
           campaign_week: number | null
@@ -1977,6 +2060,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_metric?: string | null
+          auto_target?: number | null
           buff_reward_id?: string | null
           campaign_id?: string | null
           campaign_week?: number | null
@@ -1999,6 +2084,8 @@ export type Database = {
           xp_reward?: number
         }
         Update: {
+          auto_metric?: string | null
+          auto_target?: number | null
           buff_reward_id?: string | null
           campaign_id?: string | null
           campaign_week?: number | null
@@ -2050,6 +2137,41 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      raid_claims: {
+        Row: {
+          user_id: string
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+          week: string
+        }
+        Update: {
+          user_id?: string
+          week?: string
+        }
+        Relationships: []
+      }
+      raid_hits: {
+        Row: {
+          at: string
+          quest_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          quest_id: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          quest_id?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       reminders: {
         Row: {
@@ -2545,6 +2667,10 @@ export type Database = {
       }
     }
     Functions: {
+      accept_proof: {
+        Args: { p_comment: string; p_proof: string }
+        Returns: number
+      }
       add_reminder: {
         Args: { p_text: string; p_user_id?: string; p_when: string }
         Returns: string
@@ -2561,6 +2687,10 @@ export type Database = {
       answer_spar: {
         Args: { p_accept: boolean; p_spar: string }
         Returns: string
+      }
+      apply_health: {
+        Args: { p_key_hash: string; p_minutes: number; p_steps: number }
+        Returns: Json
       }
       award_streak_freeze_if_eligible: {
         Args: { _user_id: string }
@@ -2607,6 +2737,7 @@ export type Database = {
         Args: { p_mission_id: string; p_note?: string }
         Returns: boolean
       }
+      claim_raid: { Args: { p_group: string }; Returns: number }
       claim_rhythm: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2624,6 +2755,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      create_health_key: { Args: Record<PropertyKey, never>; Returns: string }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
       finish_challenges: {
@@ -2643,6 +2775,13 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      health_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          connected: boolean
+          last_seen_at: string
+        }[]
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
@@ -2697,6 +2836,13 @@ export type Database = {
       }
       purchase_quest_pack: { Args: { p_pack_id: string }; Returns: undefined }
       purchase_shop_item: { Args: { p_item_id: string }; Returns: undefined }
+      raid_boards: { Args: { p_user: string }; Returns: Json }
+      raid_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      raid_week: { Args: Record<PropertyKey, never>; Returns: string }
+      remove_health_key: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       reset_broken_streaks: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2768,6 +2914,10 @@ export type Database = {
       spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }
         Returns: number
+      }
+      start_proof: {
+        Args: { p_hash: string; p_quest: string; p_user: string }
+        Returns: string
       }
       start_spar: { Args: { p_opponent: string }; Returns: string }
       thread_is_blocked: { Args: { _thread: string }; Returns: boolean }

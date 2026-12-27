@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // Verified against the published source: Image.decode and Image#encode are both
 // async (`static async decode(data)` / `async encode(compression = 1)`).
 import { Image } from "https://deno.land/x/imagescript@1.2.15/mod.ts";
+import { getAuthedUser, requireOwner } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -135,6 +136,7 @@ async function generateViaLovable(
   // inventing a fresh design. Used for turntable frames, where every angle
   // must be recognisably the same character.
   referencePng?: Uint8Array,
+  model = "google/gemini-2.5-flash-image-preview",
 ): Promise<{ bytes?: Uint8Array; error?: string }> {
   const key = Deno.env.get("LOVABLE_API_KEY");
   if (!key) return { error: "LOVABLE_API_KEY not set" };
@@ -150,7 +152,7 @@ async function generateViaLovable(
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash-image-preview",
+      model,
       messages: [{ role: "user", content }],
       modalities: ["image", "text"],
     }),
@@ -244,6 +246,29 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
   }
   return btoa(binary);
+}
+
+// Evolution forms: three stages of one Navi, grown from the original March art.
+// Only the skins listed here can be drawn, each stage once, so the cost of this
+// path is capped at three pictures per listed skin whoever calls it.
+const EVOLUTION_SKINS = new Set(["shadowbunny"]);
+const EVOLUTION_FORMS: Record<number, string> = {
+  1: "FIRST form: small and compact, about 2.5 heads tall, a young cyber-creature with a few simple armour plates, a visor-like helmet and thin glowing circuit lines.",
+  2: "SECOND form: taller and athletic, about 4 heads tall, sleek segmented cyborg armour, a chest emblem, mechanical claws and a pair of energy wings.",
+  3: "FINAL form: tall and imposing, about 6 heads tall, ornate heavy cyborg armour, a crowned helmet, large layered blade-like wings and a flowing armoured mantle.",
+};
+
+function evolutionPrompt(skinName: string, stage: number): string {
+  return [
+    `The attached image shows the character "${skinName}".`,
+    "Draw this same character as an original cyborg battle companion, as one stage of its evolution.",
+    EVOLUTION_FORMS[stage],
+    "Keep what makes it recognisable: the same species, head and ear shape, main colours and eye colour.",
+    "Bold anime game art with clean dark outlines, cel shading and glowing accents.",
+    "Do not copy any character from an existing game, show or comic.",
+    "Full body, facing forward, centred. One character only. No text, logos, border or frame.",
+    BACKGROUNDS.chroma,
+  ].join(" ");
 }
 
 // Turntable frames. Angle 0 is the existing front render (reused, never
@@ -374,6 +399,8 @@ serve(async (req) => {
       // Build the rotatable turntable frames for this skin, using its existing
       // front render as the reference every other angle is derived from.
       turntable,
+      // 1, 2 or 3: draw that evolution form (see EVOLUTION_SKINS).
+      evolve,
     } = await req.json();
     if (!skinName) throw new Error("skinName required");
 
@@ -391,6 +418,40 @@ serve(async (req) => {
     if (bucketError && !bucketError.message.includes("already exists")) {
       console.log("Bucket creation error:", bucketError.message);
     }
+
+    const reply = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    if (evolve !== undefined) {
+      const slug = String(skinName).toLowerCase();
+      const stage = Number(evolve);
+      if (!EVOLUTION_SKINS.has(slug) || !EVOLUTION_FORMS[stage]) return reply({ error: "not available" }, 400);
+      const bucket = supabase.storage.from("navi-skins");
+      const out = `evolution/${slug}/${stage}.png`;
+      const url = `${supabaseUrl}/storage/v1/object/public/navi-skins/${out}`;
+      if ((await bucket.download(out)).data) return reply({ url, cached: true });
+
+      // Each form grows from the one before it; the first from the March art.
+      const from = stage === 1 ? `${slug}.png` : `evolution/${slug}/${stage - 1}.png`;
+      const { data: blob } = await bucket.download(from);
+      if (!blob) return reply({ error: `missing ${from}` }, 409);
+      const reference = new Uint8Array(await blob.arrayBuffer());
+
+      const errors: string[] = [];
+      for (const model of ["google/gemini-2.5-flash-image", "google/gemini-2.5-flash-image-preview"]) {
+        const r = await generateViaLovable(evolutionPrompt(skinName, stage), reference, model);
+        if (!r.bytes) { errors.push(`${model}: ${r.error}`); continue; }
+        const { error } = await bucket.upload(out, await keyOutChroma(r.bytes), { contentType: "image/png", upsert: false });
+        if (error) return reply({ error: error.message }, 500);
+        return reply({ url, model });
+      }
+      return reply({ error: errors.join(" | ") }, 502);
+    }
+
+    // Everything else needs a signed-in user, and replacing or redirecting
+    // existing art needs the owner.
+    if (!(await getAuthedUser(req))) return reply({ error: "Sign in first" }, 401);
+    if ((force || pathOverride || rawChroma) && !(await requireOwner(req))) return reply({ error: "Owner only" }, 403);
 
     const filePath = String(pathOverride ?? `${styleKey}/${String(skinName).toLowerCase()}.png`);
     const thumbPath = `${styleKey}/thumb/${String(skinName).toLowerCase()}.png`;

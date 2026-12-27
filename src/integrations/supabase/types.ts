@@ -583,6 +583,69 @@ export type Database = {
         }
         Relationships: []
       }
+      duos: {
+        Row: {
+          a: string
+          b: string
+          best: number
+          created_at: string
+          id: string
+          last_day: string | null
+          status: string
+          streak: number
+        }
+        ComputedFields: never
+        Insert: {
+          a: string
+          b: string
+          best?: number
+          created_at?: string
+          id?: string
+          last_day?: string | null
+          status?: string
+          streak?: number
+        }
+        Update: {
+          a?: string
+          b?: string
+          best?: number
+          created_at?: string
+          id?: string
+          last_day?: string | null
+          status?: string
+          streak?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "duos_a_fkey"
+            columns: ["a"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duos_a_fkey"
+            columns: ["a"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duos_b_fkey"
+            columns: ["b"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "duos_b_fkey"
+            columns: ["b"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       equipment: {
         Row: {
           buff_id: string | null
@@ -2641,6 +2704,33 @@ export type Database = {
           },
         ]
       }
+      quest_followups: {
+        Row: {
+          nudged_at: string | null
+          quest_id: string
+          snoozed_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          nudged_at?: string | null
+          quest_id: string
+          snoozed_until?: string | null
+        }
+        Update: {
+          nudged_at?: string | null
+          quest_id?: string
+          snoozed_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quest_followups_quest_id_fkey"
+            columns: ["quest_id"]
+            isOneToOne: true
+            referencedRelation: "quests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quest_packs: {
         Row: {
           category: string
@@ -2887,6 +2977,55 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      rank_trials: {
+        Row: {
+          ends_at: string
+          id: string
+          quest_id: string | null
+          quest_name: string
+          rank: number
+          started_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at?: string
+          id?: string
+          quest_id?: string | null
+          quest_name: string
+          rank: number
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          ends_at?: string
+          id?: string
+          quest_id?: string | null
+          quest_name?: string
+          rank?: number
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rank_trials_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rank_trials_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reminders: {
         Row: {
@@ -3436,6 +3575,10 @@ export type Database = {
         Args: { p_comment: string; p_proof: string }
         Returns: number
       }
+      active_on: {
+        Args: { p_day: string; p_tz: string; p_user: string }
+        Returns: boolean
+      }
       add_group_goal: {
         Args: {
           p_group: string
@@ -3481,6 +3624,10 @@ export type Database = {
       }
       admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       another_plan_time: { Args: { p_plan: string }; Returns: string }
+      answer_duo: {
+        Args: { p_accept: boolean; p_duo: string }
+        Returns: undefined
+      }
       answer_navi_offer: {
         Args: { p_accept: boolean; p_offer_id: string }
         Returns: string
@@ -3509,6 +3656,7 @@ export type Database = {
         Returns: number
       }
       bump_bond: { Args: { _stat: string; _user: string }; Returns: undefined }
+      bump_duos: { Args: { p_user: string }; Returns: undefined }
       bump_streak: { Args: { _user: string }; Returns: undefined }
       calendar_status: {
         Args: Record<PropertyKey, never>
@@ -3582,6 +3730,7 @@ export type Database = {
         }[]
       }
       claim_season_reward: { Args: { p_tier: number }; Returns: number[] }
+      claim_trial: { Args: Record<PropertyKey, never>; Returns: string }
       complete_party_quest: { Args: { p_party_id: string }; Returns: undefined }
       complete_quest: {
         Args: { p_quest_id: string; p_user_id?: string }
@@ -3604,6 +3753,7 @@ export type Database = {
       }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
+      end_duo: { Args: { p_duo: string }; Returns: undefined }
       evening_checkins: { Args: Record<PropertyKey, never>; Returns: undefined }
       finish_challenges: {
         Args: Record<PropertyKey, never>
@@ -3652,6 +3802,7 @@ export type Database = {
         Args: { p_group: string; p_kind: string; p_user: string }
         Returns: string
       }
+      invite_duo: { Args: { p_friend: string }; Returns: undefined }
       invite_to_group: {
         Args: { p_group: string; p_kind: string; p_user: string }
         Returns: undefined
@@ -3719,6 +3870,19 @@ export type Database = {
           username: string
         }[]
       }
+      my_duos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          incoming: boolean
+          mine: boolean
+          name: string
+          partner: string
+          status: string
+          streak: number
+          theirs: boolean
+        }[]
+      }
       my_habits: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3771,6 +3935,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      nudge_slipped: { Args: Record<PropertyKey, never>; Returns: undefined }
       operator_name: { Args: { _user: string }; Returns: string }
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }
@@ -3809,6 +3974,10 @@ export type Database = {
       refresh_stats: { Args: { p_user: string }; Returns: undefined }
       remove_health_key: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      reschedule_quest: {
+        Args: { p_quest: string; p_when: string }
         Returns: undefined
       }
       reset_broken_streaks: {
@@ -3892,6 +4061,24 @@ export type Database = {
       }
       set_navi_voice: { Args: { p_voice: string }; Returns: undefined }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }
+      slipped_for: {
+        Args: { p_user: string }
+        Returns: {
+          created_at: string
+          id: string
+          name: string
+          type: string
+        }[]
+      }
+      slipped_quests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          id: string
+          name: string
+          type: string
+        }[]
+      }
       slot_ok: { Args: { _at: string; _user: string }; Returns: boolean }
       spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }
@@ -3902,8 +4089,10 @@ export type Database = {
         Returns: string
       }
       start_spar: { Args: { p_opponent: string }; Returns: string }
+      start_trial: { Args: { p_quest: string }; Returns: undefined }
       thread_is_blocked: { Args: { _thread: string }; Returns: boolean }
       toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }
+      trial_status: { Args: Record<PropertyKey, never>; Returns: Json }
       unlock_my_achievements: {
         Args: { p_ids: string[] }
         Returns: {

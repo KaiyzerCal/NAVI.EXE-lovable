@@ -14,6 +14,8 @@ import { removeStaleChannel } from "@/lib/realtimeChannel";
 import { FeedProvider } from "@/contexts/FeedContext";
 import { UnreadMessagesProvider } from "@/contexts/UnreadMessagesContext";
 import AppSidebar from "@/components/AppSidebar";
+import NaviCompanion from "@/components/navi/NaviCompanion";
+import { naviReact } from "@/lib/naviBuddy";
 import Onboarding from "@/components/Onboarding";
 import EvolutionEvent from "@/components/EvolutionEvent";
 // FeedbackWidget removed from layout — accessible via Settings if/when re-enabled.
@@ -237,6 +239,7 @@ function AppShell() {
           const n = payload.new as any;
           // Tapping the popup opens the page it's about.
           const url = typeof n.metadata?.url === "string" && n.metadata.url.startsWith("/") ? n.metadata.url : "/notifications";
+          naviReact(String(n.metadata?.key ?? "").startsWith("cheer:") ? "cheer" : "alert");
           const shown = toast({
             title: n.title,
             description: n.body?.slice(0, 60) ?? "",
@@ -287,6 +290,7 @@ function AppShell() {
       )}
       <div className="flex min-h-screen">
         <AppSidebar />
+        <NaviCompanion />
         {/* AppSidebar renders only a fixed-position hamburger + overlay Sheet
             on mobile (no docked column), so extra top clearance keeps that
             button from sitting on top of page content. */}

@@ -18,6 +18,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { startSpar } from "@/lib/startSpar";
 import SparRules from "@/components/navi/SparRules";
+import RivalList from "@/components/navi/RivalList";
+import RemindButton from "@/components/navi/RemindButton";
 import { bondName, moodOf, wakeNavis, type NaviWorld, type Place, type Spar, type WorldNavi } from "@/lib/navi";
 
 const PLACES: { id: Place; label: string }[] = [
@@ -76,9 +78,17 @@ export default function NetPage() {
     load();
   };
 
-  const challenge = async (opponent: string) => {
+  const cheer = async (friend: string) => {
     setBusy(true);
-    const error = await startSpar(opponent, hours);
+    const { data, error } = await (supabase as any).rpc("cheer_friend", { p_friend: friend });
+    setBusy(false);
+    if (error) return toast({ title: "That didn't work", description: error.message, variant: "destructive" });
+    toast({ title: data === "already" ? "You already cheered them today" : "Cheer sent", description: data === "already" ? undefined : "Their NAVI will pass it on." });
+  };
+
+  const challenge = async (opponent: string, length = hours) => {
+    setBusy(true);
+    const error = await startSpar(opponent, length);
     setBusy(false);
     if (error) toast({ title: "That didn't work", description: error, variant: "destructive" });
     else toast({ title: "Challenge sent" });
@@ -154,6 +164,11 @@ export default function NetPage() {
             </label>
           );
         })}
+        {s.status === "active" && new Date(s.ends_at!).getTime() - Date.now() > 10 * 60_000 && (sheet?.mine.length ?? 3) < 3 && (
+          // Half an hour before the end, or halfway through what's left if that's sooner.
+          <RemindButton label="REMIND ME BEFORE IT ENDS" text={`Spar vs ${other} is ending soon`}
+            at={new Date(Math.max(new Date(s.ends_at!).getTime() - 30 * 60_000, (Date.now() + new Date(s.ends_at!).getTime()) / 2))} />
+        )}
         {sheet?.their_quests && s.status !== "done" && (
           <div className="text-[10px] font-mono text-muted-foreground">
             <p>THEIR THREE</p>
@@ -223,6 +238,7 @@ export default function NetPage() {
               <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => challenge(pick.user_id)} className="text-[10px] font-mono">
                 <Swords size={10} className="mr-1" /> {openSpar ? "MATCH ON" : "SPAR"}
               </Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => cheer(pick.user_id)} className="text-[10px] font-mono">CHEER</Button>
             </div>
           )}
           {pick.user_id !== user?.id && (
@@ -248,6 +264,8 @@ export default function NetPage() {
         <div className="space-y-2">
           <p className="text-[10px] font-mono text-muted-foreground">Three matched quests each, 1 to 24 hours. Tap a NAVI to challenge it.</p>
           <SparRules />
+          <RivalList name={name} busy={busy} refresh={world.spars} onRematch={challenge}
+            open={(id) => world.spars.some((s) => s.status !== "done" && [s.challenger, s.opponent].includes(id))} />
           {world.spars.map(sparLine)}
         </div>
       </HudCard>

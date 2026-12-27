@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { PUSH_UNSUPPORTED_HINT, sendTestAlert } from "@/components/PushPrompt";
 import BlockedList from "@/components/safety/BlockedList";
+import { buddyOn, setBuddyOn } from "@/lib/naviBuddy";
 
 const ENCOURAGEMENT_OPTIONS = ["Low", "Moderate", "High"] as const;
 const STYLE_OPTIONS = ["Casual", "Direct", "Poetic", "Technical"] as const;
@@ -71,6 +72,7 @@ function OptionRow<T extends string>({
 }
 
 export default function SettingsPage() {
+  const [buddy, setBuddy] = useState(buddyOn);
   const { profile, updateProfile, profileLoading: loading } = useAppData();
   const { user, signOut } = useAuth();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -308,6 +310,10 @@ export default function SettingsPage() {
               {theme === "dark" ? "LIGHT MODE" : "DARK MODE"}
             </button>
           </div>
+          <label className="flex items-center justify-between gap-3 mt-3 text-xs font-body">
+            <span>Animated NAVI on screen</span>
+            <input type="checkbox" checked={buddy} onChange={(e) => { setBuddy(e.target.checked); setBuddyOn(e.target.checked); }} />
+          </label>
         </HudCard>
 
         {/* Navi Personality */}

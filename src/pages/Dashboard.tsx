@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
 import TodayPanel from "@/components/TodayPanel";
+import DayStepIn from "@/components/navi/DayStepIn";
 import PushPrompt from "@/components/PushPrompt";
 import RecapCard from "@/components/reliability/RecapCard";
 import { motion } from "framer-motion";
@@ -89,6 +90,7 @@ export default function Dashboard() {
   return (
     <div>
       <PushPrompt dismissible />
+      <DayStepIn />
       <TodayPanel />
       <RecapCard />
       <FirstWeek />

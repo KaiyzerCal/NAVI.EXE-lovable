@@ -252,7 +252,20 @@ function bytesToBase64(bytes: Uint8Array): string {
 // there, and has a separate armored form based on the original March art.
 // Only the skins listed here can be drawn, each form once, so the cost of this
 // path is capped at three pictures per listed skin whoever calls it.
-const EVOLUTION_SKINS = new Set(["shadowbunny"]);
+const EVOLUTION_SKINS = new Set([
+  "flamebird", "aquacat", "thunderdog", "crystalfish", "shadowbunny", "ironbear",
+  "stormdrake", "venombug", "frostfox", "embercore", "tidecaller", "netop",
+  "warrior", "guardian", "paladin", "berserker", "sorcerer", "ranger",
+  "navigator", "rocketeer", "alchemist", "scholar", "phoenix", "leviathan",
+  "thundergod", "banshee", "golem", "frostgiant", "sunwyrm", "moonwitch",
+  "treant", "ragnarok", "stardust", "nebula", "xenomorph", "galactic",
+  "cosmic", "voidwalker", "ufo signal", "solaris", "celestial", "genesis",
+  "leafspirit", "galeforce", "bloomfae", "palmshaman", "tempest", "mistcloud",
+  "sunshard", "deerling", "ocelot", "raven", "wolf", "cybercore",
+  "netbot", "datastream", "broadcast", "dna weaver", "magnetar", "neuromind",
+  "atomspark", "soulblade", "heartbond", "hexcore", "gemstone", "starmark",
+  "eye of truth", "oracle", "anchor", "axiom", "sovereign", "specter",
+]);
 const EVOLUTION_FORMS: Record<string, string> = {
   stage2: "Draw its SECOND evolution: the same creature grown older and stronger, about 3.5 heads tall, athletic, its outfit upgraded into sleek cyber gear with a chest emblem and more glowing circuitry.",
   stage3: "Draw its FINAL evolution: the same creature fully grown, about 5 heads tall, imposing and majestic, with ornate advanced gear, flowing elements and wings or an aura of energy.",

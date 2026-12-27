@@ -174,11 +174,12 @@ export default function SettingsPage() {
     setConnecting(true);
     setConnectError(null);
     setConnectUrl(null);
-    const { data, error } = await supabase.functions.invoke("navi-agent-runner", {
-      body: { direct_action: "composio_connect", toolkit_slug: slug },
+    const { data, error } = await supabase.functions.invoke("navi-tools", {
+      body: { action: "connect", toolkit: slug },
     });
     if (error || data?.error) {
-      setConnectError(data?.error ?? error?.message ?? "Failed to start connection.");
+      const detail = await (error as any)?.context?.json?.().catch(() => null);
+      setConnectError(data?.error ?? detail?.error ?? error?.message ?? "Failed to start connection.");
     } else if (data?.connect_url) {
       setConnectUrl(data.connect_url);
     } else {
@@ -391,7 +392,7 @@ export default function SettingsPage() {
                 <input
                   value={toolkitSlug}
                   onChange={(e) => setToolkitSlug(e.target.value)}
-                  placeholder="e.g. gmail, slack, notion"
+                  placeholder="gmail, googlecalendar, notion, slack"
                   className="flex-1 bg-muted border border-border rounded px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/40"
                 />
                 <button

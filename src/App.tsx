@@ -23,7 +23,7 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
 import AiConsentGate from "@/components/safety/AiConsentGate";
-import { captureInvite, pendingInvite, clearInvite } from "@/lib/invite";
+import { captureInvite, pendingInvite, clearInvite , pendingJoin, clearJoin, captureJoin } from "@/lib/invite";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
@@ -82,6 +82,20 @@ function AppContent() {
           setShowOnboarding(true);
         }
       });
+  }, [user]);
+
+  // A party or guild link becomes an invite waiting on that tab.
+  useEffect(() => {
+    const code = user && pendingJoin();
+    if (!code) return;
+    supabase.rpc("redeem_group_link" as any, { p_code: code }).then(({ data, error }: any) => {
+      if (error) return console.warn("[invite] link failed:", error.message);
+      clearJoin();
+      if (data) {
+        window.dispatchEvent(new Event("navi-invites"));
+        toast({ title: "You've been invited", description: `Open the ${data === "party" ? "Party" : "Guild"} tab to join.` });
+      }
+    });
   }, [user]);
 
   // Someone who came through an invite link follows the friend who sent it.
@@ -312,6 +326,7 @@ function AppShell() {
 }
 
 captureInvite();
+captureJoin();
 
 const App = () => (
   <GlobalErrorBoundary>

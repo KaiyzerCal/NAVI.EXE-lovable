@@ -1,4 +1,5 @@
 import RaidCard from "@/components/standout/RaidCard";
+import FirstWeek from "@/components/social/FirstWeek";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
@@ -87,6 +88,7 @@ export default function Dashboard() {
   return (
     <div>
       <TodayPanel />
+      <FirstWeek />
       <div className="space-y-4 mb-4 empty:hidden">
         <TodayCalendar />
         <RaidCard />

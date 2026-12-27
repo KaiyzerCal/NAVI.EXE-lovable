@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { connectLink, planAction } from "../_shared/composio.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
@@ -29,31 +30,11 @@ const corsHeaders = {
 // their docs) but not live-tested against a real account — verify once a
 // real COMPOSIO_API_KEY is added to this project's secrets.
 const COMPOSIO_API_KEY = Deno.env.get("COMPOSIO_API_KEY") ?? "";
-const COMPOSIO_BASE_URL = "https://backend.composio.dev/api/v3.1";
-
-async function composioFetch(path: string, init: RequestInit = {}): Promise<any> {
-  const res = await fetch(`${COMPOSIO_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "x-api-key": COMPOSIO_API_KEY,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(20_000),
-  });
-  const text = await res.text();
-  let data: any;
-  try { data = JSON.parse(text); } catch { data = text; }
-  if (!res.ok) {
-    throw new Error(`Composio ${path} failed (${res.status}): ${typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 300)}`);
-  }
-  return data;
-}
 
 function buildSystemPrompt(composioEnabled: boolean): string {
   return `You are NAVI, an autonomous agent executing a task on behalf of the operator.
 Think step-by-step. Use the tools available to you to complete the task.
-${COMPOSIO_API_KEY && composioEnabled ? "You also have access to real-world tools via Composio (composio_search_tools to find one, composio_execute_action to run it, composio_connect_account if the operator needs to authorize a new app first) — use these when the task needs something outside NAVI itself, like sending an email or creating a calendar event." : ""}
+${COMPOSIO_API_KEY && composioEnabled ? "You can prepare actions in outside apps with composio_execute_action (and composio_connect_account if an app is not signed in). Prepared actions wait for the operator's approval in Navi chat, so never say they were done."  : ""}
 After completing all actions, summarize what you did in plain English for the operator.
 Be concise. If you cannot complete part of the task, explain why.`;
 }
@@ -147,29 +128,14 @@ const NAVI_TOOLS = [
   {
     type: "function",
     function: {
-      name: "composio_search_tools",
-      description: "Search Composio's catalog of real-world app integrations (Gmail, Slack, Notion, GitHub, calendars, etc.) to find a tool for a task NAVI can't do itself.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "What you're trying to do, e.g. 'send an email' or 'create a calendar event'" },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "composio_execute_action",
-      description: "Execute a specific Composio tool found via composio_search_tools, acting on the operator's connected account.",
+      description: "Prepare one action in an outside app (Gmail, Google Calendar, Tasks, Drive, Sheets, Notion, Slack). It does NOT run: the operator reviews and approves it in Navi chat.",
       parameters: {
         type: "object",
         properties: {
-          tool_slug: { type: "string", description: "The exact tool slug returned by composio_search_tools" },
-          arguments: { type: "object", description: "Arguments for the tool, matching its input schema" },
+          request: { type: "string", description: "The full request with every exact detail: addresses, dates, times, text" },
         },
-        required: ["tool_slug", "arguments"],
+        required: ["request"],
       },
     },
   },
@@ -189,7 +155,7 @@ const NAVI_TOOLS = [
   },
 ];
 
-const COMPOSIO_TOOL_NAMES = new Set(["composio_search_tools", "composio_execute_action", "composio_connect_account"]);
+const COMPOSIO_TOOL_NAMES = new Set(["composio_execute_action", "composio_connect_account"]);
 
 // Only advertise Composio tools when the capability is both configured
 // (COMPOSIO_API_KEY set) AND the operator has opted in via their own
@@ -286,47 +252,17 @@ async function executeNaviTool(
     };
   }
 
-  if (toolName === "composio_search_tools" || toolName === "composio_execute_action" || toolName === "composio_connect_account") {
-    if (!COMPOSIO_API_KEY) {
-      return { resultText: "Composio isn't connected for this NAVI instance yet — ask the operator to add COMPOSIO_API_KEY to enable real-world tools.", actionRecord: null };
-    }
+  if (toolName === "composio_execute_action" || toolName === "composio_connect_account") {
     try {
-      if (toolName === "composio_search_tools") {
-        const data = await composioFetch(`/tools?search=${encodeURIComponent(String(args.query ?? ""))}`);
-        const tools = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-        const summary = tools.slice(0, 10).map((t: any) => `${t.slug ?? t.name}: ${t.description ?? ""}`).join("\n");
-        return {
-          resultText: summary || "No matching Composio tools found.",
-          actionRecord: { type: "composio_search", query: args.query },
-        };
+      if (toolName === "composio_connect_account") {
+        const link = await connectLink(userId, String(args.toolkit_slug ?? "").toLowerCase());
+        return { resultText: `Send the operator this link to connect ${args.toolkit_slug}: ${link}`, actionRecord: { type: "composio_connect", toolkit_slug: args.toolkit_slug } };
       }
-
-      if (toolName === "composio_execute_action") {
-        const data = await composioFetch(`/tools/execute/${encodeURIComponent(String(args.tool_slug ?? ""))}`, {
-          method: "POST",
-          body: JSON.stringify({ user_id: userId, arguments: args.arguments ?? {} }),
-        });
-        return {
-          resultText: `Composio action ${args.tool_slug} result: ${JSON.stringify(data).slice(0, 500)}`,
-          actionRecord: { type: "composio_execute", tool_slug: args.tool_slug },
-        };
-      }
-
-      // composio_connect_account
-      const data = await composioFetch(`/connected-accounts`, {
-        method: "POST",
-        body: JSON.stringify({ user_id: userId, toolkit_slug: args.toolkit_slug }),
-      });
-      const connectUrl = data?.connection_url ?? data?.redirect_url ?? data?.url;
-      return {
-        resultText: connectUrl
-          ? `Send the operator this link to connect ${args.toolkit_slug}: ${connectUrl}`
-          : `Started connecting ${args.toolkit_slug}, but no connect URL was returned: ${JSON.stringify(data).slice(0, 300)}`,
-        actionRecord: { type: "composio_connect", toolkit_slug: args.toolkit_slug },
-      };
+      // Nothing acts outside the app from here: it waits for the operator's approval in Navi chat.
+      const { summary } = await planAction(sb, userId, String(args.request ?? ""));
+      return { resultText: `Prepared, not done: ${summary} It runs only after the operator approves it in Navi chat.`, actionRecord: { type: "composio_prepared", summary } };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { resultText: `Composio error: ${msg}`, actionRecord: null };
+      return { resultText: `Outside app error: ${err instanceof Error ? err.message : err}`, actionRecord: null };
     }
   }
 
@@ -692,11 +628,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "toolkit_slug is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       try {
-        const data = await composioFetch(`/connected-accounts`, {
-          method: "POST",
-          body: JSON.stringify({ user_id: user.id, toolkit_slug: toolkitSlug }),
-        });
-        const connectUrl = data?.connection_url ?? data?.redirect_url ?? data?.url ?? null;
+        const connectUrl = await connectLink(user.id, toolkitSlug.toLowerCase());
         return new Response(JSON.stringify({ connect_url: connectUrl }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

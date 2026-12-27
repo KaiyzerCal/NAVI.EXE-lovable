@@ -18,3 +18,12 @@ export function pendingInvite(metadata?: Record<string, unknown>): string | null
 }
 
 export const clearInvite = () => localStorage.removeItem(KEY);
+
+const JOIN = "navi_join_code";
+export const groupLink = (userId: string, code: string) => `${inviteLink(userId)}&join=${code}`;
+export function captureJoin(search = window.location.search) {
+  const code = new URLSearchParams(search).get("join");
+  if (code && /^[0-9a-f]{20}$/.test(code)) localStorage.setItem(JOIN, code);
+}
+export const pendingJoin = () => localStorage.getItem(JOIN);
+export const clearJoin = () => localStorage.removeItem(JOIN);

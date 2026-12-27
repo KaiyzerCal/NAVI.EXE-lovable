@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import PeopleToMeet from "@/components/social/PeopleToMeet";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Loader2, UserPlus, UserCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -190,6 +191,8 @@ export default function SearchPage() {
           )}
         </div>
       </div>
+
+      {!trimmedQuery && <PeopleToMeet onOpen={setProfileSheetId} />}
 
       {/* States */}
       <AnimatePresence mode="wait">

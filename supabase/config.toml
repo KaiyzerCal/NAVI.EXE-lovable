@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.health-ingest]
 verify_jwt = false
+
+[functions.navi-tools]
+verify_jwt = false

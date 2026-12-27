@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import { motion } from "framer-motion";
 import { Crown, Loader2, TrendingUp, Flame, Target, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,7 +85,9 @@ function RankRow({
   rank,
   value,
   currentUserId,
+  onOpen,
 }: {
+  onOpen: (id: string) => void;
   entry: LeaderboardEntry;
   rank: number;
   value: string;
@@ -97,7 +100,11 @@ function RankRow({
       variants={rowVariants}
       initial="hidden"
       animate="visible"
-      className={`flex items-center gap-2 py-1.5 px-2 rounded transition-colors ${
+      role={isMe ? undefined : "button"}
+      tabIndex={isMe ? undefined : 0}
+      onClick={() => { if (!isMe) onOpen(entry.id); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && !isMe) onOpen(entry.id); }}
+      className={`${isMe ? "" : "cursor-pointer hover:bg-muted/30 "}flex items-center gap-2 py-1.5 px-2 rounded transition-colors ${
         isMe
           ? "border border-primary/40 bg-primary/5"
           : "border border-transparent"
@@ -164,6 +171,7 @@ function LeaderboardPanel({
   currentUserId: string | undefined;
   loading: boolean;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
     <HudCard title={title} icon={icon} className="flex-1 min-w-0">
       {loading ? (
@@ -183,10 +191,12 @@ function LeaderboardPanel({
               rank={i + 1}
               value={formatValue((entry[valueKey] as number) ?? 0)}
               currentUserId={currentUserId}
+              onOpen={setOpenId}
             />
           ))}
         </div>
       )}
+      {openId && <OperatorProfileSheet operatorId={openId} isOpen onClose={() => setOpenId(null)} />}
     </HudCard>
   );
 }

@@ -64,7 +64,7 @@ export default function PrivacyPolicyPage() {
               <li><strong>Your calendar (optional)</strong> — if you connect one, we store its private link and the next two weeks of event names and times, which the AI providers above receive to plan around them. Friends never see them. Disconnecting deletes both</li>
               <li><strong>ElevenLabs</strong> — turns NAVI's replies into speech when you use voice, when it is available</li>
               <li><strong>Your device or browser</strong> — reads replies aloud when ElevenLabs isn't used, and turns your speech into text. It may send the text or audio to its maker (such as Google, Apple or Microsoft) to do this</li>
-              <li><strong>Composio</strong> — only if you turn on agent actions, connects the outside accounts you choose</li>
+              <li><strong>Composio</strong> — only if you turn on agent actions, connects the outside accounts you choose. Navi prepares each action, and it runs only after you approve it</li>
               <li><strong>Tavily</strong> — provides web search results used by certain AI features, including the searches your NAVI makes on away missions</li>
               <li><strong>Stripe</strong> — payment processing for subscriptions</li>
               <li><strong>Sentry</strong> — crash and error reporting</li>

@@ -58,10 +58,11 @@ export function useParty() {
   partyRef.current = party;
 
   const fetchOpenParties = useCallback(async () => {
-    const { data } = await supabase
+    const { data } = await (supabase as any)
       .from("parties")
       .select("*")
       .eq("status", "open")
+      .eq("invite_only", false)
       .limit(20);
 
     if (!data) return;

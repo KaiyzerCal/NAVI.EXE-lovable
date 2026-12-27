@@ -1,4 +1,5 @@
 import PageHeader from "@/components/PageHeader";
+import OutsideActions, { prepareOutsideTask } from "@/components/social/OutsideActions";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, Bot, User, Loader2, Trash2, Square, Copy, ChevronDown, Volume2, VolumeX, RefreshCw, Paperclip, Phone } from "lucide-react";
@@ -1137,6 +1138,10 @@ export default function MavisChat() {
             const results: NaviActionResult[] = [];
             for (const action of actions) {
               try {
+                if (action.type === "outside_task") {
+                  results.push(await prepareOutsideTask(String((action as any).params?.request ?? userContent)));
+                  continue;
+                }
                 const r = await executeClientAction(user.id, action);
                 results.push(r);
               } catch (e: any) {
@@ -1427,6 +1432,8 @@ export default function MavisChat() {
           </motion.button>
         )}
       </AnimatePresence>
+
+      <OutsideActions />
 
       {/* Input box */}
       {/* Inline attachment uploader — toggled by paperclip button */}

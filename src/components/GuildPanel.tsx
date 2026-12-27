@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { InvitePeople, MyInvites } from "@/components/social/GroupInvites";
 import { Shield, Plus, Search, Users, X, Crown, LogOut, Trash2 } from "lucide-react";
 import { useGuild, type CreateGuildInput } from "@/hooks/useGuild";
 import { useFeed } from "@/contexts/FeedContext";
@@ -20,6 +22,7 @@ interface GuildPanelProps {
 }
 
 export default function GuildPanel({ guildId, onGuildChange }: GuildPanelProps) {
+  const { user } = useAuth();
   const { guild, members, loading, myRole, createGuild, joinGuild, leaveGuild, updateGuild, disbandGuild, searchGuilds, searchResults, searching } = useGuild(guildId);
   const { autoPost } = useFeed();
   const [mode, setMode] = useState<"idle" | "create" | "search" | "edit">("idle");
@@ -115,6 +118,7 @@ export default function GuildPanel({ guildId, onGuildChange }: GuildPanelProps) 
       <HudCard title="GUILD" icon={<Shield size={14} />} glow>
         {mode === "idle" && (
           <div className="space-y-2">
+            <MyInvites kind="guild" onJoin={async (id) => { if (await joinGuild(id)) onGuildChange(); }} />
             <p className="text-[10px] font-mono text-muted-foreground">No guild. Create or join one.</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setMode("create")} className="text-[10px] font-mono">
@@ -147,7 +151,9 @@ export default function GuildPanel({ guildId, onGuildChange }: GuildPanelProps) 
                     <p className="text-xs font-body font-semibold">{g.name} <span className="text-[10px] font-mono text-primary">[{g.tag}]</span></p>
                     <p className="text-[10px] font-mono text-muted-foreground"><Users size={9} className="inline mr-0.5" />{g.member_count} members</p>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => handleJoin(g.id)} disabled={actionLoading} className="text-[10px] font-mono">JOIN</Button>
+                  {(g as any).invite_only
+                    ? <span className="text-[10px] font-mono text-muted-foreground">INVITE ONLY</span>
+                    : <Button variant="outline" size="sm" onClick={() => handleJoin(g.id)} disabled={actionLoading} className="text-[10px] font-mono">JOIN</Button>}
                 </div>
               ))}
             </div>
@@ -175,6 +181,7 @@ export default function GuildPanel({ guildId, onGuildChange }: GuildPanelProps) 
               {(myRole || "member").toUpperCase()}
             </span>
           </div>
+          <InvitePeople kind="guild" groupId={guild.id} isOwner={guild.created_by === user?.id} memberIds={members.map(m => m.user_id)} />
           <div className="flex gap-2 pt-1">
             {myRole === "leader" && (
               <>

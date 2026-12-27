@@ -1,4 +1,5 @@
 import RaidCard from "@/components/standout/RaidCard";
+import { InvitePeople, MyInvites } from "@/components/social/GroupInvites";
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
@@ -50,6 +51,8 @@ export default function PartyPage() {
       <PageHeader title="PARTY & FRIENDS" subtitle="// YOUR PEOPLE AND THEIR NAVIS" />
 
       <div className="space-y-4 mb-6 empty:hidden"><RaidCard /></div>
+
+      <MyInvites kind="party" onJoin={handleJoin} />
 
       {/* MY PARTY */}
       <HudCard title="MY PARTY" icon={<Users size={14} />} glow className="mb-6">
@@ -119,6 +122,8 @@ export default function PartyPage() {
                 </div>
               ))}
             </div>
+
+            <InvitePeople kind="party" groupId={party.id} isOwner={party.created_by === user?.id} memberIds={members.map(m => m.user_id)} />
 
             <PartyMissions partyId={party.id} members={members} isLeader={party.created_by === user?.id} />
 

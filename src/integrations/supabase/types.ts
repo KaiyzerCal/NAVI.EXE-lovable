@@ -2015,6 +2015,7 @@ export type Database = {
           opponent: string
           opponent_base: number
           opponent_score: number
+          quests: Json | null
           starts_at: string | null
           status: string
           winner: string | null
@@ -2031,6 +2032,7 @@ export type Database = {
           opponent: string
           opponent_base?: number
           opponent_score?: number
+          quests?: Json | null
           starts_at?: string | null
           status?: string
           winner?: string | null
@@ -2046,6 +2048,7 @@ export type Database = {
           opponent?: string
           opponent_base?: number
           opponent_score?: number
+          quests?: Json | null
           starts_at?: string | null
           status?: string
           winner?: string | null
@@ -3260,6 +3263,36 @@ export type Database = {
         }
         Relationships: []
       }
+      spar_done: {
+        Row: {
+          at: string
+          idx: number
+          spar_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          idx: number
+          spar_id: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          idx?: number
+          spar_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spar_done_spar_id_fkey"
+            columns: ["spar_id"]
+            isOneToOne: false
+            referencedRelation: "navi_spars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       streak_milestones: {
         Row: {
           days: number
@@ -3861,6 +3894,10 @@ export type Database = {
         Returns: undefined
       }
       luck_of: { Args: { p_user: string }; Returns: number }
+      mark_spar_quest: {
+        Args: { p_done?: boolean; p_idx: number; p_spar: string }
+        Returns: string
+      }
       my_circle: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4080,6 +4117,9 @@ export type Database = {
         }[]
       }
       slot_ok: { Args: { _at: string; _user: string }; Returns: boolean }
+      spar_points: { Args: { p_spar: string; p_user: string }; Returns: number }
+      spar_quests: { Args: { p_arena: string }; Returns: Json }
+      spar_sheet: { Args: Record<PropertyKey, never>; Returns: Json }
       spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }
         Returns: number
@@ -4088,7 +4128,10 @@ export type Database = {
         Args: { p_hash: string; p_quest: string; p_user: string }
         Returns: string
       }
-      start_spar: { Args: { p_opponent: string }; Returns: string }
+      start_spar: {
+        Args: { p_arena?: string; p_opponent: string }
+        Returns: string
+      }
       start_trial: { Args: { p_quest: string }; Returns: undefined }
       thread_is_blocked: { Args: { _thread: string }; Returns: boolean }
       toggle_feed_like: { Args: { p_post_id: string }; Returns: Json }

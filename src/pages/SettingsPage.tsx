@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { PUSH_UNSUPPORTED_HINT, sendTestAlert } from "@/components/PushPrompt";
 import BlockedList from "@/components/safety/BlockedList";
-import { buddyOn, setBuddyOn } from "@/lib/naviBuddy";
+import { buddyOn, setBuddyOn, buddyRoams, setBuddyRoams } from "@/lib/naviBuddy";
 
 const ENCOURAGEMENT_OPTIONS = ["Low", "Moderate", "High"] as const;
 const STYLE_OPTIONS = ["Casual", "Direct", "Poetic", "Technical"] as const;
@@ -73,6 +73,7 @@ function OptionRow<T extends string>({
 
 export default function SettingsPage() {
   const [buddy, setBuddy] = useState(buddyOn);
+  const [roams, setRoams] = useState(buddyRoams);
   const { profile, updateProfile, profileLoading: loading } = useAppData();
   const { user, signOut } = useAuth();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -314,6 +315,12 @@ export default function SettingsPage() {
             <span>Animated NAVI on screen</span>
             <input type="checkbox" checked={buddy} onChange={(e) => { setBuddy(e.target.checked); setBuddyOn(e.target.checked); }} />
           </label>
+          {buddy && (
+            <label className="flex items-center justify-between gap-3 mt-2 text-xs font-body">
+              <span>Let it move around</span>
+              <input type="checkbox" checked={roams} onChange={(e) => { setRoams(e.target.checked); setBuddyRoams(e.target.checked); }} />
+            </label>
+          )}
         </HudCard>
 
         {/* Navi Personality */}

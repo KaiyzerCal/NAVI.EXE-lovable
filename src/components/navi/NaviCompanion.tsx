@@ -1,11 +1,12 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from "framer-motion";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, type TargetAndTransition } from "framer-motion";
+import { ROAM_SIZE, pickSpot, stepOut, type Spot } from "@/lib/naviRoam";
 import { GESTURES, WEIGHT, emoteFor, personalityOf, type BuddyMoment, type Emote } from "@/lib/naviEmotes";
 import { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import { skinThumbUrl } from "@/lib/skinArt";
 import { useAppData } from "@/contexts/AppDataContext";
-import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn } from "@/lib/naviBuddy";
+import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, buddyRoams } from "@/lib/naviBuddy";
 
 const REST: Record<"idle" | "sleepy", TargetAndTransition> = {
   idle: { x: 0, y: [0, -5, 0], rotate: 0, rotateY: 0, skewX: 0, scale: 1, scaleY: 1, opacity: 1, transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } },
@@ -33,6 +34,21 @@ export default function NaviCompanion() {
   const busy = useRef(-1);
   const pokes = useRef(0);
   const personality = profile.navi_personality;
+  const [roams, setRoams] = useState(buddyRoams);
+  const [scrolling, setScrolling] = useState(false);
+  const [side, setSide] = useState<"left" | "right">("right");
+  const screen = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const home = useRef<Spot>(stepOut(screen(), { x: window.innerWidth, y: window.innerHeight - 170 }));
+  const x = useMotionValue(home.current.x);
+  const y = useMotionValue(home.current.y);
+  const heldUntil = useRef(0);
+
+  const glide = useCallback((to: Spot, seconds: number) => {
+    setSide(to.x < window.innerWidth / 2 ? "left" : "right");
+    const how = { duration: still ? 0 : seconds, ease: "easeInOut" as const };
+    animate(x, to.x, how);
+    animate(y, to.y, how);
+  }, [still, x, y]);
 
   const play = useCallback((emote: Emote, weight = 0, fromPoke = false) => {
     if (weight < busy.current) return;
@@ -48,7 +64,7 @@ export default function NaviCompanion() {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   useEffect(() => {
-    const toggle = () => setOn(buddyOn());
+    const toggle = () => { setOn(buddyOn()); setRoams(buddyRoams()); };
     const react = (e: Event) => notice((e as CustomEvent<BuddyMoment>).detail);
     window.addEventListener(TOGGLE_EVENT, toggle);
     window.addEventListener(BUDDY_EVENT, react);
@@ -105,6 +121,42 @@ export default function NaviCompanion() {
     play({ ...habit, say: isNight() ? "Mm. Still here." : habit.say || greeting() }, 1, true);
   };
 
+  // It wanders from edge to edge on its own, unless it was just put somewhere.
+  useEffect(() => {
+    if (still || !on || !roams || act) return;
+    let next: number;
+    const later = (ms: number) => {
+      next = window.setTimeout(() => {
+        if (Date.now() >= heldUntil.current && !document.hidden && !isNight()) {
+          home.current = pickSpot(screen());
+          glide(home.current, 3);
+        }
+        later(7000 + Math.random() * 8000);
+      }, ms);
+    };
+    later(2500);
+    return () => window.clearTimeout(next);
+  }, [still, on, roams, act, glide]);
+
+  // Comes into view to react, then goes back to its spot.
+  useEffect(() => {
+    glide(act ? stepOut(screen(), { x: x.get(), y: y.get() }) : home.current, 0.5);
+  }, [act, glide, x, y]);
+
+  // Out of the way while the page is being read.
+  useEffect(() => {
+    let done: number;
+    const onScroll = () => {
+      setScrolling(true);
+      window.clearTimeout(done);
+      done = window.setTimeout(() => setScrolling(false), 900);
+    };
+    const onResize = () => { home.current = stepOut(screen(), home.current); glide(home.current, 0); };
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => { window.clearTimeout(done); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", onResize); };
+  }, [glide]);
+
   if (!on || !loadedId || HIDDEN.includes(pathname)) return null;
   const sleeping = !act && isNight();
   const bits = act?.bits ?? (sleeping ? "z" : "");
@@ -117,13 +169,20 @@ export default function NaviCompanion() {
     <motion.div
       drag dragMomentum={false}
       onDragStart={() => { dragged.current = true; }}
-      onDragEnd={() => window.setTimeout(() => { dragged.current = false; }, 50)}
-      className="fixed bottom-20 right-5 z-40 touch-none select-none cursor-pointer"
+      onDragEnd={() => {
+        // Stays where it's put for a minute.
+        home.current = { x: x.get(), y: y.get() };
+        heldUntil.current = Date.now() + 60_000;
+        window.setTimeout(() => { dragged.current = false; }, 50);
+      }}
+      style={{ x, y, width: ROAM_SIZE, height: ROAM_SIZE }}
+      animate={{ opacity: scrolling && !act ? 0.15 : 1 }}
+      className={`fixed left-0 top-0 z-40 touch-none select-none cursor-pointer ${scrolling && !act ? "pointer-events-none" : ""}`}
     >
       <AnimatePresence>
         {say && (
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="absolute bottom-full right-0 mb-2 w-max max-w-[200px] rounded-lg border border-border bg-card px-3 py-2 text-[11px] font-body shadow-lg">
+            className={`absolute bottom-full ${side === "left" ? "left-0" : "right-0"} mb-6 w-max max-w-[200px] rounded-lg border border-border bg-card px-3 py-2 text-[11px] font-body shadow-lg`}>
             {say}
             {poked && (
               <button onClick={() => navigate("/mavis")} className="block mt-1 text-[10px] font-mono text-primary">CHAT →</button>
@@ -131,10 +190,10 @@ export default function NaviCompanion() {
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="relative">
+      <motion.div className="relative" animate={{ scale: act ? 1.35 : 1 }}>
         {bits && !still && [0, 1, 2].map((i) => (
           <motion.span key={`${beat}-${i}`} aria-hidden="true" className="absolute text-xs font-bold pointer-events-none"
-            style={{ color: bits === "♥" ? "#f472b6" : "hsl(var(--primary))", left: 12 + i * 22, top: -4 }}
+            style={{ color: bits === "♥" ? "#f472b6" : "hsl(var(--primary))", left: 6 + i * 18, top: -4 }}
             initial={{ opacity: 0, y: 8 }} animate={{ opacity: [0, 1, 0], y: -28 }}
             transition={{ duration: 1.8, delay: i * 0.35, repeat: sleeping ? Infinity : 1 }}>
             {bits}
@@ -147,11 +206,11 @@ export default function NaviCompanion() {
           aria-label={`${profile.navi_name ?? "NAVI"}, your companion`}
           className="block"
         >
-          <span className="block w-[104px] h-[104px] drop-shadow-[0_0_8px_hsl(var(--primary)/0.5)]">
-            {Sprite ? <Suspense fallback={render}><Sprite size={104} animated={!still} /></Suspense> : render}
+          <span className="block w-[68px] h-[68px] drop-shadow-[0_0_8px_hsl(var(--primary)/0.5)]">
+            {Sprite ? <Suspense fallback={render}><Sprite size={68} animated={!still} /></Suspense> : render}
           </span>
         </motion.button>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }

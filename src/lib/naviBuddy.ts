@@ -12,3 +12,10 @@ export function setBuddyOn(on: boolean) {
   else localStorage.setItem(OFF_KEY, "1");
   window.dispatchEvent(new Event(TOGGLE_EVENT));
 }
+
+export const buddyRoams = () => localStorage.getItem("navi.buddy.still") !== "1";
+export function setBuddyRoams(roams: boolean) {
+  if (roams) localStorage.removeItem("navi.buddy.still");
+  else localStorage.setItem("navi.buddy.still", "1");
+  window.dispatchEvent(new Event(TOGGLE_EVENT));
+}

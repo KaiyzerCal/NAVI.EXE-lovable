@@ -2687,6 +2687,30 @@ export type Database = {
         }
         Relationships: []
       }
+      quest_paid: {
+        Row: {
+          at: string
+          quest_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          quest_id: string
+        }
+        Update: {
+          at?: string
+          quest_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quest_paid_quest_id_fkey"
+            columns: ["quest_id"]
+            isOneToOne: true
+            referencedRelation: "quests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quest_proofs: {
         Row: {
           bonus: number

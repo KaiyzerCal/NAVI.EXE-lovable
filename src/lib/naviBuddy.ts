@@ -1,5 +1,4 @@
-/** Things the animated Navi reacts to. */
-export type BuddyMoment = "quest" | "level" | "streak" | "alert" | "cheer";
+import type { BuddyMoment } from "@/lib/naviEmotes";
 
 export const BUDDY_EVENT = "navi:react";
 const OFF_KEY = "navi.buddy.off";

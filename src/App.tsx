@@ -16,6 +16,7 @@ import { UnreadMessagesProvider } from "@/contexts/UnreadMessagesContext";
 import AppSidebar from "@/components/AppSidebar";
 import NaviCompanion from "@/components/navi/NaviCompanion";
 import { naviReact } from "@/lib/naviBuddy";
+import { momentFor } from "@/lib/naviEmotes";
 import Onboarding from "@/components/Onboarding";
 import EvolutionEvent from "@/components/EvolutionEvent";
 // FeedbackWidget removed from layout — accessible via Settings if/when re-enabled.
@@ -239,7 +240,7 @@ function AppShell() {
           const n = payload.new as any;
           // Tapping the popup opens the page it's about.
           const url = typeof n.metadata?.url === "string" && n.metadata.url.startsWith("/") ? n.metadata.url : "/notifications";
-          naviReact(String(n.metadata?.key ?? "").startsWith("cheer:") ? "cheer" : "alert");
+          naviReact(momentFor(n));
           const shown = toast({
             title: n.title,
             description: n.body?.slice(0, 60) ?? "",

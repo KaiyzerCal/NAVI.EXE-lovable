@@ -1,24 +1,15 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from "framer-motion";
+import { GESTURES, WEIGHT, emoteFor, personalityOf, type BuddyMoment, type Emote } from "@/lib/naviEmotes";
 import { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import { skinThumbUrl } from "@/lib/skinArt";
 import { useAppData } from "@/contexts/AppDataContext";
-import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, type BuddyMoment } from "@/lib/naviBuddy";
+import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn } from "@/lib/naviBuddy";
 
-type Act = BuddyMoment | "idle" | "wave" | "sleepy" | "poke";
-
-/** How each moment moves, what floats up, its colour and what it says. */
-const ACTS: Record<Act, { move: TargetAndTransition; bits?: string; say?: string }> = {
-  idle: { move: { y: [0, -5, 0], rotate: 0, scale: 1, transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } } },
-  sleepy: { bits: "z", move: { y: [0, 2, 0], rotate: -8, scale: 0.95, transition: { duration: 4.5, repeat: Infinity, ease: "easeInOut" } } },
-  wave: { move: { rotate: [0, -18, 16, -12, 8, 0], y: 0, scale: 1, transition: { duration: 1.4 } } },
-  poke: { move: { scale: [1, 0.82, 1.16, 1], rotate: [0, 8, -8, 0], y: 0, transition: { duration: 0.6 } } },
-  quest: { bits: "✦", say: "Quest down. Nice work.", move: { y: [0, -30, 0, -14, 0], rotate: [0, 12, -12, 0, 0], scale: 1, transition: { duration: 1.3 } } },
-  level: { bits: "★", say: "LEVEL UP!", move: { rotate: [0, 360], scale: [1, 1.45, 1], y: [0, -26, 0], transition: { duration: 1.6 } } },
-  streak: { bits: "▲", say: "The streak grows.", move: { y: [0, -18, 0, -18, 0], scale: [1, 1.15, 1], rotate: 0, transition: { duration: 1.2 } } },
-  alert: { bits: "!", say: "Something new for you.", move: { y: [0, -16, 0, -8, 0], rotate: [0, -6, 6, 0, 0], scale: 1, transition: { duration: 0.9 } } },
-  cheer: { bits: "♥", say: "Someone's cheering for you!", move: { y: [0, -22, 0, -22, 0], rotate: [0, -10, 10, -10, 0], scale: 1.1, transition: { duration: 1.8 } } },
+const REST: Record<"idle" | "sleepy", TargetAndTransition> = {
+  idle: { x: 0, y: [0, -5, 0], rotate: 0, rotateY: 0, skewX: 0, scale: 1, scaleY: 1, opacity: 1, transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } },
+  sleepy: { x: 0, y: [0, 2, 0], rotate: -8, rotateY: 0, skewX: 0, scale: 0.95, scaleY: 1, opacity: 1, transition: { duration: 4.5, repeat: Infinity, ease: "easeInOut" } },
 };
 
 /** Pages with a text box along the bottom, where it would be in the way. */
@@ -34,29 +25,35 @@ export default function NaviCompanion() {
   const still = useReducedMotion();
   const [on, setOn] = useState(buddyOn);
   const style = useSkinStyle();
-  const [act, setAct] = useState<Act>(isNight() ? "sleepy" : "idle");
-  const [say, setSay] = useState("");
+  const [act, setAct] = useState<Emote | null>(null);
+  const [poked, setPoked] = useState(false);
   const [beat, setBeat] = useState(0);
   const timer = useRef<number>();
   const dragged = useRef(false);
+  const busy = useRef(-1);
+  const pokes = useRef(0);
+  const personality = profile.navi_personality;
 
-  const play = useCallback((next: Act, line?: string) => {
+  const play = useCallback((emote: Emote, weight = 0, fromPoke = false) => {
+    if (weight < busy.current) return;
+    busy.current = weight;
     window.clearTimeout(timer.current);
-    setAct(next);
+    setAct(emote);
+    setPoked(fromPoke);
     setBeat((b) => b + 1);
-    setSay(line ?? ACTS[next].say ?? "");
-    timer.current = window.setTimeout(() => { setAct(isNight() ? "sleepy" : "idle"); setSay(""); }, 3500);
+    timer.current = window.setTimeout(() => { busy.current = -1; setAct(null); setPoked(false); }, 3500);
   }, []);
+  const notice = useCallback((moment: BuddyMoment) => play(emoteFor(personality, moment), WEIGHT[moment]), [play, personality]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   useEffect(() => {
     const toggle = () => setOn(buddyOn());
-    const react = (e: Event) => play((e as CustomEvent<BuddyMoment>).detail);
+    const react = (e: Event) => notice((e as CustomEvent<BuddyMoment>).detail);
     window.addEventListener(TOGGLE_EVENT, toggle);
     window.addEventListener(BUDDY_EVENT, react);
     return () => { window.removeEventListener(TOGGLE_EVENT, toggle); window.removeEventListener(BUDDY_EVENT, react); };
-  }, [play]);
+  }, [notice]);
 
   // A wave the first time each day.
   const loadedId = (profile as any).id;
@@ -65,7 +62,7 @@ export default function NaviCompanion() {
     const today = new Date().toDateString();
     if (localStorage.getItem("navi.buddy.greeted") === today) return;
     localStorage.setItem("navi.buddy.greeted", today);
-    play("wave", greeting());
+    play({ gesture: "wave", bits: "", say: greeting() });
   }, [loadedId, play]);
 
   // Real progress: levels first, then streak, then anything that earned XP.
@@ -80,13 +77,38 @@ export default function NaviCompanion() {
     const was = seen.current;
     seen.current = now;
     if (!was) return;
-    if (now.level > was.level) play("level");
-    else if (now.streak > was.streak) play("streak");
-    else if (now.xp > was.xp) play("quest");
-  }, [loadedId, (profile as any).xp_total, profile.operator_level, profile.navi_level, profile.current_streak, play]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (now.level > was.level) notice("level");
+    else if (now.streak > was.streak) notice("streak");
+    else if (now.xp > was.xp) notice("quest");
+  }, [loadedId, (profile as any).xp_total, profile.operator_level, profile.navi_level, profile.current_streak, notice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Every so often it does something of its own, in character. Not while asleep.
+  useEffect(() => {
+    if (still || !on) return;
+    let next: number;
+    const later = () => {
+      next = window.setTimeout(() => {
+        const habits = personalityOf(personality).habits;
+        if (!isNight() && !document.hidden) play(habits[Math.floor(Math.random() * habits.length)]);
+        later();
+      }, 25_000 + Math.random() * 20_000);
+    };
+    later();
+    return () => window.clearTimeout(next);
+  }, [still, on, personality, play]);
+
+  // Tapping it goes through its own moves one by one.
+  const poke = () => {
+    if (dragged.current) return;
+    const habits = personalityOf(personality).habits;
+    const habit = habits[pokes.current++ % habits.length];
+    play({ ...habit, say: isNight() ? "Mm. Still here." : habit.say || greeting() }, 1, true);
+  };
 
   if (!on || !loadedId || HIDDEN.includes(pathname)) return null;
-  const a = ACTS[act];
+  const sleeping = !act && isNight();
+  const bits = act?.bits ?? (sleeping ? "z" : "");
+  const say = act?.say ?? "";
   const skin = profile.equipped_skin;
   const Sprite = style === "animated" ? skinSprite(skin) : null;
   const render = <img src={skinThumbUrl(skin)} alt="" draggable={false} className="w-full h-full object-contain" />;
@@ -103,25 +125,25 @@ export default function NaviCompanion() {
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
             className="absolute bottom-full right-0 mb-2 w-max max-w-[200px] rounded-lg border border-border bg-card px-3 py-2 text-[11px] font-body shadow-lg">
             {say}
-            {act === "poke" && (
+            {poked && (
               <button onClick={() => navigate("/mavis")} className="block mt-1 text-[10px] font-mono text-primary">CHAT →</button>
             )}
           </motion.div>
         )}
       </AnimatePresence>
       <div className="relative">
-        {a.bits && !still && [0, 1, 2].map((i) => (
+        {bits && !still && [0, 1, 2].map((i) => (
           <motion.span key={`${beat}-${i}`} aria-hidden="true" className="absolute text-xs font-bold pointer-events-none"
-            style={{ color: act === "cheer" ? "#f472b6" : "hsl(var(--primary))", left: 12 + i * 22, top: -4 }}
+            style={{ color: bits === "♥" ? "#f472b6" : "hsl(var(--primary))", left: 12 + i * 22, top: -4 }}
             initial={{ opacity: 0, y: 8 }} animate={{ opacity: [0, 1, 0], y: -28 }}
-            transition={{ duration: 1.8, delay: i * 0.35, repeat: act === "sleepy" ? Infinity : 1 }}>
-            {a.bits}
+            transition={{ duration: 1.8, delay: i * 0.35, repeat: sleeping ? Infinity : 1 }}>
+            {bits}
           </motion.span>
         ))}
         <motion.button
-          key={act === "idle" || act === "sleepy" ? act : `${act}-${beat}`}
-          animate={still ? {} : a.move}
-          onClick={() => { if (!dragged.current) play("poke", isNight() ? "Mm. Still here." : greeting()); }}
+          key={act ? beat : sleeping ? "sleepy" : "idle"}
+          animate={still ? {} : act ? GESTURES[act.gesture] : REST[sleeping ? "sleepy" : "idle"]}
+          onClick={poke}
           aria-label={`${profile.navi_name ?? "NAVI"}, your companion`}
           className="block"
         >

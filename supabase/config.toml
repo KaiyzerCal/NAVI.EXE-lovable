@@ -51,3 +51,7 @@ verify_jwt = false
 
 [functions.navi-rhythm]
 verify_jwt = false
+
+# Auth and the Elite check are enforced inside the handler.
+[functions.navi-elite]
+verify_jwt = false

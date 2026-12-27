@@ -40,10 +40,13 @@ export function skinThumbUrl(skinName: string | null | undefined): string {
   return `${BASE}/thumb/${artName(skinName)}.png`;
 }
 
+// Where each drawn form is stored; the evolved and final forms were redrawn.
+const FORM_FILE = { stage2: "stage2-v3", stage3: "stage3-v3", armor: "armor" };
+
 /** Art for one evolution form. The base form is the ordinary 3D skin. */
 export function skinFormUrl(skinName: string | null | undefined, form: FormId = "base"): string {
   if (form === "base") return skinThumbUrl(skinName);
-  return `${BASE.replace(/cgi$/, "evolution")}/${encodeURIComponent(artName(skinName))}/thumb/${form}.png`;
+  return `${BASE.replace(/cgi$/, "evolution")}/${encodeURIComponent(artName(skinName))}/thumb/${FORM_FILE[form]}.png`;
 }
 
 /** A form that hasn't been drawn shows the base skin instead. */

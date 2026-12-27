@@ -1,4 +1,5 @@
 import RaidCard from "@/components/standout/RaidCard";
+import { toast } from "@/hooks/use-toast";
 import { InvitePeople, MyInvites } from "@/components/social/GroupInvites";
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
@@ -33,6 +34,10 @@ export default function PartyPage() {
   };
 
   const handleJoin = async (id: string) => {
+    if (party) {
+      toast({ title: "Leave your current party first", description: "You can be in one party at a time." });
+      return;
+    }
     setActionLoading(true);
     await joinParty(id);
     setActionLoading(false);

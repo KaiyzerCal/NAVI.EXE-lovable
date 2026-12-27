@@ -7,6 +7,8 @@ import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
 import { inviteLink } from "@/lib/invite";
 import { greeting } from "@/lib/greeting";
+import HabitList from "@/components/life/HabitList";
+import TodayCalendar from "@/components/elite/TodayCalendar";
 import TodayExtras from "@/components/reliability/TodayExtras";
 
 type Reminder = { id: string; text: string; due_at: string };
@@ -29,6 +31,7 @@ export default function TodayPanel() {
 
   const daily = quests.filter((q) => q.type === "Daily");
   const open = daily.filter((q) => !q.completed).slice(0, 5);
+  const others = quests.filter((q) => q.type !== "Daily" && !q.completed).slice(0, 3);
   const doneToday = quests.filter((q) => q.completed && new Date(q.updated_at).toDateString() === new Date().toDateString()).length;
 
   // Must match streak_reward() in the database.
@@ -59,9 +62,11 @@ export default function TodayPanel() {
         })}
       </p>
 
-      {open.length > 0 && (
+      <h2 className="text-[10px] font-mono tracking-widest text-muted-foreground">TODAY</h2>
+
+      {open.length + others.length > 0 && (
         <ul className="space-y-1">
-          {open.map((q) => (
+          {[...open, ...others].map((q) => (
             <li key={q.id} className="flex items-center gap-2">
               <button onClick={() => toggleQuest(q.id)} aria-label={`Complete ${q.name}`}
                 className="shrink-0 w-7 h-7 rounded border border-neon-green/40 flex items-center justify-center text-neon-green hover:bg-neon-green/10">
@@ -80,6 +85,9 @@ export default function TodayPanel() {
       {nextStreak && (
         <p className="text-[10px] font-mono text-muted-foreground">NEXT STREAK REWARD: day {nextStreak[0]}, +{nextStreak[1]} Codex (you're at {profile.current_streak}).</p>
       )}
+
+      <HabitList todayOnly />
+      <TodayCalendar />
 
       <TodayExtras />
 

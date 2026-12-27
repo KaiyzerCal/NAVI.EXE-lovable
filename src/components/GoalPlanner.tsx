@@ -3,7 +3,7 @@ import { Loader2, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 
-/** "Tell Navi a goal" and get a short chain of quests. */
+/** "Tell Navi a goal" and get quests, habits and a weekly check-in. */
 export default function GoalPlanner({ onCreated }: { onCreated: () => void }) {
   const [goal, setGoal] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,9 +21,11 @@ export default function GoalPlanner({ onCreated }: { onCreated: () => void }) {
     }
     setGoal("");
     onCreated();
+    window.dispatchEvent(new Event("navi-life"));
+    const extras = [data.habits?.length ? `Habits: ${data.habits.join(", ")}` : "", data.checkin ? "Weekly check-in set" : ""].filter(Boolean).join(". ");
     toast({
       title: `${data.created.length} missions added`,
-      description: data.stopped ? `${data.created.length} of ${data.total} fit. ${data.stopped}` : data.created[0],
+      description: data.stopped ? `${data.created.length} of ${data.total} fit. ${data.stopped}` : extras || data.created[0],
     });
   };
 

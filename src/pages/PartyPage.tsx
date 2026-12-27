@@ -1,3 +1,4 @@
+import { GroupChat, TeamGoals } from "@/components/social/GroupChat";
 import RaidCard from "@/components/standout/RaidCard";
 import { toast } from "@/hooks/use-toast";
 import { InvitePeople, MyInvites } from "@/components/social/GroupInvites";
@@ -152,6 +153,13 @@ export default function PartyPage() {
           </div>
         )}
       </HudCard>
+
+      {party && (
+        <div className="space-y-4 mb-6">
+          <GroupChat key={party.id} kind="party" groupId={party.id} />
+          <TeamGoals key={`goals-${party.id}`} kind="party" groupId={party.id} />
+        </div>
+      )}
 
       {/* OPEN PARTIES */}
       {!party && (

@@ -3,6 +3,7 @@ import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
+import { GroupChat, TeamGoals } from "@/components/social/GroupChat";
 import GuildPanel from "@/components/GuildPanel";
 import { Shield, Users, Swords, Plus, Loader2, CheckCircle, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -121,6 +122,9 @@ export default function GuildPage() {
       {guild && !loading && (
         <div className="space-y-5">
           {profileId && <OperatorProfileSheet operatorId={profileId} isOpen onClose={() => setProfileId(null)} />}
+
+          <GroupChat key={guild.id} kind="guild" groupId={guild.id} />
+          <TeamGoals key={`goals-${guild.id}`} kind="guild" groupId={guild.id} />
 
           {/* Roster */}
           <HudCard title={`ROSTER (${members.length})`} icon={<Users size={14} />}>

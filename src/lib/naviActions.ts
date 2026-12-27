@@ -559,6 +559,14 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         return ok(type, done);
       }
 
+      case "add_trigger": {
+        const { data, error } = await supabase.rpc("add_trigger" as any, {
+          p_kind: p.kind, p_threshold: p.threshold ?? null, p_category: p.category ?? null, p_hour: p.hour ?? null,
+        });
+        if (error) return fail(type, error.message);
+        return ok(type, `I'll warn you ${data}.`);
+      }
+
       case "set_standing_order": {
         const { error } = await supabase.rpc("create_order" as any, {
           p_ask: p.ask, p_cadence: p.cadence, p_hour: Number(p.hour), p_weekday: Number(p.weekday ?? 1), p_web: !!p.web,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppData } from "@/contexts/AppDataContext";
@@ -9,16 +9,34 @@ import { toast } from "@/hooks/use-toast";
 const box = "w-full min-w-0 rounded border border-border bg-background px-3 py-2 text-sm font-body";
 const btn = "shrink-0 px-3 py-2 rounded border border-primary/30 bg-primary/10 text-primary text-[10px] font-mono disabled:opacity-50";
 
-/** Say what you did and Navi turns it into a finished quest, after you confirm. */
+type Draft =
+  | { kind?: "activity"; name: string; xp: number; note: string }
+  | { kind: "spend"; amount: number; category: string; note: string }
+  | { kind: "health"; metric: "weight" | "water" | "sleep"; value: number };
+
+const UNIT = { weight: "lb", water: "cups of water", sleep: "hours of sleep" };
+
+/** Shrinks a photo so it uploads quickly and stays under the size limit. */
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+/** Say what you did, or photograph it, and Navi logs it after you confirm. */
 function QuickCapture() {
   const { refetchProfile, refetchQuests } = useAppData() as any;
   const [text, setText] = useState("");
-  const [draft, setDraft] = useState<{ name: string; xp: number; note: string } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const read = async () => {
+  const read = async (body: { text: string } | { image: string }) => {
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("navi-capture", { body: { text } });
+    const { data, error } = await supabase.functions.invoke("navi-capture", { body });
     setBusy(false);
     if (error || data?.error) {
       const detail = data?.error ?? (await (error as any)?.context?.json?.().catch(() => null))?.error;
@@ -28,13 +46,30 @@ function QuickCapture() {
     setDraft(data);
   };
 
+  const photo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      read({ image: await shrink(file) });
+    } catch {
+      toast({ title: "Couldn't open that photo", variant: "destructive" });
+    }
+  };
+
   const save = async () => {
     if (!draft) return;
     setBusy(true);
-    const { data, error } = await (supabase as any).rpc("capture_activity", { p_name: draft.name, p_xp: draft.xp, p_note: draft.note });
+    const db = supabase as any;
+    const { data, error } = await (draft.kind === "spend"
+      ? db.rpc("log_spend", { p_amount: draft.amount, p_category: draft.category, p_note: draft.note })
+      : draft.kind === "health"
+        ? db.rpc("log_health", { p_kind: draft.metric, p_value: draft.value })
+        : db.rpc("capture_activity", { p_name: draft.name, p_xp: draft.xp, p_note: draft.note }));
     setBusy(false);
     if (error) return toast({ title: error.message, variant: "destructive" });
-    toast({ title: `Logged: +${data} XP` });
+    toast({ title: draft.kind === "spend" || draft.kind === "health" ? "Logged" : `Logged: +${data} XP` });
+    window.dispatchEvent(new Event("navi-life"));
     setDraft(null);
     setText("");
     refetchProfile?.();
@@ -44,8 +79,16 @@ function QuickCapture() {
   if (draft) {
     return (
       <div className="rounded border border-primary/30 p-2 space-y-2">
-        <p className="text-sm font-body">{draft.name} <span className="text-[10px] font-mono text-muted-foreground">+{draft.xp} XP</span></p>
-        {draft.note && <p className="text-xs font-body text-muted-foreground">Journal: {draft.note}</p>}
+        {draft.kind === "spend" ? (
+          <p className="text-sm font-body">Spent ${draft.amount.toFixed(2)} on {draft.category}{draft.note ? ` (${draft.note})` : ""}</p>
+        ) : draft.kind === "health" ? (
+          <p className="text-sm font-body">{draft.value} {UNIT[draft.metric]}</p>
+        ) : (
+          <>
+            <p className="text-sm font-body">{draft.name} <span className="text-[10px] font-mono text-muted-foreground">+{draft.xp} XP</span></p>
+            {draft.note && <p className="text-xs font-body text-muted-foreground">Journal: {draft.note}</p>}
+          </>
+        )}
         <div className="flex gap-2">
           <button onClick={save} disabled={busy} className={btn}>LOG IT</button>
           <button onClick={() => setDraft(null)} className="px-3 py-2 text-[10px] font-mono text-muted-foreground">CANCEL</button>
@@ -54,8 +97,12 @@ function QuickCapture() {
     );
   }
   return (
-    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) read(); }}>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) read({ text }); }}>
       <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} aria-label="Quick log" placeholder="Did something? e.g. I ran 3 miles" className={box} />
+      <label className={`${btn} flex items-center cursor-pointer ${busy ? "opacity-50 pointer-events-none" : ""}`}>
+        <Camera size={14} />
+        <input type="file" accept="image/*" capture="environment" onChange={photo} className="sr-only" aria-label="Log with a photo" />
+      </label>
       <button disabled={busy || text.trim().length < 3} className={btn}>{busy ? <Loader2 size={12} className="animate-spin" /> : "LOG"}</button>
     </form>
   );

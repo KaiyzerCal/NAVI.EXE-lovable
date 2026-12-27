@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
+import TriggerList from "@/components/life/TriggerList";
 import HabitList from "@/components/life/HabitList";
 import { toast } from "@/hooks/use-toast";
 
@@ -215,6 +216,8 @@ export default function LifePage() {
           </HudCard>
         </>
       )}
+
+      <TriggerList />
     </div>
   );
 }

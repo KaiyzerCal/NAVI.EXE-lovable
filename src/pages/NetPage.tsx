@@ -7,6 +7,8 @@ import HudCard from "@/components/HudCard";
 import { Button } from "@/components/ui/button";
 import DirectMessageModal from "@/components/DirectMessageModal";
 import NaviAvatar from "@/components/navi/NaviAvatar";
+import BattleChips from "@/components/navi/BattleChips";
+import NetStory from "@/components/navi/NetStory";
 import NaviDiary from "@/components/navi/NaviDiary";
 import NaviPlans from "@/components/navi/NaviPlans";
 import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
@@ -200,6 +202,10 @@ export default function NetPage() {
           {world.spars.map(sparLine)}
         </div>
       </HudCard>
+
+      <BattleChips spars={world.spars.filter((s) => s.status !== "done").map((s) => ({ id: s.id, label: `vs ${name(s.challenger === user?.id ? s.opponent : s.challenger)}` }))} />
+
+      <NetStory />
 
       <HudCard title="WHAT'S HAPPENING" icon={<Activity size={14} />}>
         {world.events.length === 0 ? (

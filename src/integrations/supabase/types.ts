@@ -433,6 +433,22 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_clears: {
+        Row: {
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       direct_messages: {
         Row: {
           content: string
@@ -884,6 +900,28 @@ export type Database = {
           updated_at?: string
           user_id?: string
           xp_earned?: number
+        }
+        Relationships: []
+      }
+      loot_rolls: {
+        Row: {
+          at: string
+          codex: number
+          quest_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          codex?: number
+          quest_id: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          codex?: number
+          quest_id?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2253,17 +2291,20 @@ export type Database = {
       raid_hits: {
         Row: {
           at: string
+          power: number
           quest_id: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           at?: string
+          power?: number
           quest_id: string
           user_id: string
         }
         Update: {
           at?: string
+          power?: number
           quest_id?: string
           user_id?: string
         }
@@ -2464,6 +2505,22 @@ export type Database = {
           post_type?: string
           reaction_count?: number
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      streak_milestones: {
+        Row: {
+          days: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          days: number
+          user_id: string
+        }
+        Update: {
+          days?: number
           user_id?: string
         }
         Relationships: []
@@ -2911,6 +2968,7 @@ export type Database = {
         Args: { _body: string; _kind: string; _user: string }
         Returns: undefined
       }
+      luck_of: { Args: { p_user: string }; Returns: number }
       my_invites: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2954,6 +3012,7 @@ export type Database = {
           operator_level: number
         }[]
       }
+      perception_of: { Args: { p_user: string }; Returns: number }
       plan_when: { Args: { _at: string; _user: string }; Returns: string }
       propose_plan: {
         Args: { p_friend: string; p_title: string }
@@ -2965,6 +3024,7 @@ export type Database = {
       raid_status: { Args: Record<PropertyKey, never>; Returns: Json }
       raid_week: { Args: Record<PropertyKey, never>; Returns: string }
       redeem_group_link: { Args: { p_code: string }; Returns: string }
+      refresh_stats: { Args: { p_user: string }; Returns: undefined }
       remove_health_key: {
         Args: Record<PropertyKey, never>
         Returns: undefined

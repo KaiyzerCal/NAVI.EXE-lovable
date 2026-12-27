@@ -99,6 +99,13 @@
       "when": 1798391600999,
       "tag": "0013_social_next",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798394323378,
+      "tag": "0014_stat_effects",
+      "breakpoints": true
     }
   ]
 }

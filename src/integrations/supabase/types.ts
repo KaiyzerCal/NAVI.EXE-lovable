@@ -134,6 +134,53 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_tokens: {
+        Row: {
+          calls: number
+          day: string
+          model: string
+          tokens_in: number
+          tokens_out: number
+        }
+        ComputedFields: never
+        Insert: {
+          calls?: number
+          day: string
+          model: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Update: {
+          calls?: number
+          day?: string
+          model?: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Relationships: []
+      }
+      ai_usage: {
+        Row: {
+          calls: number
+          day: string
+          fn: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls?: number
+          day: string
+          fn: string
+          user_id: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+          fn?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       away_missions: {
         Row: {
           ask: string
@@ -395,6 +442,59 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      client_errors: {
+        Row: {
+          at: string
+          id: number
+          message: string
+          path: string | null
+          stack: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          id?: never
+          message: string
+          path?: string | null
+          stack?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          at?: string
+          id?: never
+          message?: string
+          path?: string | null
+          stack?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      comebacks: {
+        Row: {
+          expires: string
+          lost: number
+          made_at: string
+          quest_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires: string
+          lost: number
+          made_at?: string
+          quest_id?: string | null
+          user_id: string
+        }
+        Update: {
+          expires?: string
+          lost?: number
+          made_at?: string
+          quest_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       composio_actions: {
         Row: {
@@ -900,6 +1000,22 @@ export type Database = {
           updated_at?: string
           user_id?: string
           xp_earned?: number
+        }
+        Relationships: []
+      }
+      league_claims: {
+        Row: {
+          user_id: string
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+          week: string
+        }
+        Update: {
+          user_id?: string
+          week?: string
         }
         Relationships: []
       }
@@ -2828,6 +2944,7 @@ export type Database = {
         Args: { p_text: string; p_user_id?: string; p_when: string }
         Returns: string
       }
+      admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       another_plan_time: { Args: { p_plan: string }; Returns: string }
       answer_navi_offer: {
         Args: { p_accept: boolean; p_offer_id: string }
@@ -2875,6 +2992,10 @@ export type Database = {
         Returns: boolean
       }
       cancel_plan: { Args: { p_plan: string }; Returns: undefined }
+      capture_activity: {
+        Args: { p_name: string; p_note?: string; p_xp: number }
+        Returns: number
+      }
       challenge_scores: {
         Args: { p_post_id: string }
         Returns: {
@@ -2890,6 +3011,7 @@ export type Database = {
         Args: { p_mission_id: string; p_note?: string }
         Returns: boolean
       }
+      claim_league: { Args: Record<PropertyKey, never>; Returns: number }
       claim_raid: { Args: { p_group: string }; Returns: number }
       claim_rhythm: {
         Args: Record<PropertyKey, never>
@@ -2911,12 +3033,14 @@ export type Database = {
       create_health_key: { Args: Record<PropertyKey, never>; Returns: string }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
+      evening_checkins: { Args: Record<PropertyKey, never>; Returns: undefined }
       finish_challenges: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
       finish_party_mission: { Args: { p_mission_id: string }; Returns: number }
       finish_plan: { Args: { p_plan: string }; Returns: string }
+      gear_bonus: { Args: { p_stat: string; p_user: string }; Returns: number }
       group_link: { Args: { p_group: string; p_kind: string }; Returns: string }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
@@ -2964,6 +3088,24 @@ export type Database = {
         Returns: boolean
       }
       kick_party_member: { Args: { p_member_id: string }; Returns: undefined }
+      league_board: { Args: Record<PropertyKey, never>; Returns: Json }
+      league_of: { Args: { p_level: number }; Returns: number }
+      league_rows: {
+        Args: { p_league: number; p_week: string }
+        Returns: {
+          place: number
+          user_id: string
+          xp: number
+        }[]
+      }
+      log_ai_tokens: {
+        Args: { p_in: number; p_model: string; p_out: number }
+        Returns: undefined
+      }
+      log_client_error: {
+        Args: { p_message: string; p_path?: string; p_stack?: string }
+        Returns: undefined
+      }
       log_navi_event: {
         Args: { _body: string; _kind: string; _user: string }
         Returns: undefined
@@ -2979,6 +3121,7 @@ export type Database = {
           kind: string
         }[]
       }
+      my_perk: { Args: Record<PropertyKey, never>; Returns: Json }
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -3013,6 +3156,7 @@ export type Database = {
         }[]
       }
       perception_of: { Args: { p_user: string }; Returns: number }
+      perk_of: { Args: { p_user: string }; Returns: Record<string, unknown> }
       plan_when: { Args: { _at: string; _user: string }; Returns: string }
       propose_plan: {
         Args: { p_friend: string; p_title: string }
@@ -3132,6 +3276,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      use_ai: { Args: { p_fn: string; p_user: string }; Returns: boolean }
     }
     Enums: {
       app_role: "owner" | "user" | "admin"

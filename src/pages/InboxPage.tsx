@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Loader2, ArrowLeft, Pencil, Search, X, Paperclip, Download, FileText, Trash2 } from "lucide-react";
+import { Send, Loader2, ArrowLeft, Pencil, Search, X, Paperclip, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppData } from "@/contexts/AppDataContext";
@@ -9,6 +9,7 @@ import { removeStaleChannel } from "@/lib/realtimeChannel";
 import { toast } from "@/hooks/use-toast";
 import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import SafetyMenu from "@/components/safety/SafetyMenu";
+import AttachmentView from "@/components/MessageAttachment";
 
 interface Thread {
   id: string;
@@ -51,58 +52,6 @@ function timeAgo(dateStr: string) {
 
 function initials(name: string | null) {
   return (name ?? "?")[0].toUpperCase();
-}
-
-/** Attachments live in a private bucket — resolve a short-lived signed URL. */
-function useSignedAttachmentUrl(raw: string) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    const marker = "/message-attachments/";
-    const path = raw.includes(marker) ? raw.slice(raw.indexOf(marker) + marker.length) : raw;
-    supabase.storage
-      .from("message-attachments")
-      .createSignedUrl(decodeURIComponent(path), 3600)
-      .then(({ data }) => { if (active) setUrl(data?.signedUrl ?? null); });
-    return () => { active = false; };
-  }, [raw]);
-  return url;
-}
-
-function AttachmentView({ url: rawUrl, type, name }: { url: string; type: string | null; name: string | null }) {
-  const url = useSignedAttachmentUrl(rawUrl);
-  const isImage = type?.startsWith("image/");
-  const isVideo = type?.startsWith("video/");
-
-  if (!url) {
-    return <div className="mt-1 text-[10px] font-mono text-muted-foreground">Loading attachment…</div>;
-  }
-
-  if (isImage) {
-    return (
-      <a href={url} target="_blank" rel="noopener noreferrer" className="block mt-1">
-        <img src={url} alt={name ?? "attachment"} className="max-w-[220px] max-h-[220px] rounded-xl object-cover border border-white/10 hover:opacity-90 transition-opacity" />
-      </a>
-    );
-  }
-  if (isVideo) {
-    return (
-      <video src={url} controls className="max-w-[260px] rounded-xl mt-1 border border-white/10" />
-    );
-  }
-  return (
-    <a
-      href={url}
-      download={name ?? "file"}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-2 mt-1 px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 transition-colors max-w-[220px]"
-    >
-      <FileText size={14} className="shrink-0 text-primary" />
-      <span className="text-xs font-mono truncate">{name ?? "Download file"}</span>
-      <Download size={12} className="shrink-0 ml-auto" />
-    </a>
-  );
 }
 
 export default function InboxPage() {
@@ -172,7 +121,7 @@ export default function InboxPage() {
       visibleRows.map((t) =>
         supabase
           .from("navi_messages")
-          .select("content, sender_navi_name, attachment_name, attachment_type")
+          .select("content, sender_user_id, attachment_name, attachment_type")
           .eq("thread_id", t.id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -194,7 +143,7 @@ export default function InboxPage() {
         other_display_name: other.display_name ?? null,
         other_navi_name: other.navi_name ?? null,
         last_message_preview: preview,
-        preview_is_mine: lastMsg?.sender_navi_name === profile.navi_name,
+        preview_is_mine: lastMsg?.sender_user_id === user.id,
       };
     });
 
@@ -224,6 +173,9 @@ export default function InboxPage() {
             if (prev.some((m) => m.id === msg.id)) return prev;
             return [...prev, { ...msg, sender_display_name: null }];
           });
+          if (msg.sender_user_id !== user?.id) {
+            void markThreadRead(activeThread.id, activeThread.sender_user_id === user?.id);
+          }
         }
       )
       .subscribe();
@@ -283,6 +235,14 @@ export default function InboxPage() {
       .insert({ thread_id: activeThread.id, sender_navi_name: profile.navi_name, sender_user_id: user.id, content: body } as any)
       .select()
       .single();
+
+    if (!inserted) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+      setInput(body);
+      setSending(false);
+      toast({ title: "Message not sent", description: "Check your connection and try again.", variant: "destructive" });
+      return;
+    }
 
     if (inserted) {
       setMessages((prev) =>
@@ -358,6 +318,14 @@ export default function InboxPage() {
       .select()
       .single();
 
+    if (!inserted) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+      e.target.value = "";
+      setUploading(false);
+      toast({ title: "File not sent", variant: "destructive" });
+      return;
+    }
+
     if (inserted) {
       setMessages((prev) =>
         prev.map((m) => m.id === optimisticId ? { ...inserted, sender_display_name: profile.display_name } : m)
@@ -389,7 +357,7 @@ export default function InboxPage() {
     const { data } = await (supabase as any)
       .from("public_profiles")
       .select("id, display_name, navi_name, operator_level")
-      .ilike("display_name", `%${query}%`)
+      .or(["display_name", "username", "navi_name"].map((c) => `${c}.ilike.%${query.replace(/[,()%]/g, "")}%`).join(","))
       .neq("id", user!.id)
       .limit(8);
     setSearchResults(data ?? []);
@@ -475,7 +443,7 @@ export default function InboxPage() {
   // THREAD DETAIL
   // ────────────────────────────────────────────────────────────────────────
   if (activeThread) {
-    const isMine = (msg: Message) => msg.sender_user_id === user?.id || msg.sender_navi_name === profile.navi_name;
+    const isMine = (msg: Message) => msg.sender_user_id === user?.id;
 
     return (
       <div className="flex flex-col" style={{ height: "calc(100vh - 80px)" }}>

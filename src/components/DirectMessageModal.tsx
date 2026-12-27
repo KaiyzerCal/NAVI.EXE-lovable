@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
+import AttachmentView from "@/components/MessageAttachment";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 
 interface Message {
   id: string;
@@ -15,6 +17,9 @@ interface Message {
   created_at: string;
   deleted_by_sender: boolean;
   deleted_by_recipient: boolean;
+  attachment_url?: string | null;
+  attachment_type?: string | null;
+  attachment_name?: string | null;
 }
 
 interface DirectMessageModalProps {
@@ -32,6 +37,11 @@ export default function DirectMessageModal({
 }: DirectMessageModalProps) {
   const { user } = useAuth();
   const { profile } = useAppData();
+  const { markThreadRead } = useUnreadMessages();
+  // Kept in a ref so marking read never reloads the conversation.
+  const markRead = useRef(markThreadRead);
+  markRead.current = markThreadRead;
+  const isThreadSender = useRef(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -48,7 +58,7 @@ export default function DirectMessageModal({
     // Find or create thread (either direction)
     const { data: existing } = await (supabase as any)
       .from("navi_message_threads")
-      .select("id")
+      .select("id, sender_user_id")
       .or(
         `and(sender_user_id.eq.${user.id},receiver_user_id.eq.${recipientId}),` +
         `and(sender_user_id.eq.${recipientId},receiver_user_id.eq.${user.id})`
@@ -58,11 +68,13 @@ export default function DirectMessageModal({
     let tid: string;
     if (existing) {
       tid = existing.id;
-      // Reset soft-delete flags so both parties can see the conversation
+      // Opening brings it back to your inbox only, not the other person's.
+      isThreadSender.current = existing.sender_user_id === user.id;
       await (supabase as any)
         .from("navi_message_threads")
-        .update({ deleted_by_sender: false, deleted_by_recipient: false })
+        .update({ [isThreadSender.current ? "deleted_by_sender" : "deleted_by_recipient"]: false })
         .eq("id", tid);
+      void markRead.current(tid, isThreadSender.current);
     } else {
       const { data: created, error: createErr } = await (supabase as any)
         .from("navi_message_threads")
@@ -75,6 +87,7 @@ export default function DirectMessageModal({
         return;
       }
       tid = created.id;
+      isThreadSender.current = true;
     }
 
     setThreadId(tid);
@@ -117,6 +130,7 @@ export default function DirectMessageModal({
             if (prev.find((p) => p.id === m.id)) return prev;
             return [...prev, m];
           });
+          if (m.sender_user_id !== user.id) void markRead.current(threadId, isThreadSender.current);
         }
       )
       .subscribe();
@@ -156,6 +170,8 @@ export default function DirectMessageModal({
     if (err) {
       toast({ title: "Failed to send message", variant: "destructive" });
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInput(content);
+      setSending(false);
     } else if (data) {
       setMessages((prev) => prev.map((m) => (m.id === tempId ? (data as Message) : m)));
       // Keep thread's last_message_at fresh so it sorts to top in inbox
@@ -230,7 +246,10 @@ export default function DirectMessageModal({
                             : "bg-muted border border-border text-foreground rounded-bl-sm"
                         }`}
                       >
-                        <p className="leading-relaxed">{msg.content}</p>
+                        {msg.content && <p className="leading-relaxed">{msg.content}</p>}
+                        {msg.attachment_url && (
+                          <AttachmentView url={msg.attachment_url} type={msg.attachment_type ?? null} name={msg.attachment_name ?? null} />
+                        )}
                         <p className={`text-[9px] font-mono mt-0.5 ${isMine ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                           {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </p>

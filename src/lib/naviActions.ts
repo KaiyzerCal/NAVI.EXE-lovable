@@ -532,9 +532,20 @@ export async function executeAction(userId: string, action: NaviAction): Promise
       // ───────── REMINDERS ─────────
       case "create_reminder": {
         if (!p.text || !p.when) return fail(type, "A reminder needs text and a time");
-        const { error } = await supabase.rpc("add_reminder" as any, { p_text: p.text, p_when: p.when });
+        const repeat = ["daily", "weekdays", "weekly"].includes(p.repeat) ? p.repeat : null;
+        const { error } = repeat
+          ? await supabase.rpc("add_repeating_reminder" as any, { p_text: p.text, p_when: p.when, p_repeat: repeat })
+          : await supabase.rpc("add_reminder" as any, { p_text: p.text, p_when: p.when });
         if (error) return fail(type, "Failed to set reminder", error.message);
-        return ok(type, `Reminder set: ${p.text}`, { affectedTables: ["reminders"] });
+        return ok(type, `Reminder set: ${p.text}${repeat ? ` (${repeat})` : ""}`, { affectedTables: ["reminders"] });
+      }
+
+      case "cancel_reminder": {
+        if (!p.reminder_id) return fail(type, "Which reminder?");
+        const { data, error } = await (supabase as any).from("reminders").delete()
+          .eq("id", p.reminder_id).eq("user_id", userId).select("text");
+        if (error || !data?.length) return fail(type, "Couldn't cancel that reminder", error?.message);
+        return ok(type, `Reminder cancelled: ${data[0].text}`, { affectedTables: ["reminders"] });
       }
 
       // ───────── JOURNAL ─────────

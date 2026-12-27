@@ -540,6 +540,14 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         return ok(type, `Reminder set: ${p.text}${repeat ? ` (${repeat})` : ""}`, { affectedTables: ["reminders"] });
       }
 
+      case "set_standing_order": {
+        const { error } = await supabase.rpc("create_order" as any, {
+          p_ask: p.ask, p_cadence: p.cadence, p_hour: Number(p.hour), p_weekday: Number(p.weekday ?? 1), p_web: !!p.web,
+        });
+        if (error) return fail(type, error.message);
+        return ok(type, "Standing order set. It's on the Abilities page.");
+      }
+
       case "cancel_reminder": {
         if (!p.reminder_id) return fail(type, "Which reminder?");
         const { data, error } = await (supabase as any).from("reminders").delete()

@@ -3,7 +3,7 @@ import { chatCompletion, parseJson } from "./llm.ts";
 
 type Source = { title: string; url: string; content: string };
 
-async function search(query: string): Promise<Source[]> {
+export async function search(query: string): Promise<Source[]> {
   const key = Deno.env.get("Tavily_API");
   if (!key) return [];
   try {

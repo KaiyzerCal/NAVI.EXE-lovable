@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { runOrder } from "../_shared/orders.ts";
 
 // Runs every hour via Supabase cron. Navi speaks first, at the right local hour, at most
 // once a day from here. Messages are stored as notifications, so they show in the app and
@@ -60,7 +61,12 @@ Deno.serve(async (_req) => {
     }
   }
 
-  return new Response(JSON.stringify({ processed: profiles?.length ?? 0, sent }), {
+  // Standing orders that have come due. Each is claimed once, so a second call runs nothing.
+  const { data: orders, error: orderError } = await db.rpc("claim_due_orders", { p_limit: 20 });
+  if (orderError) console.error("[daily-reminders]", orderError.message);
+  const ran = await Promise.allSettled((orders ?? []).map((o: any) => runOrder(db, o)));
+
+  return new Response(JSON.stringify({ processed: profiles?.length ?? 0, sent, orders: ran.length }), {
     headers: { "Content-Type": "application/json" },
   });
 });

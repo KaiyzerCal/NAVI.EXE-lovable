@@ -21,6 +21,7 @@ const navItems = [
   { to: "/quests", icon: Swords, label: "Quests" },
   { to: "/party", icon: Users, label: "Party & Friends" },
   { to: "/net", icon: Globe, label: "The Net" },
+  { to: "/abilities", icon: Sparkles, label: "Navi Abilities" },
   { to: "/memory", icon: Brain, label: "What Navi Knows" },
   { to: "/journal", icon: BookOpen, label: "Journal" },
   { to: "/stats", icon: BarChart3, label: "Stats" },

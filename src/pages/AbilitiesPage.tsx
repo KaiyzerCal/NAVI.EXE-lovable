@@ -16,6 +16,7 @@ const IDEAS = ["Brief me on my day and the one quest to do first", "Plan my week
 const EVERYONE: [string, string, string][] = [
   ["Run your quests, journal and skills", "Ask in chat", "/mavis"],
   ["Reminders, once or repeating", "Ask in chat", "/mavis"],
+  ["Track habits, health and money", "Life", "/life"],
   ["Message, plan, spar and invite, with your OK", "Ask in chat", "/mavis"],
   ["Morning missions and evening check-in", "On your home screen", "/"],
   ["Remembers you, and lets you edit it", "What Navi Knows", "/memory"],
@@ -25,6 +26,8 @@ const EVERYONE: [string, string, string][] = [
 const LADDER = [
   { level: 1, name: "Standing order", text: "One thing Navi does on its own, on a schedule" },
   { level: 5, name: "Second standing order", text: "Two schedules at once" },
+  { level: 5, name: "Weekly patterns", text: "Habits, sleep and spending, this week against last" },
+  { level: 15, name: "Sleep and mood", text: "Shows what your sleep does to your mood" },
   { level: 10, name: "Field research", text: "Standing orders can search the web and cite sources" },
   { level: 15, name: "Third standing order", text: "Three schedules at once" },
   { level: 30, name: "Five standing orders", text: "Five schedules at once" },

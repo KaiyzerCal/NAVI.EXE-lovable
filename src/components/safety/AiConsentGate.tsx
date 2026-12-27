@@ -29,7 +29,7 @@ export default function AiConsentGate({ children }: { children: ReactNode }) {
         <h1 className="font-display text-lg tracking-wider">BEFORE NAVI WAKES UP</h1>
         <p className="text-sm font-body text-muted-foreground">
           Your Navi is an AI. To reply, plan missions and remember things, NAVI.EXE sends your chat messages, quests,
-          journal entries, memories and uploaded files to AI providers: Lovable AI Gateway, OpenAI, Google, Groq and
+          journal entries, memories, uploaded files and anything you log about habits, health or money to AI providers: Lovable AI Gateway, OpenAI, Google, Groq and
           Anthropic. Navi can be wrong, so don't rely on it for medical, legal or money decisions.
         </p>
         <p className="text-sm font-body text-muted-foreground">

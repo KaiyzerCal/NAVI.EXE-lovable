@@ -540,6 +540,25 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         return ok(type, `Reminder set: ${p.text}${repeat ? ` (${repeat})` : ""}`, { affectedTables: ["reminders"] });
       }
 
+      case "add_habit": case "check_habit": case "log_health": case "set_health_goal":
+      case "log_spend": case "set_budget": case "add_savings_goal": case "add_to_savings": {
+        const calls: Record<string, [Record<string, unknown>, string]> = {
+          add_habit: [{ p_name: p.name, ...(Array.isArray(p.days) && p.days.length ? { p_days: p.days } : {}) }, `Now tracking ${p.name}.`],
+          check_habit: [{ p_name: p.name, p_done: p.done !== false }, p.done === false ? `${p.name} unchecked.` : `${p.name} done for today.`],
+          log_health: [{ p_kind: p.kind, p_value: Number(p.value) }, `Logged ${p.kind}: ${p.value}.`],
+          set_health_goal: [{ p_kind: p.kind, p_target: Number(p.target) }, `${p.kind} goal set to ${p.target}.`],
+          log_spend: [{ p_amount: Number(p.amount), p_category: p.category, p_note: p.note ?? null }, `Logged ${p.amount} on ${p.category}.`],
+          set_budget: [{ p_category: p.category, p_monthly: Number(p.amount) }, `${p.category} budget set to ${p.amount} a month.`],
+          add_savings_goal: [{ p_name: p.name, p_target: Number(p.target) }, `Savings goal "${p.name}" started.`],
+          add_to_savings: [{ p_name: p.name, p_amount: Number(p.amount) }, `Updated "${p.name}".`],
+        };
+        const [args, done] = calls[type];
+        const { error } = await supabase.rpc(type as any, args as any);
+        if (error) return fail(type, error.message);
+        window.dispatchEvent(new Event("navi-life"));
+        return ok(type, done);
+      }
+
       case "set_standing_order": {
         const { error } = await supabase.rpc("create_order" as any, {
           p_ask: p.ask, p_cadence: p.cadence, p_hour: Number(p.hour), p_weekday: Number(p.weekday ?? 1), p_web: !!p.web,

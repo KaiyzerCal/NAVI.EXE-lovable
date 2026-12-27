@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  Brain, LayoutDashboard, MessageSquare, User, Swords, BookOpen,
+  HeartPulse, Brain, LayoutDashboard, MessageSquare, User, Swords, BookOpen,
   BarChart3, Settings, Compass, ChevronLeft, ChevronRight, LogOut, Users,
   Gamepad2, Shield, Radio, Inbox, Zap, Bot, Globe, Search, Bell, ShoppingBag, Sparkles,
   Trophy, TrendingUp, Calendar, Sword, Menu,
@@ -21,6 +21,7 @@ const navItems = [
   { to: "/quests", icon: Swords, label: "Quests" },
   { to: "/party", icon: Users, label: "Party & Friends" },
   { to: "/net", icon: Globe, label: "The Net" },
+  { to: "/life", icon: HeartPulse, label: "Life" },
   { to: "/abilities", icon: Sparkles, label: "Navi Abilities" },
   { to: "/memory", icon: Brain, label: "What Navi Knows" },
   { to: "/journal", icon: BookOpen, label: "Journal" },

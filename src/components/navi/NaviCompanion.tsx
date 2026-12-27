@@ -4,7 +4,8 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, typ
 import { ROAM_SIZE, pickSpot, stepOut, type Spot } from "@/lib/naviRoam";
 import { GESTURES, WEIGHT, emoteFor, personalityOf, type BuddyMoment, type Emote } from "@/lib/naviEmotes";
 import { skinSprite, useSkinStyle } from "@/components/SkinArt";
-import { skinThumbUrl } from "@/lib/skinArt";
+import { onFormError, skinFormUrl } from "@/lib/skinArt";
+import { useMyForm } from "@/hooks/useMyForm";
 import { useAppData } from "@/contexts/AppDataContext";
 import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, buddyRoams } from "@/lib/naviBuddy";
 
@@ -26,6 +27,7 @@ export default function NaviCompanion() {
   const still = useReducedMotion();
   const [on, setOn] = useState(buddyOn);
   const style = useSkinStyle();
+  const myForm = useMyForm();
   const [act, setAct] = useState<Emote | null>(null);
   const [poked, setPoked] = useState(false);
   const [beat, setBeat] = useState(0);
@@ -163,7 +165,7 @@ export default function NaviCompanion() {
   const say = act?.say ?? "";
   const skin = profile.equipped_skin;
   const Sprite = style === "animated" ? skinSprite(skin) : null;
-  const render = <img src={skinThumbUrl(skin)} alt="" draggable={false} className="w-full h-full object-contain" />;
+  const render = <img src={skinFormUrl(skin, myForm)} onError={onFormError(skin)} alt="" draggable={false} className="w-full h-full object-contain" />;
 
   return (
     <motion.div

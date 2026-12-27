@@ -13,6 +13,7 @@ import { useAppData } from "@/contexts/AppDataContext";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import SkinArt from "@/components/SkinArt";
+import { useMyForm } from "@/hooks/useMyForm";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -23,6 +24,7 @@ const xpForLevel = (level: number) => level * 500;
 
 export default function Dashboard() {
   const { profile, profileLoading, quests, questsLoading, questStats: stats, entries, journalLoading, refetchProfile } = useAppData();
+  const myForm = useMyForm();
   const navigate = useNavigate();
   const { user, session } = useAuth();
   const { toast } = useToast();
@@ -111,7 +113,7 @@ export default function Dashboard() {
             onClick={() => navigate("/navi")}
             className="w-32 h-32 rounded-full bg-primary/5 border-2 border-primary/30 flex items-center justify-center glow-cyan mb-4 relative overflow-hidden cursor-pointer hover:border-primary/60 transition-all group"
           >
-            <SkinArt name={profile.equipped_skin} size={96} alt="NAVI" className="w-24 h-24 object-contain group-hover:scale-105 transition-transform" />
+            <SkinArt name={profile.equipped_skin} form={myForm} size={96} alt="NAVI" className="w-24 h-24 object-contain group-hover:scale-105 transition-transform" />
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-neon-green border-2 border-background flex items-center justify-center">
               <Wifi size={8} className="text-background" />
             </div>

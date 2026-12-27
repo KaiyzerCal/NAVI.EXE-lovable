@@ -1,3 +1,6 @@
+import type { SyntheticEvent } from "react";
+import type { FormId } from "@/lib/evolution";
+
 // Single source of truth for Navi skin artwork.
 //
 // The app used to offer two render modes — hand-written SVG sprite components
@@ -36,6 +39,18 @@ export function skinArtUrl(skinName: string | null | undefined): string {
 export function skinThumbUrl(skinName: string | null | undefined): string {
   return `${BASE}/thumb/${artName(skinName)}.png`;
 }
+
+/** Art for one evolution form. The base form is the ordinary 3D skin. */
+export function skinFormUrl(skinName: string | null | undefined, form: FormId = "base"): string {
+  if (form === "base") return skinThumbUrl(skinName);
+  return `${BASE.replace(/cgi$/, "evolution")}/${encodeURIComponent(artName(skinName))}/thumb/${form}.png`;
+}
+
+/** A form that hasn't been drawn shows the base skin instead. */
+export const onFormError = (skinName: string | null | undefined) => (e: SyntheticEvent<HTMLImageElement>) => {
+  const img = e.currentTarget;
+  if (img.getAttribute("src") !== skinThumbUrl(skinName)) img.src = skinThumbUrl(skinName);
+};
 
 /**
  * Turntable frame for the rotatable 3D view. Angles: 0,45,...,315.

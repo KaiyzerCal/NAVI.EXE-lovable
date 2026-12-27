@@ -7,6 +7,8 @@ import { useState, useEffect } from "react";
 import SkinArt, { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import SkinStyleSwitch from "@/components/SkinStyleSwitch";
 import NaviTurntable from "@/components/NaviTurntable";
+import EvolutionStrip from "@/components/navi/EvolutionStrip";
+import { useMyForm } from "@/hooks/useMyForm";
 import NaviErrorBoundary from "@/components/NaviErrorBoundary";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -170,6 +172,7 @@ export default function NaviPage() {
   // The 3D turntable only when 3D is chosen, or the skin has no moving version.
   const animatedStyle = useSkinStyle() === "animated";
   const showSprite = animatedStyle && Boolean(skinSprite(equippedSkin));
+  const myForm = useMyForm();
   const [searchQuery, setSearchQuery] = useState("");
   const [previewSkin, setPreviewSkin] = useState<NaviSkin | null>(null);
   const [unlockedSkins, setUnlockedSkins] = useState<Set<string>>(new Set(["NETOP"]));
@@ -290,13 +293,16 @@ export default function NaviPage() {
         <div className="w-40 h-40 rounded-full bg-primary/5 border-2 border-primary/30 flex items-center justify-center glow-cyan mb-3 relative">
           {showSprite
             ? <SkinArt name={equippedSkin} size={136} alt={equippedSkin} />
-            : <NaviTurntable skinName={equippedSkin} size={136} />}
+            : myForm === "base"
+              ? <NaviTurntable skinName={equippedSkin} size={136} />
+              : <SkinArt name={equippedSkin} form={myForm} size={136} alt={equippedSkin} className="w-[136px] h-[136px] object-contain" />}
           <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-neon-green border-2 border-background flex items-center justify-center">
             <Wifi size={10} className="text-background" />
           </div>
         </div>
 
         <div className="mb-3"><SkinStyleSwitch /></div>
+        <EvolutionStrip skin={equippedSkin} level={naviLevel} />
 
         <button
           onClick={() => navigate("/mavis")}

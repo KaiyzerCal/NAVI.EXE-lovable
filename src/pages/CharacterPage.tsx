@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { useAppData } from "@/contexts/AppDataContext";
 import { useAuth } from "@/contexts/AuthContext";
 import SkinArt from "@/components/SkinArt";
+import { useMyForm } from "@/hooks/useMyForm";
 import { supabase } from "@/integrations/supabase/client";
 import {
   SKIN_DEFINITIONS,
@@ -161,6 +162,7 @@ export default function CharacterPage() {
   const [activeTab, setActiveTab] = useState<typeof tabs[number]>("CHARACTER INFO");
   const [showMbtiQuiz, setShowMbtiQuiz] = useState(false);
   const { profile, updateProfile, refetchProfile, profileLoading, quests, questStats, entries, skills, skillsLoading, addSkill, updateSkill, deleteSkill, items, equipmentLoading: equipLoading, addItem, equipItem, deleteItem, effects, effectsLoading, addEffect, removeEffect } = useAppData();
+  const myForm = useMyForm();
   const { user } = useAuth();
 
   // ── Skin collection state ────────────────────────────────────────────────
@@ -618,7 +620,7 @@ export default function CharacterPage() {
                 {/* Currently equipped */}
                 <div className="mb-4 p-3 rounded border border-primary/30 bg-primary/5 flex items-center gap-3">
                   <div className="w-10 h-10 shrink-0">
-                    <SkinArt name={profile.equipped_skin} size={40} alt={profile.equipped_skin ?? ""}
+                    <SkinArt name={profile.equipped_skin} form={myForm} size={40} alt={profile.equipped_skin ?? ""}
                       className="w-10 h-10 object-contain rounded"
                       onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                   </div>

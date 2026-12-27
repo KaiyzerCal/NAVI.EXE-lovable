@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, type ImgHTMLAttributes } from "react";
 import { getNaviCharacter } from "@/components/navi-characters";
-import { skinThumbUrl } from "@/lib/skinArt";
+import { onFormError, skinFormUrl } from "@/lib/skinArt";
+import type { FormId } from "@/lib/evolution";
 import { STYLE_EVENT, skinStyle } from "@/lib/skinStyle";
 
 /** The operator's chosen skin style, kept current wherever it's shown. */
@@ -26,13 +27,18 @@ type Props = ImgHTMLAttributes<HTMLImageElement> & {
   /** Pixel size of the moving version. */
   size: number;
   animated?: boolean;
+  /** Evolution form, for your own Navi. */
+  form?: FormId;
 };
 
 /** A skin in the chosen style: the animated sprite or the 3D render. */
-export default function SkinArt({ name, size, animated = true, alt = "", className, ...img }: Props) {
+export default function SkinArt({ name, size, animated = true, alt = "", className, form = "base", onError, ...img }: Props) {
   const style = useSkinStyle();
   const Sprite = style === "animated" ? skinSprite(name) : null;
-  const render = <img src={skinThumbUrl(name)} alt={alt} draggable={false} className={className} {...img} />;
+  const render = (
+    <img src={skinFormUrl(name, form)} alt={alt} draggable={false} className={className} {...img}
+      onError={form === "base" ? onError : onFormError(name)} />
+  );
   if (!Sprite) return render;
   return (
     <Suspense fallback={<span className="block" style={{ width: size, height: size }} />}>

@@ -134,6 +134,40 @@ export type Database = {
         }
         Relationships: []
       }
+      away_missions: {
+        Row: {
+          ask: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          report: string | null
+          sources: NonNullable<Json>
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ask: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          report?: string | null
+          sources?: NonNullable<Json>
+          status?: string
+          user_id: string
+        }
+        Update: {
+          ask?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          report?: string | null
+          sources?: NonNullable<Json>
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       beta_feedback: {
         Row: {
           app_version: string | null
@@ -202,6 +236,102 @@ export type Database = {
           source?: string
           stat_affected?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      calendar_events: {
+        Row: {
+          all_day: boolean
+          busy: boolean
+          ends_at: string
+          id: string
+          starts_at: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          all_day?: boolean
+          busy?: boolean
+          ends_at: string
+          id?: string
+          starts_at: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          all_day?: boolean
+          busy?: boolean
+          ends_at?: string
+          id?: string
+          starts_at?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      calendar_links: {
+        Row: {
+          created_at: string
+          error: string | null
+          synced_at: string | null
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error?: string | null
+          synced_at?: string | null
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          synced_at?: string | null
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      campaigns: {
+        Row: {
+          created_at: string
+          goal: string
+          id: string
+          next_at: string
+          outline: NonNullable<Json>
+          status: string
+          title: string
+          user_id: string
+          week: number
+          weeks: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          goal: string
+          id?: string
+          next_at: string
+          outline?: NonNullable<Json>
+          status?: string
+          title: string
+          user_id: string
+          week?: number
+          weeks: number
+        }
+        Update: {
+          created_at?: string
+          goal?: string
+          id?: string
+          next_at?: string
+          outline?: NonNullable<Json>
+          status?: string
+          title?: string
+          user_id?: string
+          week?: number
+          weeks?: number
         }
         Relationships: []
       }
@@ -1825,6 +1955,8 @@ export type Database = {
       quests: {
         Row: {
           buff_reward_id: string | null
+          campaign_id: string | null
+          campaign_week: number | null
           completed: boolean
           created_at: string
           debuff_penalty_id: string | null
@@ -1846,6 +1978,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           buff_reward_id?: string | null
+          campaign_id?: string | null
+          campaign_week?: number | null
           completed?: boolean
           created_at?: string
           debuff_penalty_id?: string | null
@@ -1866,6 +2000,8 @@ export type Database = {
         }
         Update: {
           buff_reward_id?: string | null
+          campaign_id?: string | null
+          campaign_week?: number | null
           completed?: boolean
           created_at?: string
           debuff_penalty_id?: string | null
@@ -2439,6 +2575,14 @@ export type Database = {
       }
       bump_bond: { Args: { _stat: string; _user: string }; Returns: undefined }
       bump_streak: { Args: { _user: string }; Returns: undefined }
+      calendar_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          connected: boolean
+          error: string
+          synced_at: string
+        }[]
+      }
       can_join_guild: {
         Args: { _guild_id: string; _role: string; _user_id: string }
         Returns: boolean

@@ -78,6 +78,13 @@
       "when": 1798386926869,
       "tag": "0010_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798387381703,
+      "tag": "0011_elite",
+      "breakpoints": true
     }
   ]
 }

@@ -685,6 +685,28 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_availability: {
+        Row: {
+          days: number[]
+          slots: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          days?: number[]
+          slots?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          days?: number[]
+          slots?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       navi_chat_diagnostics: {
         Row: {
           created_at: string
@@ -1037,6 +1059,52 @@ export type Database = {
           shared?: boolean
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      navi_plans: {
+        Row: {
+          created_at: string
+          from_done: boolean
+          from_reminder: string | null
+          from_user: string
+          id: string
+          paid: boolean
+          starts_at: string
+          status: string
+          title: string
+          to_done: boolean
+          to_reminder: string | null
+          to_user: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          from_done?: boolean
+          from_reminder?: string | null
+          from_user: string
+          id?: string
+          paid?: boolean
+          starts_at: string
+          status?: string
+          title: string
+          to_done?: boolean
+          to_reminder?: string | null
+          to_user: string
+        }
+        Update: {
+          created_at?: string
+          from_done?: boolean
+          from_reminder?: string | null
+          from_user?: string
+          id?: string
+          paid?: boolean
+          starts_at?: string
+          status?: string
+          title?: string
+          to_done?: boolean
+          to_reminder?: string | null
+          to_user?: string
         }
         Relationships: []
       }
@@ -2345,8 +2413,13 @@ export type Database = {
         Args: { p_text: string; p_user_id?: string; p_when: string }
         Returns: string
       }
+      another_plan_time: { Args: { p_plan: string }; Returns: string }
       answer_navi_offer: {
         Args: { p_accept: boolean; p_offer_id: string }
+        Returns: string
+      }
+      answer_plan: {
+        Args: { p_accept: boolean; p_plan: string }
         Returns: string
       }
       answer_spar: {
@@ -2374,6 +2447,7 @@ export type Database = {
         Args: { _party_id: string; _role: string; _user_id: string }
         Returns: boolean
       }
+      cancel_plan: { Args: { p_plan: string }; Returns: undefined }
       challenge_scores: {
         Args: { p_post_id: string }
         Returns: {
@@ -2413,6 +2487,7 @@ export type Database = {
         Returns: undefined
       }
       finish_party_mission: { Args: { p_mission_id: string }; Returns: number }
+      finish_plan: { Args: { p_plan: string }; Returns: string }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
@@ -2451,6 +2526,10 @@ export type Database = {
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
+      next_plan_time: {
+        Args: { _a: string; _after: string; _b: string }
+        Returns: string
+      }
       notify_operator: {
         Args: {
           _body: string
@@ -2467,6 +2546,11 @@ export type Database = {
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }
       pay_party_mission: { Args: { _mission_id: string }; Returns: number }
+      plan_when: { Args: { _at: string; _user: string }; Returns: string }
+      propose_plan: {
+        Args: { p_friend: string; p_title: string }
+        Returns: string
+      }
       purchase_quest_pack: { Args: { p_pack_id: string }; Returns: undefined }
       purchase_shop_item: { Args: { p_item_id: string }; Returns: undefined }
       reset_broken_streaks: {
@@ -2536,6 +2620,7 @@ export type Database = {
         Returns: undefined
       }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }
+      slot_ok: { Args: { _at: string; _user: string }; Returns: boolean }
       spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }
         Returns: number

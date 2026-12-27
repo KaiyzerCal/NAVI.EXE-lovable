@@ -750,6 +750,58 @@ export type Database = {
           },
         ]
       }
+      group_goals: {
+        Row: {
+          created_at: string
+          created_by: string
+          group_id: string
+          id: string
+          kind: string
+          target: number
+          title: string
+          total: number
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          group_id: string
+          id?: string
+          kind: string
+          target: number
+          title: string
+          total?: number
+          unit?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          target?: number
+          title?: string
+          total?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_goals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_goals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_invites: {
         Row: {
           created_at: string
@@ -802,6 +854,49 @@ export type Database = {
           kind?: string
         }
         Relationships: []
+      }
+      group_messages: {
+        Row: {
+          body: string
+          created_at: string
+          group_id: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          group_id: string
+          id?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       guild_members: {
         Row: {
@@ -1310,6 +1405,62 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      navi_chips: {
+        Row: {
+          bonus: number
+          created_at: string
+          id: string
+          kind: string
+          source: string
+          spar_id: string | null
+          used: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bonus: number
+          created_at?: string
+          id?: string
+          kind: string
+          source: string
+          spar_id?: string | null
+          used?: boolean
+          user_id: string
+        }
+        Update: {
+          bonus?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          source?: string
+          spar_id?: string | null
+          used?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "navi_chips_spar_id_fkey"
+            columns: ["spar_id"]
+            isOneToOne: false
+            referencedRelation: "navi_spars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_chips_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_chips_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       navi_companion_messages: {
         Row: {
@@ -1862,6 +2013,55 @@ export type Database = {
           voice_id?: string | null
         }
         Relationships: []
+      }
+      navi_triggers: {
+        Row: {
+          category: string | null
+          created_at: string
+          hour: number | null
+          id: string
+          kind: string
+          last_fired: string | null
+          threshold: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          hour?: number | null
+          id?: string
+          kind: string
+          last_fired?: string | null
+          threshold?: number | null
+          user_id: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          hour?: number | null
+          id?: string
+          kind?: string
+          last_fired?: string | null
+          threshold?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "navi_triggers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_triggers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
@@ -3172,6 +3372,16 @@ export type Database = {
         Args: { p_comment: string; p_proof: string }
         Returns: number
       }
+      add_group_goal: {
+        Args: {
+          p_group: string
+          p_kind: string
+          p_target: number
+          p_title: string
+          p_unit?: string
+        }
+        Returns: undefined
+      }
       add_habit: {
         Args: { p_days?: number[]; p_name: string }
         Returns: undefined
@@ -3188,8 +3398,21 @@ export type Database = {
         Args: { p_name: string; p_target: number }
         Returns: undefined
       }
+      add_to_group_goal: {
+        Args: { p_amount: number; p_goal: string }
+        Returns: number
+      }
       add_to_savings: {
         Args: { p_amount: number; p_name: string }
+        Returns: string
+      }
+      add_trigger: {
+        Args: {
+          p_category?: string
+          p_hour?: number
+          p_kind: string
+          p_threshold?: number
+        }
         Returns: string
       }
       admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -3326,6 +3549,10 @@ export type Database = {
       finish_plan: { Args: { p_plan: string }; Returns: string }
       gear_bonus: { Args: { p_stat: string; p_user: string }; Returns: number }
       group_link: { Args: { p_group: string; p_kind: string }; Returns: string }
+      group_member_ids: {
+        Args: { p_group: string; p_kind: string }
+        Returns: string[]
+      }
       habit_board: {
         Args: { p_user: string }
         Returns: {
@@ -3356,6 +3583,7 @@ export type Database = {
           last_seen_at: string
         }[]
       }
+      in_group: { Args: { p_group: string; p_kind: string }; Returns: boolean }
       invitable_group: {
         Args: { p_group: string; p_kind: string; p_user: string }
         Returns: string
@@ -3366,6 +3594,7 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      is_blocked_pair: { Args: { p_other: string }; Returns: boolean }
       is_guild_member: {
         Args: { _guild_id: string; _user_id: string }
         Returns: boolean
@@ -3395,6 +3624,7 @@ export type Database = {
       }
       life_insights: { Args: Record<PropertyKey, never>; Returns: string[] }
       life_summary: { Args: { p_user: string }; Returns: string }
+      load_chip: { Args: { p_chip: string; p_spar: string }; Returns: string }
       log_ai_tokens: {
         Args: { p_in: number; p_model: string; p_out: number }
         Returns: undefined
@@ -3525,6 +3755,7 @@ export type Database = {
         Args: { p_accept: boolean; p_post_id: string }
         Returns: undefined
       }
+      run_triggers: { Args: Record<PropertyKey, never>; Returns: undefined }
       search_navi_memories: {
         Args: {
           match_count?: number
@@ -3582,6 +3813,10 @@ export type Database = {
       send_due_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      send_group_message: {
+        Args: { p_body: string; p_group: string; p_kind: string }
+        Returns: string
       }
       set_budget: {
         Args: { p_category: string; p_monthly: number }

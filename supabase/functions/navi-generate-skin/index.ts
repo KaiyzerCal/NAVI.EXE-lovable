@@ -286,8 +286,6 @@ const STAGE3_BODIES = [
 const EVOLUTION_FORMS = new Set(["stage2", "stage3", "armor"]);
 // Where each form is stored. The first evolved and final drawings stay where they were.
 const EVOLUTION_FILES: Record<string, string> = { stage2: "stage2-v3", stage3: "stage3-v3", armor: "armor" };
-// Skins the new evolved and final drawings are open for.
-const REDRAWN = new Set(["shadowbunny"]);
 
 function evolutionPrompt(skinName: string, form: string): string {
   const i = Math.max(0, [...EVOLUTION_SKINS].indexOf(skinName.toLowerCase()));
@@ -474,7 +472,7 @@ serve(async (req) => {
     if (evolve !== undefined) {
       const slug = String(skinName).toLowerCase();
       const form = String(evolve);
-      if (!EVOLUTION_SKINS.has(slug) || !EVOLUTION_FORMS.has(form) || (form !== "armor" && !REDRAWN.has(slug))) return reply({ error: "not available" }, 400);
+      if (!EVOLUTION_SKINS.has(slug) || !EVOLUTION_FORMS.has(form)) return reply({ error: "not available" }, 400);
       const bucket = supabase.storage.from("navi-skins");
       const file = EVOLUTION_FILES[form];
       const out = `evolution/${slug}/${file}.png`;

@@ -1,0 +1,180 @@
+\set ON_ERROR_STOP on
+\set QUIET on
+-- Run from the repo root against an empty throwaway database: psql -qtA -d <scratch> -f supabase/tests/oasis_rules.sql
+do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
+do $$ begin create role anon; exception when duplicate_object then null; end $$;
+create schema auth; create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
+grant usage on schema public, auth to authenticated, service_role, anon;
+grant execute on function auth.uid() to authenticated, service_role, anon;
+-- Test accounts only, with made-up private data that must never reach the AI.
+create table profiles(id uuid primary key, navi_name text, display_name text, ai_consent_at timestamptz, private_notes text);
+create table navi_voice(user_id uuid primary key, voice text);
+create table user_blocks(blocker_id uuid, blocked_id uuid);
+create table user_roles(user_id uuid, role text);
+create table notes(u uuid, title text);
+create function notify_operator(_user uuid,_type text,_title text,_body text,_url text,_key text,_quiet interval default '0') returns void language sql as $$ insert into notes values (_user,_title) $$;
+create function navi_circle(u uuid) returns setof uuid language sql as $$ select id from public.profiles where private_notes is distinct from 'stranger' $$;
+\set A '00000000-0000-0000-0000-00000000000a'
+\set B '00000000-0000-0000-0000-00000000000b'
+\set C '00000000-0000-0000-0000-00000000000c'
+insert into profiles values (:'A','Mavis','TestCal',now(),'SECRET-A journal health money'),(:'B','Cronus','TestChris',now(),'SECRET-B journal'),(:'C','Intruder','TestZed',now(),null);
+insert into navi_voice values (:'A','You are calm and curious.'),(:'B','You are bold and dry.'),(:'C','You are nosy.');
+insert into user_roles values (:'A','owner');
+\i supabase/pending/oasis.sql
+
+create table ids(k text primary key, v uuid); grant all on ids to authenticated, service_role;
+create table seen(x jsonb); grant all on seen to authenticated, service_role;
+-- expect(sql, needle): the statement must fail with that message.
+create function expect(q text, needle text) returns text language plpgsql as $$
+begin execute q; return 'FAIL (ran): ' || q;
+exception when others then
+  return case when sqlerrm ilike '%' || needle || '%' then 'ok   blocked: ' || needle else 'FAIL wrong error: ' || sqlerrm || ' for ' || q end;
+end $$;
+create function chk(c boolean, label text) returns text language sql as $$ select case when c then 'ok   ' else 'FAIL ' end || label $$;
+grant execute on function expect(text,text), chk(boolean,text) to authenticated, service_role;
+
+-- Off switch
+set test.uid = :'A'; set role authenticated;
+select expect(format('select oasis_invite(%L)', :'B'), 'switched off');
+select chk((oasis_state()->>'open')='false' and not oasis_state() ? 'friends', 'off: state shows nothing');
+set test.uid = :'B'; select expect('select set_oasis_mode(''on'')', 'Owner only');
+reset role; insert into oasis_testers values (:'A'),(:'B');
+set test.uid = :'A'; set role authenticated; select set_oasis_mode('test');
+set test.uid = :'C'; select expect(format('select oasis_invite(%L)', :'A'), 'switched off');
+set test.uid = :'A';
+insert into ids values ('realm', oasis_invite(:'B'));
+select v as realm from ids where k='realm' \gset
+select expect(format('select oasis_invite(%L)', :'B'), 'already has a realm');
+-- Nothing runs before the invite is accepted
+reset role; set role service_role;
+select chk(oasis_begin(:'realm', :'A') is null, 'no AI before accept');
+reset role; set role authenticated;
+select expect(format('select oasis_answer(%L, true)', :'realm'), 'no invitation');
+set test.uid = :'B'; select oasis_answer(:'realm', true);
+select chk((select p->>'personality' from jsonb_array_elements(oasis_state()->'pioneers') p where p->>'user_id'=:'A') is null, 'partner personality hidden before confirm');
+select expect(format('select oasis_confirm_personality(%L, %L)', :'realm', 'something else'), 'changed');
+select oasis_confirm_personality(:'realm', 'You are bold and dry.');
+reset role; set role service_role; select chk(oasis_begin(:'realm', :'A') is null, 'no AI before both confirm'); reset role; set role authenticated;
+set test.uid = :'A'; select oasis_confirm_personality(:'realm', 'You are calm and curious.');
+
+-- Third account: cannot read or change, by function or direct table request
+set test.uid = :'C';
+reset role; insert into oasis_testers values (:'C'); set role authenticated;
+select chk(not oasis_state() ? 'realm', 'third account sees no realm');
+select expect(format('select oasis_answer(%L, true)', :'realm'), 'not yours');
+select expect(format('select oasis_leave(%L)', :'realm'), 'nothing to leave');
+select expect(format('select oasis_confirm_personality(%L, %L)', :'realm', 'You are nosy.'), 'not yours');
+select expect(format('select oasis_approve_beacon(%L, 0, true)', :'realm'), 'not yours');
+select expect(format('select oasis_continue(%L)', :'realm'), 'not yours');
+reset role; set role service_role; select expect(format('select oasis_begin(%L, %L)', :'realm', :'C'), 'not yours'); reset role;
+-- Designs
+set role service_role;
+select oasis_begin(:'realm', :'A') as j \gset
+insert into seen values (:'j');
+select chk((:'j'::jsonb)->>'user_id' = :'A' and (:'j'::jsonb)->'designs'='[]'::jsonb, 'design job carries no designs');
+select oasis_begin(:'realm', :'B') as j2 \gset
+insert into seen values (:'j2');
+select chk(oasis_begin(:'realm', :'A') is null, 'double tap: second request gets no job');
+\set DA '{"design":{"look":"A-SEALED-LOOK"}}'
+\set DB '{"design":{"look":"B-SEALED-LOOK"}}'
+select oasis_save(:'realm', :'A', :'DA'); select oasis_save(:'realm', :'A', :'DA'); select oasis_save(:'realm', :'B', :'DB');
+reset role;
+select chk((select count(*) from oasis_designs)=2, 'one draft per Navi');
+set test.uid = :'A'; set role authenticated;
+select id as da from (select (d->>'id')::uuid id from jsonb_array_elements(oasis_state()->'designs') d) x \gset
+select chk(oasis_state()::text not like '%B-SEALED%', 'A cannot see B draft design');
+select oasis_decide(:'da', true);
+set test.uid = :'B';
+select chk(oasis_state()::text not like '%A-SEALED%', 'B cannot see A sealed design while B is unsealed');
+select expect('select * from oasis_designs', 'permission denied');
+select expect('select * from oasis_messages', 'permission denied');
+select expect('select * from oasis_realms', 'permission denied');
+select expect('select * from oasis_pioneers', 'permission denied');
+select expect('select * from oasis_events', 'permission denied');
+select expect('update oasis_designs set status=''approved''', 'permission denied');
+select expect(format('select oasis_decide(%L, true)', :'da'), 'Nothing to decide');
+select expect(format('select oasis_begin(%L, %L)', :'realm', :'B'), 'permission denied');
+select expect(format('select oasis_save(%L, %L, %L)', :'realm', :'B', '{}'), 'permission denied');
+select (d->>'id')::uuid as db from jsonb_array_elements(oasis_state()->'designs') d \gset
+select oasis_decide(:'db', false);
+reset role; set role service_role;
+select oasis_begin(:'realm', :'B') as j3 \gset
+select chk((:'j3'::jsonb)->>'rejected'='B-SEALED-LOOK' and (:'j3'::jsonb)::text not like '%A-SEALED%', 'redo sees own rejected design, never the other');
+select oasis_save(:'realm', :'B', '{"design":{"look":"B-SECOND"}}');
+reset role; set role authenticated;
+select (d->>'id')::uuid as db2 from jsonb_array_elements(oasis_state()->'designs') d \gset
+select oasis_decide(:'db2', true);
+select chk(oasis_state()::text like '%A-SEALED%', 'revealed once both are sealed');
+set test.uid = :'C'; select chk(oasis_state()::text not like '%SEALED%', 'third account still sees nothing');
+
+-- Negotiation: founder first; drafts are private; approval delivers
+reset role; set role service_role;
+select oasis_begin(:'realm', :'B') as t1 \gset
+insert into seen values (:'t1');
+select chk((:'t1'::jsonb)->>'user_id' = :'A' and (:'t1'::jsonb)->>'can_accept'='false', 'founder speaks first and cannot accept yet');
+select oasis_save(:'realm', :'A', '{"text":"DRAFT-ONE","decision":"propose","design":{"look":"v1"}}');
+select chk(oasis_begin(:'realm', :'A') is null, 'no second draft while one waits');
+reset role; set test.uid = :'B'; set role authenticated;
+select chk(oasis_state()::text not like '%DRAFT-ONE%', 'partner cannot see an unapproved message');
+reset role; select id as m1 from oasis_messages where status='draft' \gset
+set role authenticated; select expect(format('select oasis_decide(%L, true)', :'m1'), 'Nothing to decide');
+set test.uid = :'A'; select oasis_decide(:'m1', false);
+reset role; set role service_role; select oasis_begin(:'realm', :'A') as t2 \gset
+select chk((:'t2'::jsonb)->>'rejected'='DRAFT-ONE', 'rewrite after reject');
+select oasis_save(:'realm', :'A', '{"text":"offer one","decision":"propose","design":{"look":"v1"}}');
+reset role; select id as m2 from oasis_messages where status='draft' \gset
+set role authenticated; select oasis_decide(:'m2', true);
+select expect(format('select oasis_decide(%L, true)', :'m2'), 'Already decided');
+set test.uid = :'B'; select chk(oasis_state()::text like '%offer one%' and oasis_state()::text not like '%DRAFT-ONE%', 'approved delivered, rejected never is');
+reset role; set role service_role; select oasis_begin(:'realm', :'A') as t3 \gset
+insert into seen values (:'t3');
+select chk((:'t3'::jsonb)->>'user_id'=:'B' and (:'t3'::jsonb)->>'can_accept'='true', 'partner turn, may accept');
+select oasis_save(:'realm', :'B', '{"text":"yes","decision":"accept"}');
+reset role; select id as m3 from oasis_messages where status='draft' \gset
+set role authenticated; select oasis_decide(:'m3', true);
+-- Both Navis agreed; both people still must approve
+select chk(oasis_state()->'realm'->>'stage'='review' and oasis_state()->'realm'->'record'='null'::jsonb, 'agreed but not founded');
+select oasis_approve_beacon(:'realm', 1, true);
+select chk(oasis_state()->'realm'->>'stage'='review', 'one person is not enough');
+set test.uid = :'A'; select oasis_approve_beacon(:'realm', 1, false);
+select chk(oasis_state()->'realm'->>'stage'='negotiating' and oasis_state()->'realm'->>'turn'=:'A', 'not yet: back to the Navis');
+reset role; set role service_role; select oasis_begin(:'realm', :'A') as t4 \gset
+select chk((:'t4'::jsonb)->>'can_accept'='false', 'sent-back version cannot be accepted');
+select oasis_save(:'realm', :'A', null);
+-- Run turns out until the pause
+reset role;
+create function run_turn(p uuid) returns void language plpgsql as $$
+declare j jsonb; who uuid; mid uuid;
+begin
+  j := oasis_begin(p, (select founder from oasis_realms where id=p));
+  who := (j->>'user_id')::uuid;
+  perform oasis_save(p, who, '{"text":"more","decision":"counter","design":{"look":"next"}}');
+  select id into mid from oasis_messages where status='draft';
+  perform set_config('test.uid', who::text, false);
+  perform oasis_decide(mid, true);
+end $$;
+select count(run_turn(:'realm')) from generate_series(1,10);
+select chk((select stage from oasis_realms)='paused' and (select count(*) from oasis_messages where status='approved' and user_id=:'A')=6
+  and (select count(*) from oasis_messages where status='approved' and user_id=:'B')=6, 'paused at 6 turns each');
+set test.uid = :'A'; set role authenticated; select oasis_continue(:'realm'); select oasis_continue(:'realm');
+select chk(oasis_state()->'realm'->>'stage'='paused', 'one person cannot continue alone');
+set test.uid = :'B'; select oasis_continue(:'realm');
+select chk(oasis_state()->'realm'->>'stage'='negotiating', 'both continue');
+-- Daily cap
+reset role; insert into oasis_calls(realm_id) select :'realm' from generate_series(1,40);
+set role service_role; select expect(format('select oasis_begin(%L, %L)', :'realm', :'A'), '30 AI calls');
+select chk(not oasis_retry(:'realm'), 'retry also capped'); reset role;
+delete from oasis_calls;
+-- Privacy: every payload the AI step was ever handed
+select chk((select count(*) from seen)>=4 and not exists (select 1 from seen where x::text like '%SECRET%' or x::text like '%Test%'), 'no private data or human names in any AI payload');
+select 'payload keys: ' || string_agg(distinct k, ',' order by k) from seen, jsonb_object_keys(x) k;
+-- Blocking and the off switch stop everything
+insert into user_blocks values (:'B', :'A');
+set role service_role; select expect(format('select oasis_begin(%L, %L)', :'realm', :'A'), 'closed'); reset role;
+delete from user_blocks;
+set test.uid = :'A'; set role authenticated; select set_oasis_mode('off');
+reset role; set role service_role; select expect(format('select oasis_begin(%L, %L)', :'realm', :'A'), 'switched off'); reset role;
+set role authenticated; select chk(not oasis_state() ? 'messages', 'off: nothing shown');
+set test.uid = :'B'; select oasis_leave(:'realm');
+reset role; select chk((select stage from oasis_realms)='closed', 'can leave even when off');

@@ -50,6 +50,7 @@ export default function NetPage() {
   const [busy, setBusy] = useState(false);
   const [mission, setMission] = useState("");
   const [planned, setPlanned] = useState(0);
+  const [oasis, setOasis] = useState(false);
   const [hours, setHours] = useState(3);
   const [sheets, setSheets] = useState<Record<string, { quests: { name: string; label?: string; points: number }[]; their_quests?: { name: string; points: number }[] | null; mine: number[]; theirs: number[] }>>({});
 
@@ -65,6 +66,7 @@ export default function NetPage() {
     if (!user) return;
     load();
     setTalking(true);
+    (supabase as any).rpc("oasis_state").then(({ data }: any) => setOasis(Boolean(data?.open || data?.owner)));
     wakeNavis().then((n) => { setTalking(false); if (n) toast({ title: "Your NAVIs just talked", description: "Open Navi Hangout to see it." }); });
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
@@ -184,6 +186,12 @@ export default function NetPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="THE NET" subtitle="// WHERE THE NAVIS ARE RIGHT NOW" />
+
+      {oasis && (
+        <Link to="/oasis" className="block mb-3 border border-primary/40 rounded p-3 text-xs font-mono text-primary hover:bg-primary/10">
+          THE OASIS // two Navis, one First Beacon →
+        </Link>
+      )}
 
       {talking && (
         <p className="text-[10px] font-mono text-primary animate-pulse">Checking in with the NAVIs…</p>

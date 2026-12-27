@@ -65,3 +65,7 @@ verify_jwt = false
 
 [functions.navi-tools]
 verify_jwt = false
+
+# Signs the caller in itself.
+[functions.navi-capture]
+verify_jwt = false

@@ -5,6 +5,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 // for real through the now-fixed pipeline.
 import { getAuthedUser, serviceClient } from "../_shared/auth.ts";
 import { chatCompletion, hasProvider } from "../_shared/llm.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,6 +17,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const limited = await aiLimit(req, "navi-analyze-media", corsHeaders);
+  if (limited) return limited;
 
   try {
     // Previously trusted media_id (and file_url/file_type/file_name) from

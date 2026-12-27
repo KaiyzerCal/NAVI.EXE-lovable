@@ -35,6 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { useOwner } from "@/hooks/useOwner";
+import { ClassAbility } from "@/components/reliability/GameCards";
 
 // Skills, Inventory, and Effects are placed up front so they're impossible to miss.
 const tabs = ["CHARACTER INFO", "SKILLS", "INVENTORY", "EFFECTS", "NAVI / SKINS"] as const;
@@ -802,6 +803,8 @@ export default function CharacterPage() {
           </HudCard>
         </div>
       )}
+
+      <ClassAbility />
 
       {/* ── ACTIVE EFFECTS ────────────────────────────────────────────────── */}
       {activeTab === "EFFECTS" && (

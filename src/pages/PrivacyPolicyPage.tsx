@@ -40,7 +40,7 @@ export default function PrivacyPolicyPage() {
             <p><strong>App activity:</strong> quests, journal entries, chat messages with your NAVI AI companion, personality/MBTI responses, streaks, XP, in-app currency, and social posts you choose to share.</p>
             <p><strong>Payment information:</strong> if you subscribe, payment is processed by Stripe. We never see or store your full card number — Stripe handles that directly.</p>
             <p><strong>Device information:</strong> if you enable push notifications, we store a push subscription token tied to your device/browser so we can deliver notifications to you.</p>
-            <p><strong>Error/diagnostic data:</strong> if the app crashes or errors, technical details (not your chat content) may be sent to our crash-reporting service to help us fix bugs.</p>
+            <p><strong>Error/diagnostic data:</strong> if the app crashes or errors, the error message, technical details and the page you were on (not your chat content) are saved in our database, and may be sent to our crash-reporting service, to help us fix bugs. Error records are removed after about 30 days. We also count how many AI requests each account makes, to set daily limits.</p>
           </Section>
 
           <Section title="HOW WE USE YOUR INFORMATION">

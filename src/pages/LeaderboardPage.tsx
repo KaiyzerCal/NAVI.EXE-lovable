@@ -8,6 +8,7 @@ import { useAppData } from "@/contexts/AppDataContext";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import SubscriptionBadge from "@/components/SubscriptionBadge";
+import { LeagueCard } from "@/components/reliability/GameCards";
 
 interface LeaderboardEntry {
   id: string;
@@ -275,6 +276,7 @@ export default function LeaderboardPage() {
   return (
     <div>
       <PageHeader title="LEADERBOARD" subtitle="// OPERATOR RANKINGS" />
+      <LeagueCard />
 
       {/* Scope Tabs */}
       <div className="flex items-center gap-0 mb-1 border-b border-border">

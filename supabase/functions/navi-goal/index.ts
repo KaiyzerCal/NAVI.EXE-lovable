@@ -1,6 +1,7 @@
 // "Tell Navi a goal" -> a short chain of quests, within the operator's quest limit.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { chatCompletion, parseJson } from "../_shared/llm.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +12,8 @@ const reply = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const limited = await aiLimit(req, "navi-goal", cors);
+  if (limited) return limited;
   try {
     // Runs as the signed-in operator, so their own rules and limits apply.
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {

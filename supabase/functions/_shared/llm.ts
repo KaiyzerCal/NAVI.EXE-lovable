@@ -15,6 +15,21 @@ function providers(): Provider[] {
 
 export const hasProvider = () => providers().length > 0;
 
+/** Token counts per model for the admin view. Never gets in the way of the answer. */
+async function logTokens(model: string, res: Response) {
+  try {
+    const usage = (await res.json()).usage;
+    const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!usage || !url || !key) return;
+    await fetch(`${url}/rest/v1/rpc/log_ai_tokens`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_model: model, p_in: usage.prompt_tokens ?? 0, p_out: usage.completion_tokens ?? 0 }),
+      signal: AbortSignal.timeout(2_000),
+    });
+  } catch { /* counting is best effort */ }
+}
+
 /** Returns the first successful response; otherwise the last failure. `model` in the body is replaced. */
 export async function chatCompletion(body: Record<string, unknown>, opts: { vision?: boolean; timeoutMs?: number } = {}): Promise<Response> {
   let last = new Response(JSON.stringify({ error: "No AI provider is configured" }), { status: 503 });
@@ -27,7 +42,10 @@ export async function chatCompletion(body: Record<string, unknown>, opts: { visi
         body: JSON.stringify({ ...body, model: p.model }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
       });
-      if (res.ok) return res;
+      if (res.ok) {
+        if (!body.stream) await logTokens(p.model, res.clone());
+        return res;
+      }
       console.error(`[llm] ${p.name} answered ${res.status}`);
       last = res;
     } catch (e) {

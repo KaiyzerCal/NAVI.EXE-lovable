@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { logError } from "@/lib/errorLog";
 import { AlertTriangle, RotateCcw, Home, Copy, ChevronDown, ChevronRight } from "lucide-react";
 
 // Shown by the Sentry error boundaries in App.tsx (per-route) and main.tsx
@@ -32,6 +33,7 @@ export default function ErrorFallback({
   eventId?: string;
   fullScreen?: boolean;
 }) {
+  useEffect(() => { if (error) logError(error); }, [error]);
   const [showDetail, setShowDetail] = useState(false);
   const [copied, setCopied] = useState(false);
 

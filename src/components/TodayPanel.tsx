@@ -7,6 +7,7 @@ import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
 import { inviteLink } from "@/lib/invite";
 import { greeting } from "@/lib/greeting";
+import TodayExtras from "@/components/reliability/TodayExtras";
 
 type Reminder = { id: string; text: string; due_at: string };
 
@@ -79,6 +80,8 @@ export default function TodayPanel() {
       {nextStreak && (
         <p className="text-[10px] font-mono text-muted-foreground">NEXT STREAK REWARD: day {nextStreak[0]}, +{nextStreak[1]} Codex (you're at {profile.current_streak}).</p>
       )}
+
+      <TodayExtras />
 
       {reminders.map((r) => (
         <p key={r.id} className="flex items-center gap-2 text-xs font-body text-muted-foreground">

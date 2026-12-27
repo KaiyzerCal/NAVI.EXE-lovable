@@ -5,6 +5,7 @@ import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
 import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
 import { hangoutDialogue, proposeMission, takeaway, type Speaker } from "../_shared/hangout.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
 // stub ("No AI provider available") that predates the real OpenAI
@@ -563,6 +564,8 @@ async function runCompanionChatter(sb: any, only?: string): Promise<any[]> {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const limited = await aiLimit(req, "navi-agent-runner", corsHeaders);
+  if (limited) return limited;
 
   try {
     const SUPABASE_URL      = Deno.env.get("SUPABASE_URL")!;

@@ -3,6 +3,7 @@ import { agenda } from "../_shared/calendar.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 import { getAuthedUser } from "../_shared/auth.ts";
 import { searchAppData, formatSearchBlock } from "../_shared/appSearch.ts";
 import { chatCompletion, hasProvider } from "../_shared/llm.ts";
@@ -1368,6 +1369,8 @@ serve(async (req) => {
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API") ?? "";
     // Server-derived identity — ignores any client-supplied context.user_id.
     const userId: string = authedUser.id;
+    const limited = await aiLimit(req, "navi-chat", corsHeaders);
+    if (limited) return limited;
 
     // Which plan this person is on comes from the database, never from the request.
     let elitePremium = false;

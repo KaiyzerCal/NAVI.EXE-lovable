@@ -5,6 +5,7 @@ import HudCard from "@/components/HudCard";
 import { Shield, Users, MessageSquare, Loader2, ToggleLeft, ToggleRight, Flag, Check, AlertTriangle, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
+import AdminStats from "@/components/reliability/AdminStats";
 
 const ADMIN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin`;
 
@@ -148,6 +149,8 @@ export default function AdminPage() {
   return (
     <div>
       <PageHeader title="ADMIN TERMINAL" subtitle="// RESTRICTED ACCESS" />
+
+      <AdminStats />
 
       {/* Stats */}
       <div className="grid grid-cols-4 gap-3 mb-6">

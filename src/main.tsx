@@ -6,6 +6,7 @@ import App from "./App.tsx";
 import ErrorFallback from "./components/ErrorFallback.tsx";
 import "./index.css";
 import { checkForUpdate, confirmBootSuccess } from "./lib/liveUpdate";
+import { watchErrors } from "./lib/errorLog";
 
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
@@ -19,6 +20,8 @@ Sentry.init({
     Sentry.replayIntegration(),
   ],
 });
+
+watchErrors();
 
 // Render immediately — never block first paint on a network call. checkForUpdate()
 // runs in the background after render instead (see below); if it finds an

@@ -3,6 +3,7 @@
 import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
 import { getAuthedUser, serviceClient } from "../_shared/auth.ts";
 import { chatCompletion, parseJson } from "../_shared/llm.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 
 Deno.serve(async (req) => {
   const pre = handlePreflight(req);
@@ -12,6 +13,8 @@ Deno.serve(async (req) => {
   try {
     const user = await getAuthedUser(req);
     if (!user) return reply({ error: "Unauthorized" }, 401);
+    const limited = await aiLimit(req, "navi-persona", corsHeadersFor(req));
+    if (limited) return limited;
     const sb = serviceClient();
     const { data: me } = await sb.from("profiles")
       .select("navi_name, character_class, mbti_type, subclass, navi_level, ai_consent_at").eq("id", user.id).single();

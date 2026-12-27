@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { calendarUrl, syncCalendar } from "../_shared/calendar.ts";
 import { advanceCampaigns, startCampaign } from "../_shared/campaign.ts";
 import { runAwayMission } from "../_shared/away.ts";
+import { aiLimit } from "../_shared/aiGate.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -13,6 +14,8 @@ const reply = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const limited = await aiLimit(req, "navi-elite", cors);
+  if (limited) return limited;
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {

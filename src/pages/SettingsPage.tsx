@@ -1,3 +1,4 @@
+import HealthCard from "@/components/standout/HealthCard";
 import CalendarCard from "@/components/elite/CalendarCard";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
@@ -240,6 +241,8 @@ export default function SettingsPage() {
         <BlockedList />
 
         <CalendarCard />
+
+        <HealthCard />
 
         {/* Profile */}
         <HudCard title="PROFILE" icon={<User size={14} />}>

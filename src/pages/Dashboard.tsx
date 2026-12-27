@@ -1,3 +1,4 @@
+import RaidCard from "@/components/standout/RaidCard";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
@@ -87,6 +88,7 @@ export default function Dashboard() {
     <div>
       <TodayPanel />
       <TodayCalendar />
+      <RaidCard />
 
       {/* Hero: Navi Partner */}
       <motion.div

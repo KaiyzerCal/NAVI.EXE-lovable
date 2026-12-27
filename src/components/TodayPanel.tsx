@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlarmClock, Check, Share2, Swords } from "lucide-react";
+import { AlarmClock, Check, Share2, Swords, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppData } from "@/contexts/AppDataContext";
@@ -81,6 +81,9 @@ export default function TodayPanel() {
       <div className="flex flex-wrap gap-2 pt-1">
         <button onClick={() => navigate("/quests")} className="flex items-center gap-1 px-3 py-2 rounded border border-primary/30 bg-primary/10 text-primary text-[10px] font-mono">
           <Swords size={12} /> {open.length ? "ALL QUESTS" : "PICK A MISSION"}
+        </button>
+        <button onClick={() => navigate("/mavis?call=1")} className="flex items-center gap-1 px-3 py-2 rounded border border-border text-muted-foreground text-[10px] font-mono">
+          <Phone size={12} /> TALK
         </button>
         <button onClick={() => navigate("/notifications")} className="flex items-center gap-1 px-3 py-2 rounded border border-border text-muted-foreground text-[10px] font-mono">
           <AlarmClock size={12} /> REMIND ME

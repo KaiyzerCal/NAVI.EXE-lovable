@@ -1,3 +1,5 @@
+import ProveIt from "@/components/standout/ProveIt";
+import AutoQuest from "@/components/standout/AutoQuest";
 import PageHeader from "@/components/PageHeader";
 import ProgressBar from "@/components/ProgressBar";
 import HudCard from "@/components/HudCard";
@@ -334,12 +336,14 @@ function QuestDetailModal({
   onEdit,
   onToggle,
   onDelete,
+  onProved,
 }: {
   quest: Quest;
   onClose: () => void;
   onEdit: () => void;
   onToggle: () => void;
   onDelete: () => void;
+  onProved: () => void;
 }) {
   const cfg = TYPE_CONFIG[quest.type];
   const copyEntry = () => {
@@ -386,7 +390,8 @@ function QuestDetailModal({
             />
           </div>
         </div>
-        <p className="text-sm font-mono text-neon-green mb-5">+{quest.xp_reward} XP REWARD</p>
+        <p className="text-sm font-mono text-neon-green mb-3">+{quest.xp_reward} XP REWARD</p>
+        {!quest.completed && <div className="mb-3"><ProveIt questId={quest.id} onProved={onProved} /></div>}
         <div className="grid grid-cols-2 gap-2">
           <button onClick={onToggle} className={`py-2 rounded border text-xs font-mono flex items-center justify-center gap-1.5 transition-colors ${quest.completed ? "bg-muted border-border text-muted-foreground hover:text-foreground" : "bg-neon-green/10 border-neon-green/30 text-neon-green hover:bg-neon-green/20"}`}>
             {quest.completed ? <><RotateCcw size={12} /> UNMARK DONE</> : <><Check size={12} /> MARK DONE</>}
@@ -538,6 +543,7 @@ export default function QuestsPage() {
       )}
 
       <GoalPlanner onCreated={refetchQuests} />
+      <AutoQuest onCreated={refetchQuests} />
       <Campaigns onChanged={refetchQuests} />
       <AwayMissions />
 
@@ -819,6 +825,7 @@ export default function QuestsPage() {
             quest={viewingQuest}
             onClose={() => setViewingQuest(null)}
             onEdit={() => { setEditingQuest(viewingQuest); setViewingQuest(null); }}
+            onProved={() => { setViewingQuest(null); refetchQuests(); }}
             onToggle={() => handleToggle(viewingQuest.id)}
             onDelete={() => handleDelete(viewingQuest.id)}
           />

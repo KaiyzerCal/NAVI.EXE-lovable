@@ -60,11 +60,12 @@ interface VoiceChatOverlayProps {
   sendMessage: (text: string) => Promise<void>;
   lastBotMessage?: string;
   isLoading?: boolean;
+  voiceId?: string;
 }
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 
-export function VoiceChatOverlay({ onClose, sendMessage, lastBotMessage = "", isLoading = false }: VoiceChatOverlayProps) {
+export function VoiceChatOverlay({ onClose, sendMessage, lastBotMessage = "", isLoading = false, voiceId = "EXAVITQu4vr4xnSDxMaL" }: VoiceChatOverlayProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -124,12 +125,12 @@ export function VoiceChatOverlay({ onClose, sendMessage, lastBotMessage = "", is
     };
     karaokeTickRef.current = setTimeout(tick, 140);
 
-    ttsSpeak(text, { gender: "female", voiceId: "EXAVITQu4vr4xnSDxMaL" }).finally(() => {
+    ttsSpeak(text, { gender: "female", voiceId }).finally(() => {
       if (karaokeTickRef.current) { clearTimeout(karaokeTickRef.current); karaokeTickRef.current = null; }
       setSpokenUpTo(text.length);
       if (!closingRef.current) setPhase("idle");
     });
-  }, [ttsSpeak]);
+  }, [ttsSpeak, voiceId]);
 
   // ── Transition: thinking → speaking when a reply arrives ───────────────
   useEffect(() => {

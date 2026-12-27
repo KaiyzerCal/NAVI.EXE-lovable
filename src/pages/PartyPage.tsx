@@ -1,3 +1,4 @@
+import RaidCard from "@/components/standout/RaidCard";
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
@@ -47,6 +48,8 @@ export default function PartyPage() {
   return (
     <div>
       <PageHeader title="PARTY & FRIENDS" subtitle="// YOUR PEOPLE AND THEIR NAVIS" />
+
+      <div className="space-y-4 mb-6 empty:hidden"><RaidCard /></div>
 
       {/* MY PARTY */}
       <HudCard title="MY PARTY" icon={<Users size={14} />} glow className="mb-6">

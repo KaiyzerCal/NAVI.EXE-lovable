@@ -55,3 +55,10 @@ verify_jwt = false
 # Auth and the Elite check are enforced inside the handler.
 [functions.navi-elite]
 verify_jwt = false
+
+# Auth is enforced inside the handlers (a signed-in user, or the phone key).
+[functions.navi-proof]
+verify_jwt = false
+
+[functions.health-ingest]
+verify_jwt = false

@@ -488,7 +488,14 @@ export default function MavisChat() {
     return localStorage.getItem("mavis.voiceEnabled") === "1";
   });
   const [currentlySpokenId, setCurrentlySpokenId] = useState<string | null>(null);
-  const [voiceOverlayOpen, setVoiceOverlayOpen] = useState(false);
+  // "Talk" on the home screen opens the call directly.
+  const [voiceOverlayOpen, setVoiceOverlayOpen] = useState(() => new URLSearchParams(window.location.search).has("call"));
+  // The voice chosen for this Navi on The Net, used here too.
+  const [naviVoice, setNaviVoice] = useState("EXAVITQu4vr4xnSDxMaL");
+  useEffect(() => {
+    (supabase as any).from("navi_style").select("voice_id").maybeSingle()
+      .then(({ data }: any) => { if (data?.voice_id) setNaviVoice(data.voice_id); });
+  }, []);
 
   // Persist voice on/off preference
   useEffect(() => {
@@ -513,10 +520,10 @@ export default function MavisChat() {
     // to the free tier (native TTS on Android, Web Speech elsewhere) exactly
     // as it did before, just actually audible on Android now.
     setCurrentlySpokenId(msgId);
-    ttsSpeak(content, { gender: "female", voiceId: "EXAVITQu4vr4xnSDxMaL" }).finally(() => {
+    ttsSpeak(content, { gender: "female", voiceId: naviVoice }).finally(() => {
       setCurrentlySpokenId((cur) => (cur === msgId ? null : cur));
     });
-  }, [currentlySpokenId, stopSpeaking, ttsSpeak]);
+  }, [currentlySpokenId, stopSpeaking, ttsSpeak, naviVoice]);
 
   // Stop any in-flight speech when the chat unmounts.
   useEffect(() => {
@@ -1564,6 +1571,7 @@ export default function MavisChat() {
           onClose={() => setVoiceOverlayOpen(false)}
           sendMessage={async (text) => { await sendMessage(text); }}
           lastBotMessage={lastBotMessage}
+          voiceId={naviVoice}
           isLoading={isLoading}
         />
       )}

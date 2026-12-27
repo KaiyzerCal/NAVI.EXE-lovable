@@ -20,6 +20,7 @@ export interface GuildMember {
   user_id: string;
   role: string;
   joined_at: string;
+  display_name?: string;
 }
 
 export interface CreateGuildInput {
@@ -45,7 +46,12 @@ export function useGuild(guildId: string | null | undefined) {
       supabase.from("guild_members").select("*").eq("guild_id", guildId),
     ]);
     if (guildRes.data) setGuild(guildRes.data as Guild);
-    if (membersRes.data) setMembers(membersRes.data as GuildMember[]);
+    if (membersRes.data) {
+      const rows = membersRes.data as GuildMember[];
+      const { data: people } = await (supabase as any).from("public_profiles").select("id, display_name").in("id", rows.map((m) => m.user_id));
+      const names = new Map((people ?? []).map((p: any) => [p.id, p.display_name]));
+      setMembers(rows.map((m) => ({ ...m, display_name: names.get(m.user_id) ?? undefined })) as GuildMember[]);
+    }
     setLoading(false);
   }, [guildId]);
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
@@ -32,6 +33,7 @@ export default function GuildPage() {
   const [showQuestForm, setShowQuestForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [importQuestId, setImportQuestId] = useState("");
 
   const personalQuests = (useAppData() as any).quests as Array<any>;
@@ -118,15 +120,17 @@ export default function GuildPage() {
 
       {guild && !loading && (
         <div className="space-y-5">
+          {profileId && <OperatorProfileSheet operatorId={profileId} isOpen onClose={() => setProfileId(null)} />}
+
           {/* Roster */}
           <HudCard title={`ROSTER (${members.length})`} icon={<Users size={14} />}>
             <div className="space-y-2">
               {members.map((m) => (
                 <div key={m.id} className="flex items-center gap-2 py-1">
                   <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${m.role === "leader" ? "bg-primary" : "bg-muted-foreground/40"}`} />
-                  <span className="text-xs font-body flex-1 text-foreground">
+                  <button disabled={m.user_id === user?.id} onClick={() => setProfileId(m.user_id)} className="text-xs font-body flex-1 text-left text-foreground">
                     {(m as any).display_name ?? "Operator"}
-                  </span>
+                  </button>
                   <span className="text-[9px] font-mono text-muted-foreground uppercase">{m.role}</span>
                   {m.user_id === user?.id && (
                     <span className="text-[8px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">YOU</span>

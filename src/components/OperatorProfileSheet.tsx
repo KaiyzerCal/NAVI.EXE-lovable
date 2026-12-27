@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { explainTrait } from "@/lib/traitInfo";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, MessageSquare, UserMinus, Loader2, UserPlus, UserCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,6 +57,10 @@ export default function OperatorProfileSheet({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [togglingFollow, setTogglingFollow] = useState(false);
+  const [info, setInfo] = useState<{ label: string; value?: string | number | null } | null>(null);
+  const explain = (label: string, value?: string | number | null) =>
+    setInfo((i) => (i?.label === label ? null : { label, value }));
+  useEffect(() => setInfo(null), [operatorId]);
 
   useEffect(() => {
     if (!isOpen || !operatorId) return;
@@ -209,14 +214,14 @@ export default function OperatorProfileSheet({
                         </h2>
                         <div className="flex items-center justify-center gap-1.5 mt-1 flex-wrap">
                           {profile.character_class && (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-primary/30 bg-primary/10 text-primary">
+                            <button onClick={() => explain("CLASS", profile.character_class)} className="text-[10px] font-mono px-2 py-0.5 rounded border border-primary/30 bg-primary/10 text-primary underline decoration-dotted">
                               {profile.character_class}
-                            </span>
+                            </button>
                           )}
                           {profile.mbti_type && (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-border text-muted-foreground">
+                            <button onClick={() => explain("PERSONALITY", profile.mbti_type)} className="text-[10px] font-mono px-2 py-0.5 rounded border border-border text-muted-foreground underline decoration-dotted">
                               {profile.mbti_type}
-                            </span>
+                            </button>
                           )}
                           {profile.subscription_tier && profile.subscription_tier !== "free" && (
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-accent/30 bg-accent/10 text-accent uppercase">
@@ -231,9 +236,14 @@ export default function OperatorProfileSheet({
                       </div>
                     </div>
 
+                    {/* What the tapped item means */}
+                    <p role="status" className={`text-xs font-body text-center ${info ? "rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 sticky top-0 z-10 backdrop-blur" : "text-muted-foreground"}`}>
+                      {info ? explainTrait(info.label, info.value) : "Tap anything on this card to see what it means."}
+                    </p>
+
                     {/* Evolution tier dots */}
                     <div className="text-center">
-                      <p className="text-[9px] font-mono text-muted-foreground mb-2 tracking-widest">EVOLUTION PATH</p>
+                      <button onClick={() => explain("EVOLUTION PATH")} className="text-[9px] font-mono text-muted-foreground mb-2 tracking-widest underline decoration-dotted">EVOLUTION PATH</button>
                       <div className="flex justify-center gap-2.5">
                         {([1, 2, 3, 4, 5] as const).map((t) => (
                           <div
@@ -272,10 +282,10 @@ export default function OperatorProfileSheet({
                             value: profile.subclass ? profile.subclass.toUpperCase() : "—",
                           },
                         ].map(({ label, value }) => (
-                          <div key={label} className="bg-muted/20 border border-border rounded-lg px-3 py-2.5">
+                          <button key={label} onClick={() => explain(label, value)} className="text-left bg-muted/20 border border-border rounded-lg px-3 py-2.5 hover:border-primary/40">
                             <p className="text-[8px] font-mono text-muted-foreground tracking-widest">{label}</p>
                             <p className="text-sm font-display font-bold text-foreground mt-0.5 truncate">{value}</p>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -289,7 +299,7 @@ export default function OperatorProfileSheet({
                           { label: "TRUST", value: profile.bond_trust ?? 50 },
                           { label: "LOYALTY", value: profile.bond_loyalty ?? 50 },
                         ].map(({ label, value }) => (
-                          <div key={label} className="flex items-center gap-2">
+                          <button key={label} onClick={() => explain(label)} className="w-full flex items-center gap-2 text-left">
                             <span className="text-[9px] font-mono text-muted-foreground w-20 shrink-0">{label}</span>
                             <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
                               <motion.div
@@ -300,7 +310,7 @@ export default function OperatorProfileSheet({
                               />
                             </div>
                             <span className="text-[9px] font-mono text-primary w-6 text-right shrink-0">{value}</span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>

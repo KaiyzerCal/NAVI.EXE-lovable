@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import OperatorProfileSheet from "@/components/OperatorProfileSheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ export function InvitePeople({ kind, groupId, isOwner, memberIds }: { kind: Kind
   const [open, setOpen] = useState(false);
   const [friends, setFriends] = useState<{ id: string; name: string }[]>([]);
   const [sent, setSent] = useState<string[]>([]);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [inviteOnly, setInviteOnly] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function InvitePeople({ kind, groupId, isOwner, memberIds }: { kind: Kind
           {!others.length && <p className="text-[10px] font-mono text-muted-foreground">Follow people in Search, then invite them here.</p>}
           {others.map((f) => (
             <div key={f.id} className="flex items-center justify-between bg-muted/30 border border-border rounded px-3 py-1.5">
-              <span className="text-xs font-body truncate">{f.name}</span>
+              <button onClick={() => setProfileId(f.id)} className="text-xs font-body truncate text-left underline decoration-dotted">{f.name}</button>
               <Button size="sm" variant="outline" disabled={sent.includes(f.id)} onClick={() => invite(f.id)} className="text-[10px] font-mono">
                 {sent.includes(f.id) ? "INVITED" : "INVITE"}
               </Button>
@@ -85,6 +87,7 @@ export function InvitePeople({ kind, groupId, isOwner, memberIds }: { kind: Kind
           ))}
         </div>
       )}
+      {profileId && <OperatorProfileSheet operatorId={profileId} isOpen onClose={() => setProfileId(null)} />}
     </div>
   );
 }
@@ -94,6 +97,11 @@ interface Invite { id: string; kind: Kind; group_id: string; group_name: string;
 /** Invites waiting for this person, on the matching tab. */
 export function MyInvites({ kind, onJoin }: { kind: Kind; onJoin: (groupId: string) => Promise<unknown> }) {
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const showInviter = async (id: string) => {
+    const { data } = await db.from("group_invites").select("inviter").eq("id", id).maybeSingle();
+    if (data) setProfileId(data.inviter);
+  };
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -112,7 +120,7 @@ export function MyInvites({ kind, onJoin }: { kind: Kind; onJoin: (groupId: stri
     <div className="space-y-2 mb-4">
       {invites.map((i) => (
         <div key={i.id} className="flex items-center justify-between gap-2 rounded border border-primary/30 bg-card px-3 py-2">
-          <p className="text-xs font-body min-w-0"><b>{i.inviter_name}</b> invited you to <b>{i.group_name}</b></p>
+          <p className="text-xs font-body min-w-0"><button onClick={() => showInviter(i.id)} className="font-bold underline decoration-dotted">{i.inviter_name}</button> invited you to <b>{i.group_name}</b></p>
           <div className="flex gap-1 shrink-0">
             <Button size="sm" disabled={busy} className="text-[10px] font-mono"
               onClick={async () => { setBusy(true); await onJoin(i.group_id); await load(); setBusy(false); }}>JOIN</Button>
@@ -121,6 +129,7 @@ export function MyInvites({ kind, onJoin }: { kind: Kind; onJoin: (groupId: stri
           </div>
         </div>
       ))}
+      {profileId && <OperatorProfileSheet operatorId={profileId} isOpen onClose={() => setProfileId(null)} />}
     </div>
   );
 }

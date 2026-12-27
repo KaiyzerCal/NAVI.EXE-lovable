@@ -396,6 +396,43 @@ export type Database = {
           },
         ]
       }
+      composio_actions: {
+        Row: {
+          arguments: NonNullable<Json>
+          created_at: string
+          id: string
+          result: string | null
+          status: string
+          summary: string
+          tool_slug: string
+          toolkit: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arguments?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          result?: string | null
+          status?: string
+          summary?: string
+          tool_slug: string
+          toolkit: string
+          user_id: string
+        }
+        Update: {
+          arguments?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          result?: string | null
+          status?: string
+          summary?: string
+          tool_slug?: string
+          toolkit?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       direct_messages: {
         Row: {
           content: string
@@ -597,6 +634,59 @@ export type Database = {
           },
         ]
       }
+      group_invites: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          invitee: string
+          inviter: string
+          kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          invitee: string
+          inviter: string
+          kind: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          invitee?: string
+          inviter?: string
+          kind?: string
+        }
+        Relationships: []
+      }
+      group_links: {
+        Row: {
+          code: string
+          created_by: string
+          expires_at: string
+          group_id: string
+          kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_by: string
+          expires_at?: string
+          group_id: string
+          kind: string
+        }
+        Update: {
+          code?: string
+          created_by?: string
+          expires_at?: string
+          group_id?: string
+          kind?: string
+        }
+        Relationships: []
+      }
       guild_members: {
         Row: {
           guild_id: string
@@ -677,6 +767,7 @@ export type Database = {
           created_by: string
           description: string
           id: string
+          invite_only: boolean
           name: string
           tag: string
           updated_at: string
@@ -688,6 +779,7 @@ export type Database = {
           created_by: string
           description?: string
           id?: string
+          invite_only?: boolean
           name: string
           tag?: string
           updated_at?: string
@@ -698,6 +790,7 @@ export type Database = {
           created_by?: string
           description?: string
           id?: string
+          invite_only?: boolean
           name?: string
           tag?: string
           updated_at?: string
@@ -1593,6 +1686,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          invite_only: boolean
           max_members: number
           name: string
           quest_id: string | null
@@ -1604,6 +1698,7 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
+          invite_only?: boolean
           max_members?: number
           name?: string
           quest_id?: string | null
@@ -1614,6 +1709,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          invite_only?: boolean
           max_members?: number
           name?: string
           quest_id?: string | null
@@ -2764,6 +2860,7 @@ export type Database = {
       }
       finish_party_mission: { Args: { p_mission_id: string }; Returns: number }
       finish_plan: { Args: { p_plan: string }; Returns: string }
+      group_link: { Args: { p_group: string; p_kind: string }; Returns: string }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
@@ -2782,6 +2879,14 @@ export type Database = {
           connected: boolean
           last_seen_at: string
         }[]
+      }
+      invitable_group: {
+        Args: { p_group: string; p_kind: string; p_user: string }
+        Returns: string
+      }
+      invite_to_group: {
+        Args: { p_group: string; p_kind: string; p_user: string }
+        Returns: undefined
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
@@ -2806,6 +2911,16 @@ export type Database = {
         Args: { _body: string; _kind: string; _user: string }
         Returns: undefined
       }
+      my_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          group_id: string
+          group_name: string
+          id: string
+          inviter_name: string
+          kind: string
+        }[]
+      }
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -2829,6 +2944,16 @@ export type Database = {
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }
       pay_party_mission: { Args: { _mission_id: string }; Returns: number }
+      people_to_meet: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          character_class: string
+          display_name: string
+          id: string
+          navi_name: string
+          operator_level: number
+        }[]
+      }
       plan_when: { Args: { _at: string; _user: string }; Returns: string }
       propose_plan: {
         Args: { p_friend: string; p_title: string }
@@ -2839,6 +2964,7 @@ export type Database = {
       raid_boards: { Args: { p_user: string }; Returns: Json }
       raid_status: { Args: Record<PropertyKey, never>; Returns: Json }
       raid_week: { Args: Record<PropertyKey, never>; Returns: string }
+      redeem_group_link: { Args: { p_code: string }; Returns: string }
       remove_health_key: {
         Args: Record<PropertyKey, never>
         Returns: undefined

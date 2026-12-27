@@ -2244,6 +2244,394 @@ export type Database = {
         }
         Relationships: []
       }
+      oasis_approvals: {
+        Row: {
+          at: string
+          realm_id: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          realm_id: string
+          user_id: string
+          version: number
+        }
+        Update: {
+          at?: string
+          realm_id?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_approvals_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_approvals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_approvals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_calls: {
+        Row: {
+          at: string
+          id: number
+          realm_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          id?: never
+          realm_id: string
+        }
+        Update: {
+          at?: string
+          id?: never
+          realm_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_calls_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_config: {
+        Row: {
+          mode: string
+          one: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          mode?: string
+          one?: boolean
+        }
+        Update: {
+          mode?: string
+          one?: boolean
+        }
+        Relationships: []
+      }
+      oasis_designs: {
+        Row: {
+          created_at: string
+          design: NonNullable<Json>
+          id: string
+          realm_id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          design: NonNullable<Json>
+          id?: string
+          realm_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          design?: NonNullable<Json>
+          id?: string
+          realm_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_designs_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_designs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_designs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_events: {
+        Row: {
+          at: string
+          body: string
+          id: number
+          realm_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          body: string
+          id?: never
+          realm_id: string
+        }
+        Update: {
+          at?: string
+          body?: string
+          id?: never
+          realm_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_events_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_messages: {
+        Row: {
+          body: string
+          created_at: string
+          decided_at: string | null
+          decision: string
+          design: Json | null
+          id: string
+          realm_id: string
+          status: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          decided_at?: string | null
+          decision: string
+          design?: Json | null
+          id?: string
+          realm_id: string
+          status?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          decided_at?: string | null
+          decision?: string
+          design?: Json | null
+          id?: string
+          realm_id?: string
+          status?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_messages_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_pioneers: {
+        Row: {
+          busy_until: string | null
+          confirmed_at: string | null
+          navi_name: string | null
+          personality: string | null
+          realm_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          busy_until?: string | null
+          confirmed_at?: string | null
+          navi_name?: string | null
+          personality?: string | null
+          realm_id: string
+          user_id: string
+        }
+        Update: {
+          busy_until?: string | null
+          confirmed_at?: string | null
+          navi_name?: string | null
+          personality?: string | null
+          realm_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_pioneers_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_pioneers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_pioneers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_realms: {
+        Row: {
+          created_at: string
+          founder: string
+          id: string
+          name: string
+          partner: string
+          proposal: Json | null
+          proposal_by: string | null
+          record: Json | null
+          stage: string
+          turn: string | null
+          turn_limit: number
+          version: number
+          vetoed: number
+          wants_more: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          founder: string
+          id?: string
+          name?: string
+          partner: string
+          proposal?: Json | null
+          proposal_by?: string | null
+          record?: Json | null
+          stage?: string
+          turn?: string | null
+          turn_limit?: number
+          version?: number
+          vetoed?: number
+          wants_more?: string[]
+        }
+        Update: {
+          created_at?: string
+          founder?: string
+          id?: string
+          name?: string
+          partner?: string
+          proposal?: Json | null
+          proposal_by?: string | null
+          record?: Json | null
+          stage?: string
+          turn?: string | null
+          turn_limit?: number
+          version?: number
+          vetoed?: number
+          wants_more?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_realms_founder_fkey"
+            columns: ["founder"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_realms_founder_fkey"
+            columns: ["founder"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_realms_partner_fkey"
+            columns: ["partner"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_realms_partner_fkey"
+            columns: ["partner"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_testers: {
+        Row: {
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+        }
+        Update: {
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_testers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oasis_testers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operator_feed: {
         Row: {
           character_class: string | null
@@ -4040,6 +4428,71 @@ export type Database = {
         Returns: undefined
       }
       nudge_slipped: { Args: Record<PropertyKey, never>; Returns: undefined }
+      oasis_allowed: { Args: { p_user: string }; Returns: boolean }
+      oasis_answer: {
+        Args: { p_accept: boolean; p_realm: string }
+        Returns: undefined
+      }
+      oasis_approve_beacon: {
+        Args: { p_approve: boolean; p_realm: string; p_version: number }
+        Returns: undefined
+      }
+      oasis_begin: {
+        Args: { p_caller: string; p_realm: string }
+        Returns: Json
+      }
+      oasis_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      oasis_confirm_personality: {
+        Args: { p_realm: string; p_seen: string }
+        Returns: undefined
+      }
+      oasis_continue: { Args: { p_realm: string }; Returns: undefined }
+      oasis_decide: {
+        Args: { p_approve: boolean; p_id: string }
+        Returns: undefined
+      }
+      oasis_invite: { Args: { p_friend: string }; Returns: string }
+      oasis_leave: { Args: { p_realm: string }; Returns: undefined }
+      oasis_log: {
+        Args: { p_body: string; p_realm: string }
+        Returns: undefined
+      }
+      oasis_mine: {
+        Args: { p_realm: string; p_user: string }
+        Returns: {
+          created_at: string
+          founder: string
+          id: string
+          name: string
+          partner: string
+          proposal: Json | null
+          proposal_by: string | null
+          record: Json | null
+          stage: string
+          turn: string | null
+          turn_limit: number
+          version: number
+          vetoed: number
+          wants_more: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "oasis_realms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      oasis_name: { Args: { p_user: string }; Returns: string }
+      oasis_pass: {
+        Args: { p_next: string; p_realm: string }
+        Returns: undefined
+      }
+      oasis_retry: { Args: { p_realm: string }; Returns: boolean }
+      oasis_save: {
+        Args: { p_out: Json; p_realm: string; p_user: string }
+        Returns: undefined
+      }
+      oasis_state: { Args: Record<PropertyKey, never>; Returns: Json }
       operator_name: { Args: { _user: string }; Returns: string }
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }
@@ -4164,6 +4617,7 @@ export type Database = {
         Returns: undefined
       }
       set_navi_voice: { Args: { p_voice: string }; Returns: undefined }
+      set_oasis_mode: { Args: { p_mode: string }; Returns: undefined }
       set_spar_lists: {
         Args: { p_challenger: Json; p_opponent: Json; p_spar: string }
         Returns: boolean

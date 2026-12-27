@@ -2431,6 +2431,7 @@ export type Database = {
           created_at: string
           due_at: string
           id: string
+          repeat: string | null
           sent_at: string | null
           text: string
           user_id: string
@@ -2440,6 +2441,7 @@ export type Database = {
           created_at?: string
           due_at: string
           id?: string
+          repeat?: string | null
           sent_at?: string | null
           text: string
           user_id?: string
@@ -2448,6 +2450,7 @@ export type Database = {
           created_at?: string
           due_at?: string
           id?: string
+          repeat?: string | null
           sent_at?: string | null
           text?: string
           user_id?: string
@@ -2944,6 +2947,10 @@ export type Database = {
         Args: { p_text: string; p_user_id?: string; p_when: string }
         Returns: string
       }
+      add_repeating_reminder: {
+        Args: { p_repeat: string; p_text: string; p_when: string }
+        Returns: string
+      }
       admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       another_plan_time: { Args: { p_plan: string }; Returns: string }
       answer_navi_offer: {
@@ -3111,6 +3118,15 @@ export type Database = {
         Returns: undefined
       }
       luck_of: { Args: { p_user: string }; Returns: number }
+      my_circle: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          display_name: string
+          id: string
+          navi_name: string
+          username: string
+        }[]
+      }
       my_invites: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3122,6 +3138,7 @@ export type Database = {
         }[]
       }
       my_perk: { Args: Record<PropertyKey, never>; Returns: Json }
+      navi_briefing: { Args: { p_user: string }; Returns: string }
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }

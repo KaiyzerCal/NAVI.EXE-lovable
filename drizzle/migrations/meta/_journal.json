@@ -120,6 +120,13 @@
       "when": 1798397082058,
       "tag": "0016_speak_up",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798397934894,
+      "tag": "0017_navi_operator",
+      "breakpoints": true
     }
   ]
 }

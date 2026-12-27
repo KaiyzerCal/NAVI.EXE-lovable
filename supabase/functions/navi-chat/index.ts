@@ -1504,7 +1504,8 @@ serve(async (req) => {
     // exists to stop Android tearing down an idle SSE connection.
     if (wantsStream) {
       const opener = outbound.writable.getWriter();
-      await opener.write(openerEncoder.encode(": navi-chat stream open\n\n"));
+      // Not awaited: nothing reads until the Response is returned below, so awaiting here never finishes.
+      opener.write(openerEncoder.encode(": navi-chat stream open\n\n")).catch(() => {});
       opener.releaseLock();
     }
 

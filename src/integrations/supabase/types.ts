@@ -549,6 +549,22 @@ export type Database = {
         }
         Relationships: []
       }
+      day_checkins: {
+        Row: {
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       direct_messages: {
         Row: {
           content: string
@@ -1469,6 +1485,25 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_cheers: {
+        Row: {
+          day: string
+          from_user: string
+          to_user: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          from_user: string
+          to_user: string
+        }
+        Update: {
+          day?: string
+          from_user?: string
+          to_user?: string
+        }
+        Relationships: []
+      }
       navi_chips: {
         Row: {
           bonus: number
@@ -2010,6 +2045,7 @@ export type Database = {
           challenger_score: number
           created_at: string
           ends_at: string | null
+          halfway_at: string | null
           hours: number
           id: string
           opponent: string
@@ -2027,6 +2063,7 @@ export type Database = {
           challenger_score?: number
           created_at?: string
           ends_at?: string | null
+          halfway_at?: string | null
           hours?: number
           id?: string
           opponent: string
@@ -2043,6 +2080,7 @@ export type Database = {
           challenger_score?: number
           created_at?: string
           ends_at?: string | null
+          halfway_at?: string | null
           hours?: number
           id?: string
           opponent?: string
@@ -3758,6 +3796,7 @@ export type Database = {
         Args: { p_mission_id: string; p_note?: string }
         Returns: boolean
       }
+      cheer_friend: { Args: { p_friend: string }; Returns: string }
       claim_due_orders: {
         Args: { p_limit?: number }
         Returns: {
@@ -3972,6 +4011,7 @@ export type Database = {
       navi_briefing: { Args: { p_user: string }; Returns: string }
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
+      navi_step_in: { Args: Record<PropertyKey, never>; Returns: undefined }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
       next_order_run: {
         Args: {
@@ -4150,6 +4190,7 @@ export type Database = {
       slot_ok: { Args: { _at: string; _user: string }; Returns: boolean }
       spar_points: { Args: { p_spar: string; p_user: string }; Returns: number }
       spar_quests: { Args: { p_arena: string }; Returns: Json }
+      spar_rivals: { Args: Record<PropertyKey, never>; Returns: Json }
       spar_sheet: { Args: Record<PropertyKey, never>; Returns: Json }
       spar_xp_between: {
         Args: { _from: string; _to: string; _uid: string }

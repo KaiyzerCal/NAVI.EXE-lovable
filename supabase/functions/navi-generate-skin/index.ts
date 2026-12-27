@@ -269,23 +269,23 @@ const EVOLUTION_SKINS = new Set([
 // Evolved and final forms each take a different body plan per skin, so neither is
 // just the base form with more on it, and the 72 don't all evolve the same way.
 const STAGE2_BODIES = [
-  "a lean feral hunter in a low pouncing crouch, long powerful legs, big clawed hands, wild flowing fur, mane or plumage",
-  "a heavy brawler with a hulking upper body and huge forearms, small hips, planted wide, its element crusted on its fists",
-  "a slender mystic floating off the ground with legs tucked, long sweeping ears or crest, ribbons of its element spiralling around it",
-  "a swift duelist mid-stride, narrow and tall, its own limbs ending in natural blades or crystal edges",
-  "a sleek four-legged runner, low to the ground, tail and ears streaming back",
+  "a feral hunter in a low pouncing crouch, long powerful legs, big clawed hands, wild jagged fur, mane or plumage",
+  "a savage brawler leaning forward with huge clawed forearms, hackles raised, its element erupting along its back",
+  "a wild spirit beast leaping through the air, long whipping ears or crest, trails of its element tearing behind it",
+  "a fierce duelist mid-lunge, lean and sharp, its own limbs ending in natural blades or crystal edges",
+  "a snarling four-legged predator prowling forward, low to the ground, mane, tail and ears streaming back",
 ];
 const STAGE3_BODIES = [
-  "a colossal four-legged mythic beast seen from the front, shoulders towering, enormous antler or horn crown, mane made of living energy",
-  "a serpentine spirit with no legs, its long body coiling in two great loops, head raised high, fins and whiskers of light",
-  "a tall faceless-mask deity hovering, four arms, a huge halo ring and orbiting relics, its lower body dissolving into its element",
-  "a giant sky predator with its wings as its arms, talons forward, the wingspan far wider than it is tall, no clothing",
-  "an ancient titan guardian built of stone, crystal and light around a glowing core, the creature's head small above massive shoulders",
-  "a nine-tailed celestial creature standing on all fours, the fan of tails or streamers filling the frame behind it",
+  "an apex four-legged beast lowering a crown of sharp horns, huge layered mane made of living energy",
+  "a sleek dragon-like spirit with a long coiling body and blade fins, rearing to strike",
+  "a tall lean warlord of its kind standing upright, digitigrade legs, long claws, a tattered mane like a cloak, energy blades",
+  "a predator with enormous razor wings grown from its arms, diving stance, talons forward",
+  "a towering lean wolf-like stalker on all fours with bone-and-crystal armour grown from its own body and a blazing core",
+  "a nine-tailed celestial predator on all fours, the fan of blade-like tails filling the frame behind it",
 ];
 const EVOLUTION_FORMS = new Set(["stage2", "stage3", "armor"]);
 // Where each form is stored. The first evolved and final drawings stay where they were.
-const EVOLUTION_FILES: Record<string, string> = { stage2: "stage2-v2", stage3: "stage3-v2", armor: "armor" };
+const EVOLUTION_FILES: Record<string, string> = { stage2: "stage2-v3", stage3: "stage3-v3", armor: "armor" };
 // Skins the new evolved and final drawings are open for.
 const REDRAWN = new Set(["shadowbunny"]);
 
@@ -306,11 +306,13 @@ function evolutionPrompt(skinName: string, form: string): string {
         form === "stage2"
           ? "No jacket, no body armour, no human bodybuilder torso or abs. The change is in its anatomy and its element."
           : "Not a humanoid in armour and not the earlier creature with wings added. It should feel like a legendary being.",
-        "Keep a clear family link through the shape of the ears or crest, the colours and the eyes.",
+        `It must still be unmistakably "${skinName}": the same species and head, the same ear or crest shape, main colours and eye colour.`,
+        "The mood is cool, fierce and powerful: sharp silhouette, confident or menacing expression, dramatic glowing accents.",
+        "Never cute, goofy, comical, round, chubby or toy-like. A large expressive head in proportion, never a tiny head on a bulky body.",
       ];
   return [
     ...subject,
-    "High-end stylized 3D CGI render, like a modern animated film or designer collectible, with real depth,",
+    `High-end stylized 3D CGI render, like ${form === "armor" ? "a modern animated film or designer collectible" : "key art from a modern action fantasy film"}, with real depth,`,
     "physically based materials, three-point studio lighting and a strong rim light.",
     "Do not copy any character from an existing game, show or comic.",
     "Seen from the front, centred, the whole figure inside the frame. One character only. No text, logos, border or frame.",

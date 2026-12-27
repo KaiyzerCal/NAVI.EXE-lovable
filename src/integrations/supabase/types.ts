@@ -2063,6 +2063,46 @@ export type Database = {
           },
         ]
       }
+      navi_voice: {
+        Row: {
+          locked: boolean
+          source: string
+          updated_at: string
+          user_id: string
+          voice: string
+        }
+        ComputedFields: never
+        Insert: {
+          locked?: boolean
+          source?: string
+          updated_at?: string
+          user_id: string
+          voice: string
+        }
+        Update: {
+          locked?: boolean
+          source?: string
+          updated_at?: string
+          user_id?: string
+          voice?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "navi_voice_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_voice_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -3826,6 +3866,7 @@ export type Database = {
         Args: { p_kind: string; p_target: number }
         Returns: undefined
       }
+      set_navi_voice: { Args: { p_voice: string }; Returns: undefined }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }
       slot_ok: { Args: { _at: string; _user: string }; Returns: boolean }
       spar_xp_between: {

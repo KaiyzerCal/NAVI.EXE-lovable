@@ -288,7 +288,7 @@ export default function CharacterPage() {
             <p className="text-[9px] font-mono text-muted-foreground/60 mb-2">
               CP = common, earned often · CC = rare, earned in small amounts
             </p>
-            <ProgressBar value={operatorXp % xpForLevel(1) || operatorXp} max={xpToNext} variant="cyan" showValue={false} size="sm" />
+            <ProgressBar value={operatorXp} max={xpToNext} variant="cyan" showValue={false} size="sm" />
             <p className="text-[9px] font-mono text-muted-foreground mt-0.5">
               {operatorXp.toLocaleString()} / {xpToNext.toLocaleString()} XP TO LEVEL {operatorLevel + 1}
             </p>

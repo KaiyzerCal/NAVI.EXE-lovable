@@ -186,22 +186,23 @@ export async function executeAction(userId: string, action: NaviAction): Promise
       case "complete_quest": {
         if (!p.quest_id) return fail(type, "Missing required param: quest_id");
         const { data: quest, error: qErr } = await supabase
-          .from("quests").select("xp_reward, name, total")
+          .from("quests").select("xp_reward, name")
           .eq("id", p.quest_id).eq("user_id", userId).maybeSingle();
         if (qErr) return fail(type, "Quest lookup failed", qErr.message);
         if (!quest) return fail(type, `No quest found with id ${p.quest_id}`);
-        const { error: upErr } = await supabase.from("quests")
-          .update({ completed: true, progress: (quest as any).total })
-          .eq("id", p.quest_id).eq("user_id", userId);
+        const level = async () => ((await supabase.from("profiles").select("operator_level, xp_total").eq("id", userId).maybeSingle()).data ?? {}) as { operator_level?: number; xp_total?: number };
+        const before = await level();
+        // The same server call the Quests page uses: XP, coins, skill XP and feed, paid once.
+        const { error: upErr } = await supabase.rpc("complete_quest", { p_quest_id: p.quest_id });
         if (upErr) return fail(type, "Failed to complete quest", upErr.message);
-        const xpRes = await applyXpToProfile(userId, (quest as any).xp_reward || 0);
-        await logActivity(userId, "quest_completed", `Quest completed: ${(quest as any).name}`, (quest as any).xp_reward || 0);
-        return ok(type, `Completed "${(quest as any).name}" — awarded ${(quest as any).xp_reward || 0} XP.`, {
-          affectedTables: ["quests", "profiles", "activity_log"],
+        const after = await level();
+        const gained = Math.max(0, (after.xp_total ?? 0) - (before.xp_total ?? 0));
+        return ok(type, `Completed "${(quest as any).name}"${gained ? `, +${gained} XP` : ""}.`, {
+          affectedTables: ["quests", "profiles", "skills", "activity_log"],
           affectedIds: { quest_id: p.quest_id },
-          xpAwarded: (quest as any).xp_reward || 0,
-          levelBefore: xpRes.ok ? xpRes.levelBefore : undefined,
-          levelAfter: xpRes.ok ? xpRes.levelAfter : undefined,
+          xpAwarded: gained,
+          levelBefore: before.operator_level,
+          levelAfter: after.operator_level,
         });
       }
       case "complete_quest_by_name": {
@@ -271,6 +272,12 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         const updates: any = {};
         for (const key of ["name", "description", "type", "total", "xp_reward", "progress", "completed", "linked_skill_id", "loot_description"]) {
           if (p[key] !== undefined) updates[key] = p[key];
+        }
+        // Finishing goes through the reward path, never a plain field edit.
+        if (updates.completed === true) {
+          delete updates.completed;
+          const done = await executeAction(userId, { type: "complete_quest", params: { quest_id: p.quest_id } });
+          if (!done.success || !Object.keys(updates).length) return done;
         }
         if (!Object.keys(updates).length) return fail(type, "No updatable fields provided");
         // Description invalidates the embedding; other fields don't touch
@@ -586,7 +593,7 @@ export async function executeAction(userId: string, action: NaviAction): Promise
       // ───────── JOURNAL ─────────
       case "create_journal": {
         if (!p.title) return fail(type, "Missing required param: title");
-        const xpEarned = p.xp_earned ?? 10;
+        const xpEarned = Math.min(25, Math.max(0, Math.round(Number(p.xp_earned ?? 10)) || 10));
         const { data, error } = await supabase.from("journal_entries").insert({
           user_id: userId,
           title: p.title,
@@ -801,6 +808,17 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         const { error } = await supabase.from("profiles").update({ [dbField]: p.value } as any).eq("id", userId);
         if (error) return fail(type, "Failed to update dashboard section", error.message);
         return ok(type, `Updated ${section}.`, { affectedTables: ["profiles"] });
+      }
+
+      // Only the server may write achievements.
+      case "create_achievement":
+      case "update_achievement": {
+        const { data, error } = await supabase.functions.invoke("navi-actions", { body: { actions: [action] } });
+        const done = (data as any)?.results?.[0];
+        if (error || !done?.success) return fail(type, "Failed to save the achievement", error?.message ?? done?.error);
+        return ok(type, type === "create_achievement" ? `Added the achievement "${p.name}".` : "Updated the achievement.", {
+          affectedTables: ["achievements"],
+        });
       }
 
       default:

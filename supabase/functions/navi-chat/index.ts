@@ -739,8 +739,7 @@ Analyze the conversation and call functions to record any game actions NAVI expl
 Rules:
 - Only call functions when NAVI's response explicitly states it performed an action (e.g., "Done!", "Created!", "Logged it", "Marked complete", "Quest added")
 - Use exact IDs from the app state for updates/completions/deletions — never guess IDs
-- For quest completion, always pair complete_quest with award_xp (use the quest's xp_reward)
-- For journal creation, include award_xp with xp_earned amount
+- complete_quest and create_journal already give their own XP: never add award_xp or apply_xp for them
 - Do NOT call functions for things NAVI merely discussed, suggested, or described
 - Exception: for send_friend_message, plan_with_friend, spar_friend, invite_friend and answer_request, call it when the operator asked for it and NAVI said it is ready for their approval
 - Do NOT call functions if NAVI declined to do something${ctx.outsideApps ? "\n- Exception: call outside_task when the user asked for something in an outside app and NAVI said it prepared it for approval" : ""}`;

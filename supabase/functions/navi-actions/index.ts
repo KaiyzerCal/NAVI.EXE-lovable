@@ -77,7 +77,7 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
         total: Number(params.total || 1),
         xp_reward: Number(params.xp_reward || 50),
         progress: Number(params.progress || 0),
-        completed: Boolean(params.completed || false),
+        completed: false,
         linked_skill_id: params.linked_skill_id ? String(params.linked_skill_id) : null,
         loot_description: String(params.loot_description || ""),
         equipment_reward_id: params.equipment_reward_id ? String(params.equipment_reward_id) : null,
@@ -94,7 +94,7 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
     case "update_quest": {
       if (!params.quest_id) throw new Error("Missing quest_id");
       const updates: Record<string, unknown> = {};
-      for (const key of ["name", "description", "type", "total", "xp_reward", "progress", "completed", "linked_skill_id", "loot_description", "equipment_reward_id", "buff_reward_id", "debuff_penalty_id"]) {
+      for (const key of ["name", "description", "type", "total", "xp_reward", "progress", "linked_skill_id", "loot_description", "equipment_reward_id", "buff_reward_id", "debuff_penalty_id"]) {
         if (params[key] !== undefined) updates[key] = params[key];
       }
       // A description change invalidates the embedding — nulled so the stale
@@ -243,7 +243,7 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
 
     case "create_journal": {
       const title = String(params.title || "New Entry");
-      const xpEarned = Number(params.xp_earned || 10);
+      const xpEarned = Math.min(25, Math.max(0, Number(params.xp_earned) || 10));
       const { data, error } = await sb.from("journal_entries").insert({
         user_id: userId,
         title,
@@ -294,7 +294,8 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
         slot: String(params.slot || "accessory"),
         rarity: String(params.rarity || "common"),
         stat_bonuses: (params.stat_bonuses as Record<string, unknown>) || {},
-        obtained_from: String(params.obtained_from || "manual"),
+        // Only a raid drop counts toward gear bonuses; it can't be claimed here.
+        obtained_from: params.obtained_from === "raid" ? "manual" : String(params.obtained_from || "manual"),
         buff_id: params.buff_id ? String(params.buff_id) : null,
         is_equipped: Boolean(params.is_equipped || false),
       }).select().single();
@@ -307,9 +308,11 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
     case "update_equipment": {
       if (!params.item_id) throw new Error("Missing item_id");
       const updates: Record<string, unknown> = {};
-      for (const key of ["name", "description", "slot", "rarity", "stat_bonuses", "obtained_from", "buff_id", "is_equipped"]) {
+      for (const key of ["name", "description", "slot", "rarity", "stat_bonuses", "buff_id", "is_equipped"]) {
         if (params[key] !== undefined) updates[key] = params[key];
       }
+      const { data: current } = await sb.from("equipment").select("obtained_from").eq("id", String(params.item_id)).eq("user_id", userId).maybeSingle();
+      if ((current as any)?.obtained_from === "raid") delete updates.stat_bonuses;
       const { error } = await sb.from("equipment").update(updates).eq("id", String(params.item_id)).eq("user_id", userId);
       if (error) throw error;
       return;
@@ -382,7 +385,8 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
 
     case "update_buff": {
       if (!params.buff_id) throw new Error("Missing buff_id");
-      if (SHOP_ONLY_STATS.includes(String(params.stat_affected))) throw new Error("That boost can only come from the shop");
+      const { data: current } = await sb.from("buffs").select("stat_affected").eq("id", String(params.buff_id)).eq("user_id", userId).maybeSingle();
+      if (SHOP_ONLY_STATS.includes(String(params.stat_affected)) || SHOP_ONLY_STATS.includes(String((current as any)?.stat_affected))) throw new Error("That boost can only come from the shop");
       const updates: Record<string, unknown> = {};
       for (const key of ["name", "description", "effect_type", "stat_affected", "modifier_value", "duration_hours", "source", "expires_at"]) {
         if (params[key] !== undefined) updates[key] = params[key];
@@ -437,19 +441,9 @@ async function executeAction(sb: ReturnType<typeof createClient>, userId: string
       return;
     }
 
-    case "use_streak_freeze": {
-      const { data: p, error: pe } = await sb.from("profiles")
-        .select("streak_freeze_count, current_streak")
-        .eq("id", userId).single();
-      if (pe || !p) throw new Error("Profile not found");
-      const freezes = Number((p as any).streak_freeze_count ?? 0);
-      if (freezes <= 0) throw new Error("No streak freezes available");
-      await sb.from("profiles").update({
-        streak_freeze_count: freezes - 1,
-      }).eq("id", userId);
-      await logActivity(sb, userId, "streak_freeze_used", "Streak freeze consumed — streak protected", 0);
+    // Freezes apply themselves on a missed day; "using" one by hand would only waste it.
+    case "use_streak_freeze":
       return;
-    }
 
     case "award_streak_freeze": {
       // Validated server-side: award_streak_freeze_if_eligible re-checks

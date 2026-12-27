@@ -140,13 +140,17 @@ export function useQuests() {
       setQuests((prev) =>
         prev.map((q) => (q.id === id ? { ...q, completed: true, progress: q.total } : q))
       );
+      const xpNow = async () => ((await supabase.from("profiles").select("xp_total").eq("id", user.id).maybeSingle()).data as any)?.xp_total ?? 0;
+      const before = await xpNow();
       const { error } = await supabase.rpc("complete_quest", { p_quest_id: id });
       if (error) {
         console.error("[useQuests] complete_quest failed:", error);
         setQuests((prev) => prev.map((q) => (q.id === id ? quest : q)));
         toast({ title: "Error", description: "Failed to complete quest.", variant: "destructive" });
       } else {
-        toast({ title: `✓ ${quest.name}`, description: `+${quest.xp_reward} XP earned` });
+        // A reopened quest was already paid, and a daily XP limit can trim the amount.
+        const gained = Math.max(0, (await xpNow()) - before);
+        toast({ title: `✓ ${quest.name}`, description: gained ? `+${gained} XP earned` : "Marked done. No new XP this time." });
       }
     },
     [quests, updateQuest, user]

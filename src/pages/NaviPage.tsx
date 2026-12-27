@@ -414,7 +414,7 @@ export default function NaviPage() {
               );
             })}
           </div>
-          {editMode && (
+          {editMode && isOwner && (
             <div className="mt-3 border-t border-border pt-3">
               <p className="text-[10px] font-mono text-muted-foreground mb-1">OWNER: SET NAVI LEVEL</p>
               <div className="flex items-center gap-2">

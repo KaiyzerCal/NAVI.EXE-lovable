@@ -13,35 +13,48 @@ import { useNotificationCount } from "@/hooks/useNotificationCount";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-const navItems = [
-  { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/navi", icon: Compass, label: "Navi / Skins" },
-  { to: "/mavis", icon: MessageSquare, label: "Navi.EXE" },
-  { to: "/character", icon: User, label: "Character" },
-  { to: "/quests", icon: Swords, label: "Quests" },
-  { to: "/party", icon: Users, label: "Party & Friends" },
-  { to: "/net", icon: Globe, label: "The Net" },
-  { to: "/life", icon: HeartPulse, label: "Life" },
-  { to: "/abilities", icon: Sparkles, label: "Navi Abilities" },
-  { to: "/memory", icon: Brain, label: "What Navi Knows" },
-  { to: "/journal", icon: BookOpen, label: "Journal" },
-  { to: "/stats", icon: BarChart3, label: "Stats" },
-  { to: "/games", icon: Gamepad2, label: "Games" },
-  { to: "/guild", icon: Shield, label: "Guild" },
-  { to: "/leaderboard", icon: Trophy, label: "Leaderboard" },
-  { to: "/social", icon: Radio, label: "Feed" },
-  { to: "/inbox", icon: Inbox, label: "Inbox" },
-  { to: "/hangout", icon: Sparkles, label: "Navi Hangout" },
-  { to: "/search", icon: Search, label: "Search" },
-  { to: "/notifications", icon: Bell, label: "Notifications" },
-  { to: "/agents", icon: Bot, label: "Agents" },
-  { to: "/shop", icon: ShoppingBag, label: "Shop" },
-  { to: "/market", icon: TrendingUp, label: "Market" },
-  { to: "/season", icon: Calendar, label: "Season" },
-  { to: "/challenges", icon: Sword, label: "Challenges" },
-  { to: "/upgrade", icon: Zap, label: "Upgrade" },
-  { to: "/settings", icon: Settings, label: "Settings" },
+// Grouped so the menu stays short; a group opens to show its pages.
+const navGroups = [
+  { name: "Home", items: [
+    { to: "/", icon: LayoutDashboard, label: "Dashboard" },
+    { to: "/notifications", icon: Bell, label: "Notifications" },
+  ] },
+  { name: "Navi", items: [
+    { to: "/mavis", icon: MessageSquare, label: "Navi.EXE" },
+    { to: "/navi", icon: Compass, label: "Navi / Skins" },
+    { to: "/abilities", icon: Sparkles, label: "Navi Abilities" },
+    { to: "/memory", icon: Brain, label: "What Navi Knows" },
+    { to: "/agents", icon: Bot, label: "Agents" },
+  ] },
+  { name: "Game", items: [
+    { to: "/quests", icon: Swords, label: "Quests" },
+    { to: "/character", icon: User, label: "Character" },
+    { to: "/challenges", icon: Sword, label: "Challenges" },
+    { to: "/games", icon: Gamepad2, label: "Games" },
+    { to: "/season", icon: Calendar, label: "Season" },
+    { to: "/leaderboard", icon: Trophy, label: "Leaderboard" },
+    { to: "/stats", icon: BarChart3, label: "Stats" },
+  ] },
+  { name: "Life", items: [
+    { to: "/life", icon: HeartPulse, label: "Life" },
+    { to: "/journal", icon: BookOpen, label: "Journal" },
+  ] },
+  { name: "Social", items: [
+    { to: "/party", icon: Users, label: "Party & Friends" },
+    { to: "/guild", icon: Shield, label: "Guild" },
+    { to: "/inbox", icon: Inbox, label: "Inbox" },
+    { to: "/net", icon: Globe, label: "The Net" },
+    { to: "/hangout", icon: Sparkles, label: "Navi Hangout" },
+    { to: "/social", icon: Radio, label: "Feed" },
+    { to: "/search", icon: Search, label: "Search" },
+  ] },
+  { name: "Store", items: [
+    { to: "/shop", icon: ShoppingBag, label: "Shop" },
+    { to: "/market", icon: TrendingUp, label: "Market" },
+    { to: "/upgrade", icon: Zap, label: "Upgrade" },
+  ] },
 ];
+const settingsItem = { to: "/settings", icon: Settings, label: "Settings" };
 
 function NavItems({
   collapsed,
@@ -55,17 +68,12 @@ function NavItems({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
-  return (
-    <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-      {navItems.map(({ to, icon: Icon, label }) => {
+  // Only the group you're in starts open.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const unreadFor = (to: string) => (to === "/inbox" ? totalUnread : to === "/notifications" ? notifCount : 0);
+  const link = ({ to, icon: Icon, label }: typeof settingsItem) => {
         const isActive = location.pathname === to;
-        const isInbox = to === "/inbox";
-        const isNotifications = to === "/notifications";
-        const badge = isInbox && totalUnread > 0
-          ? totalUnread
-          : isNotifications && notifCount > 0
-          ? notifCount
-          : 0;
+        const badge = unreadFor(to);
         return (
           <NavLink
             key={to}
@@ -104,7 +112,36 @@ function NavItems({
             )}
           </NavLink>
         );
+  };
+
+  return (
+    <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+      {navGroups.map((group) => {
+        const current = group.items.some((i) => i.to === location.pathname);
+        const shown = collapsed || (open[group.name] ?? (current || group.name === "Home"));
+        const waiting = group.items.reduce((n, i) => n + unreadFor(i.to), 0);
+        return (
+          <div key={group.name} className="space-y-1">
+            {!collapsed && (
+              <button
+                onClick={() => setOpen((o) => ({ ...o, [group.name]: !shown }))}
+                aria-expanded={shown}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[11px] font-mono uppercase tracking-widest text-muted-foreground hover:text-primary"
+              >
+                <ChevronRight size={14} className={`transition-transform ${shown ? "rotate-90" : ""}`} />
+                <span className="flex-1 text-left">{group.name}</span>
+                {!shown && waiting > 0 && (
+                  <span className="min-w-[18px] h-[18px] rounded-full bg-destructive text-[9px] font-bold text-white flex items-center justify-center px-1 leading-none">
+                    {waiting > 99 ? "99+" : waiting}
+                  </span>
+                )}
+              </button>
+            )}
+            {shown && group.items.map(link)}
+          </div>
+        );
       })}
+      {link(settingsItem)}
     </nav>
   );
 }

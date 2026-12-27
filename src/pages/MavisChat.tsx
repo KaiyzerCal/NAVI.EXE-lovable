@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAppData, type DisplayMessage } from "@/contexts/AppDataContext";
 import { getOrCreateConversation, loadMessages, saveMessage } from "@/lib/chatService";
 import { executeAction as executeClientAction, type NaviAction, type NaviActionResult } from "@/lib/naviActions";
+import { withoutDoubleXp } from "@/lib/chatActions";
 import { useNavigate } from "react-router-dom";
 import { extractMemoriesFromMessage, compressMemories, buildMemoryContext } from "@/lib/memoryEngine";
 import { supabase } from "@/integrations/supabase/client";
@@ -242,12 +243,6 @@ function inferFallbackActions(userMessage: string, cleanText: string, appData?: 
         obtained_from: "navi",
       },
     }];
-  }
-
-  // XP award intent
-  if (/(give|award|add|grant)\s.*(\d+)\s*xp/i.test(msg)) {
-    const match = msg.match(/(\d+)\s*xp/i);
-    if (match) return [{ type: "award_xp", params: { amount: parseInt(match[1], 10) } }];
   }
 
   return [];
@@ -1116,9 +1111,9 @@ export default function MavisChat() {
 
           const cleanText = assistantContent;
           // Use function-calling actions; fall back to heuristics only if none extracted
-          const actions = functionCallingActions.length > 0
+          const actions = withoutDoubleXp(functionCallingActions.length > 0
             ? functionCallingActions
-            : inferFallbackActions(userContent, cleanText, { quests, entries, skills });
+            : inferFallbackActions(userContent, cleanText, { quests, entries, skills }));
 
           console.log("[NAVI] Response length:", assistantContent.length);
           console.log("[NAVI] Function-calling actions:", functionCallingActions.length);

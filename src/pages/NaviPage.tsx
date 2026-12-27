@@ -4,7 +4,8 @@ import ProgressBar from "@/components/ProgressBar";
 import { motion } from "framer-motion";
 import { Heart, Wifi, Shield, Zap, Sparkles, Lock, Check, Trophy, MessageSquare, Star, Eye, Wand2, RefreshCw } from "lucide-react";
 import { useState, useEffect } from "react";
-import { skinThumbUrl } from "@/lib/skinArt";
+import SkinArt, { skinSprite, useSkinStyle } from "@/components/SkinArt";
+import SkinStyleSwitch from "@/components/SkinStyleSwitch";
 import NaviTurntable from "@/components/NaviTurntable";
 import NaviErrorBoundary from "@/components/NaviErrorBoundary";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,6 @@ interface NaviSkin {
   rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
 }
 
-const getSkinUrl = (name: string) => skinThumbUrl(name);
 
 const RARITY_BORDER: Record<string, string> = {
   COMMON: "border-muted-foreground/30",
@@ -167,6 +167,9 @@ export default function NaviPage() {
   const paywall = usePaywall();
   const [selectedCategory, setSelectedCategory] = useState<SkinCategory | "ALL">("ALL");
   const [equippedSkin, setEquippedSkin] = useState("NETOP");
+  // The 3D turntable only when 3D is chosen, or the skin has no moving version.
+  const animatedStyle = useSkinStyle() === "animated";
+  const showSprite = animatedStyle && Boolean(skinSprite(equippedSkin));
   const [searchQuery, setSearchQuery] = useState("");
   const [previewSkin, setPreviewSkin] = useState<NaviSkin | null>(null);
   const [unlockedSkins, setUnlockedSkins] = useState<Set<string>>(new Set(["NETOP"]));
@@ -252,7 +255,7 @@ export default function NaviPage() {
           {previewSkin && (
             <div className="flex flex-col items-center p-6">
               <div className="w-56 h-56 rounded-lg bg-muted/30 border border-border flex items-center justify-center mb-4 overflow-hidden">
-                <img src={getSkinUrl(previewSkin.name)} alt={previewSkin.name} className="w-full h-full object-contain drop-shadow-[0_0_16px_hsl(185,100%,50%,0.3)]" />
+                <SkinArt name={previewSkin.name} size={208} alt={previewSkin.name} className="w-full h-full object-contain drop-shadow-[0_0_16px_hsl(185,100%,50%,0.3)]" />
               </div>
               <h3 className="font-display text-lg text-primary font-bold">{previewSkin.name}</h3>
               <div className="flex gap-2 mt-1 mb-3">
@@ -285,11 +288,15 @@ export default function NaviPage() {
             button below — a horizontal drag inside a click target would
             otherwise fire navigation on release. */}
         <div className="w-40 h-40 rounded-full bg-primary/5 border-2 border-primary/30 flex items-center justify-center glow-cyan mb-3 relative">
-          <NaviTurntable skinName={equippedSkin} size={136} />
+          {showSprite
+            ? <SkinArt name={equippedSkin} size={136} alt={equippedSkin} />
+            : <NaviTurntable skinName={equippedSkin} size={136} />}
           <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-neon-green border-2 border-background flex items-center justify-center">
             <Wifi size={10} className="text-background" />
           </div>
         </div>
+
+        <div className="mb-3"><SkinStyleSwitch /></div>
 
         <button
           onClick={() => navigate("/mavis")}
@@ -453,7 +460,7 @@ export default function NaviPage() {
             return (
             <button key={skin.name} onClick={() => setPreviewSkin(skin)} className={`rounded border p-2 flex flex-col items-center gap-1.5 transition-all relative group ${RARITY_BORDER[skin.rarity]} ${RARITY_BG[skin.rarity]} ${equippedSkin === skin.name ? "ring-1 ring-primary" : ""} cursor-pointer hover:border-primary/60`}>
               <div className={`w-12 h-12 rounded-full overflow-hidden bg-muted/30 flex items-center justify-center ${!unlocked ? "opacity-40 grayscale" : ""}`}>
-                <img src={getSkinUrl(skin.name)} alt={skin.name} className={`w-full h-full object-contain ${unlocked ? "drop-shadow-[0_0_6px_hsl(185,100%,50%,0.3)]" : ""}`} loading="lazy" />
+                <SkinArt name={skin.name} size={46} animated={false} alt={skin.name} className={`w-full h-full object-contain ${unlocked ? "drop-shadow-[0_0_6px_hsl(185,100%,50%,0.3)]" : ""}`} loading="lazy" />
               </div>
               <p className="font-mono text-[8px] text-foreground leading-tight text-center truncate w-full">{skin.name}</p>
               <span className={`text-[7px] font-mono ${skin.rarity === "LEGENDARY" ? "text-accent" : skin.rarity === "EPIC" ? "text-secondary" : skin.rarity === "RARE" ? "text-primary" : "text-muted-foreground"}`}>{skin.rarity}</span>

@@ -12,7 +12,7 @@ import { Swords, Star, BookOpen, Activity, TrendingUp, Zap, MessageSquare, Wifi,
 import { useAppData } from "@/contexts/AppDataContext";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { skinThumbUrl } from "@/lib/skinArt";
+import SkinArt from "@/components/SkinArt";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -50,7 +50,6 @@ export default function Dashboard() {
 
   const loading = profileLoading || questsLoading || journalLoading;
 
-  const skinUrl = skinThumbUrl(profile.equipped_skin);
   const bondAvg = Math.round((profile.bond_affection + profile.bond_trust + profile.bond_loyalty) / 3);
   const operatorXp = profile.operator_xp ?? profile.xp_total ?? 0;
   const operatorLevel = profile.operator_level ?? 1;
@@ -112,7 +111,7 @@ export default function Dashboard() {
             onClick={() => navigate("/navi")}
             className="w-32 h-32 rounded-full bg-primary/5 border-2 border-primary/30 flex items-center justify-center glow-cyan mb-4 relative overflow-hidden cursor-pointer hover:border-primary/60 transition-all group"
           >
-            <img src={skinUrl} alt="NAVI" className="w-24 h-24 object-contain group-hover:scale-105 transition-transform" />
+            <SkinArt name={profile.equipped_skin} size={96} alt="NAVI" className="w-24 h-24 object-contain group-hover:scale-105 transition-transform" />
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-neon-green border-2 border-background flex items-center justify-center">
               <Wifi size={8} className="text-background" />
             </div>

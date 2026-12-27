@@ -1,10 +1,10 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from "framer-motion";
-import { getNaviCharacter } from "@/components/navi-characters";
+import { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import { skinThumbUrl } from "@/lib/skinArt";
 import { useAppData } from "@/contexts/AppDataContext";
-import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, buddyStyle, type BuddyMoment } from "@/lib/naviBuddy";
+import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, type BuddyMoment } from "@/lib/naviBuddy";
 
 type Act = BuddyMoment | "idle" | "wave" | "sleepy" | "poke";
 
@@ -33,7 +33,7 @@ export default function NaviCompanion() {
   const navigate = useNavigate();
   const still = useReducedMotion();
   const [on, setOn] = useState(buddyOn);
-  const [style, setStyle] = useState(buddyStyle);
+  const style = useSkinStyle();
   const [act, setAct] = useState<Act>(isNight() ? "sleepy" : "idle");
   const [say, setSay] = useState("");
   const [beat, setBeat] = useState(0);
@@ -51,7 +51,7 @@ export default function NaviCompanion() {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   useEffect(() => {
-    const toggle = () => { setOn(buddyOn()); setStyle(buddyStyle()); };
+    const toggle = () => setOn(buddyOn());
     const react = (e: Event) => play((e as CustomEvent<BuddyMoment>).detail);
     window.addEventListener(TOGGLE_EVENT, toggle);
     window.addEventListener(BUDDY_EVENT, react);
@@ -88,9 +88,7 @@ export default function NaviCompanion() {
   if (!on || !loadedId || HIDDEN.includes(pathname)) return null;
   const a = ACTS[act];
   const skin = profile.equipped_skin;
-  // New operators carry DEFAULT, which shares Netop's look.
-  const name = String(skin || "DEFAULT").toUpperCase();
-  const Sprite = style === "animated" ? getNaviCharacter(name === "DEFAULT" ? "NETOP" : name) : null;
+  const Sprite = style === "animated" ? skinSprite(skin) : null;
   const render = <img src={skinThumbUrl(skin)} alt="" draggable={false} className="w-full h-full object-contain" />;
 
   return (

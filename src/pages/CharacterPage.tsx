@@ -20,7 +20,7 @@ import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppData } from "@/contexts/AppDataContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { skinThumbUrl } from "@/lib/skinArt";
+import SkinArt from "@/components/SkinArt";
 import { supabase } from "@/integrations/supabase/client";
 import {
   SKIN_DEFINITIONS,
@@ -65,7 +65,6 @@ function SkinCard({
   const glow = RARITY_GLOW[def.rarity];
   const [imgError, setImgError] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const storageUrl = skinThumbUrl(def.name);
 
   async function generateAiSkin(e: React.MouseEvent) {
     e.stopPropagation();
@@ -98,7 +97,7 @@ function SkinCard({
       )}
       <div className="w-14 h-14 relative flex items-center justify-center">
         {showAi && !imgError ? (
-          <img src={storageUrl} alt={def.name} className="w-14 h-14 object-contain rounded" onError={() => setImgError(true)} />
+          <SkinArt name={def.name} size={56} animated={false} alt={def.name} className="w-14 h-14 object-contain rounded" onError={() => setImgError(true)} />
         ) : showAi && imgError ? (
           <button onClick={generateAiSkin} disabled={generating}
             className="w-14 h-14 rounded border border-dashed border-primary/30 flex flex-col items-center justify-center gap-1 text-primary/50 hover:text-primary hover:border-primary/60 transition-colors">
@@ -619,12 +618,9 @@ export default function CharacterPage() {
                 {/* Currently equipped */}
                 <div className="mb-4 p-3 rounded border border-primary/30 bg-primary/5 flex items-center gap-3">
                   <div className="w-10 h-10 shrink-0">
-                    <img
-                      src={skinThumbUrl(profile.equipped_skin)}
-                      alt={profile.equipped_skin ?? ""}
+                    <SkinArt name={profile.equipped_skin} size={40} alt={profile.equipped_skin ?? ""}
                       className="w-10 h-10 object-contain rounded"
-                      onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                    />
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                   </div>
                   <div>
                     <p className="text-[10px] font-mono text-muted-foreground">EQUIPPED</p>

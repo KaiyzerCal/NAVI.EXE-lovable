@@ -13,11 +13,3 @@ export function setBuddyOn(on: boolean) {
   else localStorage.setItem(OFF_KEY, "1");
   window.dispatchEvent(new Event(TOGGLE_EVENT));
 }
-
-/** The two kinds of skin art: the moving sprite, or the 3D render. */
-export type BuddyStyle = "animated" | "render";
-export const buddyStyle = (): BuddyStyle => (localStorage.getItem("navi.buddy.style") === "render" ? "render" : "animated");
-export function setBuddyStyle(style: BuddyStyle) {
-  localStorage.setItem("navi.buddy.style", style);
-  window.dispatchEvent(new Event(TOGGLE_EVENT));
-}

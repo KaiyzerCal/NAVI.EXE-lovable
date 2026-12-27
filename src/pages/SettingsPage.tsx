@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { PUSH_UNSUPPORTED_HINT, sendTestAlert } from "@/components/PushPrompt";
 import BlockedList from "@/components/safety/BlockedList";
-import { buddyOn, setBuddyOn, buddyStyle, setBuddyStyle, type BuddyStyle } from "@/lib/naviBuddy";
+import { buddyOn, setBuddyOn } from "@/lib/naviBuddy";
 
 const ENCOURAGEMENT_OPTIONS = ["Low", "Moderate", "High"] as const;
 const STYLE_OPTIONS = ["Casual", "Direct", "Poetic", "Technical"] as const;
@@ -73,7 +73,6 @@ function OptionRow<T extends string>({
 
 export default function SettingsPage() {
   const [buddy, setBuddy] = useState(buddyOn);
-  const [skinKind, setSkinKind] = useState<BuddyStyle>(buddyStyle);
   const { profile, updateProfile, profileLoading: loading } = useAppData();
   const { user, signOut } = useAuth();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -315,16 +314,6 @@ export default function SettingsPage() {
             <span>Animated NAVI on screen</span>
             <input type="checkbox" checked={buddy} onChange={(e) => { setBuddy(e.target.checked); setBuddyOn(e.target.checked); }} />
           </label>
-          {buddy && (
-            <label className="flex items-center justify-between gap-3 mt-2 text-xs font-body">
-              <span>Its skin style</span>
-              <select value={skinKind} onChange={(e) => { const v = e.target.value as BuddyStyle; setSkinKind(v); setBuddyStyle(v); }}
-                className="bg-muted border border-border rounded px-2 py-1 text-[10px] font-mono">
-                <option value="animated">Animated</option>
-                <option value="render">3D</option>
-              </select>
-            </label>
-          )}
         </HudCard>
 
         {/* Navi Personality */}

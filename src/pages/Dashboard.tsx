@@ -8,13 +8,14 @@ import DayStepIn from "@/components/navi/DayStepIn";
 import PushPrompt from "@/components/PushPrompt";
 import RecapCard from "@/components/reliability/RecapCard";
 import { motion } from "framer-motion";
-import { Swords, Star, BookOpen, Activity, TrendingUp, Zap, MessageSquare, Wifi, Heart, Loader2, Snowflake, Shield } from "lucide-react";
+import { ChevronDown, Flame, Swords, Star, BookOpen, Activity, TrendingUp, Zap, MessageSquare, Wifi, Heart, Loader2, Snowflake, Shield } from "lucide-react";
 import { useAppData } from "@/contexts/AppDataContext";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import SkinArt from "@/components/SkinArt";
 import { useMyForm } from "@/hooks/useMyForm";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
 
 const fadeIn = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.3 } };
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const { user, session } = useAuth();
   const { toast } = useToast();
   const [usingFreeze, setUsingFreeze] = useState(false);
+  const isMobile = useIsMobile();
+  const [more, setMore] = useState(false);
 
   const handleUseFreeze = async () => {
     setUsingFreeze(true);
@@ -88,17 +91,8 @@ export default function Dashboard() {
     );
   }
 
-  return (
-    <div>
-      <PushPrompt dismissible />
-      <DayStepIn />
-      <TodayPanel />
-      <RecapCard />
-      <FirstWeek />
-      <div className="space-y-4 mb-4 empty:hidden">
-        <RaidCard />
-      </div>
-
+  const heroBlock = (
+    <>
       {/* Hero: Navi Partner */}
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
@@ -167,7 +161,11 @@ export default function Dashboard() {
           </div>
         </div>
       </motion.div>
+    </>
+  );
 
+  const freezeBlock = (
+    <>
       {/* Streak Freeze */}
       {((profile as any).streak_freeze_count > 0 || profile.current_streak > 0) && (
         <motion.div {...fadeIn} className="bg-card border border-blue-400/20 rounded p-4 mb-4">
@@ -194,7 +192,11 @@ export default function Dashboard() {
           </div>
         </motion.div>
       )}
+    </>
+  );
 
+  const statsBlock = (
+    <>
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {[
@@ -219,7 +221,11 @@ export default function Dashboard() {
           </HudCard>
         </motion.div>
       </div>
+    </>
+  );
 
+  const gridBlock = (
+    <>
       {/* Bottom Grid */}
       <div className="grid lg:grid-cols-2 gap-4">
         <motion.div {...fadeIn} transition={{ delay: 0.2 }}>
@@ -267,6 +273,62 @@ export default function Dashboard() {
           </HudCard>
         </motion.div>
       </div>
+    </>
+  );
+
+  // A phone gets who you are and what's next; everything else waits behind one button.
+  if (isMobile) {
+    return (
+      <div>
+        <div className="bg-card border border-primary/20 border-glow rounded-lg p-3 mb-4 flex items-center gap-3">
+          <button onClick={() => navigate("/navi")} aria-label="Open your Navi"
+            className="shrink-0 w-16 h-16 rounded-full bg-primary/5 border-2 border-primary/30 flex items-center justify-center overflow-hidden">
+            <SkinArt name={profile.equipped_skin} form={myForm} size={52} alt="NAVI" className="w-12 h-12 object-contain" />
+          </button>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-display text-base text-primary font-bold truncate">{profile.navi_name || "NAVI.EXE"}</h2>
+              <span className="shrink-0 flex items-center gap-1 text-xs font-mono text-neon-amber"><Flame size={12} />{profile.current_streak}d</span>
+            </div>
+            <ProgressBar value={operatorXp} max={xpForLevel(operatorLevel + 1)} variant="cyan" label={`LVL ${operatorLevel}`} size="md" />
+          </div>
+        </div>
+        <DayStepIn />
+        <TodayPanel compact />
+        <PushPrompt dismissible />
+        <FirstWeek />
+        <button onClick={() => setMore((v) => !v)} aria-expanded={more}
+          className="w-full flex items-center justify-center gap-2 rounded border border-border py-3 mb-4 text-[10px] font-mono tracking-widest text-muted-foreground">
+          {more ? "SHOW LESS" : "MORE: RAID, STATS AND ACTIVITY"} <ChevronDown size={12} className={more ? "rotate-180" : ""} />
+        </button>
+        {more && (
+          <>
+            <div className="space-y-4 mb-4 empty:hidden"><RaidCard /></div>
+            <RecapCard />
+            {freezeBlock}
+            {statsBlock}
+            {gridBlock}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PushPrompt dismissible />
+      <DayStepIn />
+      <TodayPanel />
+      <RecapCard />
+      <FirstWeek />
+      <div className="space-y-4 mb-4 empty:hidden">
+        <RaidCard />
+      </div>
+
+      {heroBlock}
+      {freezeBlock}
+      {statsBlock}
+      {gridBlock}
     </div>
   );
 }

@@ -109,7 +109,7 @@ function QuickCapture() {
 }
 
 /** From 6 PM, or from the evening notification: let go of what won't happen and set up tomorrow. */
-function EveningCheckIn() {
+function EveningCheckIn({ compact }: { compact?: boolean }) {
   const { quests, createQuest, deleteQuest } = useAppData() as any;
   const [params, setParams] = useSearchParams();
   const today = new Date().toDateString();
@@ -117,6 +117,7 @@ function EveningCheckIn() {
   const [drop, setDrop] = useState<string[]>([]);
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
   const open = quests.filter((q: any) => q.type === "Daily" && !q.completed).slice(0, 8);
   const asked = params.get("checkin") === "1";
   if (!asked && (done || new Date().getHours() < 18 || !open.length)) return null;
@@ -127,6 +128,15 @@ function EveningCheckIn() {
     params.delete("checkin");
     setParams(params, { replace: true });
   };
+
+  // On a phone it waits as one line, so it doesn't repeat the whole list above it.
+  if (compact && !asked && !shown) {
+    return (
+      <button onClick={() => setShown(true)} className="w-full text-left rounded border border-neon-amber/40 px-3 py-2 text-[10px] font-mono text-neon-amber">
+        EVENING CHECK-IN // SET UP TOMORROW
+      </button>
+    );
+  }
 
   const save = async () => {
     setBusy(true);
@@ -183,10 +193,10 @@ function LeaguePrize() {
   );
 }
 
-export default function TodayExtras() {
+export default function TodayExtras({ compact }: { compact?: boolean }) {
   return (
     <>
-      <EveningCheckIn />
+      <EveningCheckIn compact={compact} />
       <QuickCapture />
       <LeaguePrize />
     </>

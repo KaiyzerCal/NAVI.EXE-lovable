@@ -16,7 +16,7 @@ import TodayExtras from "@/components/reliability/TodayExtras";
 type Reminder = { id: string; text: string; due_at: string };
 
 /** Navi speaks first, then today's missions and reminders. */
-export default function TodayPanel() {
+export default function TodayPanel({ compact }: { compact?: boolean }) {
   const { user } = useAuth();
   const { profile, quests, toggleQuest } = useAppData();
   const navigate = useNavigate();
@@ -37,6 +37,9 @@ export default function TodayPanel() {
   const doneToday = quests.filter((q) => q.completed && new Date(q.updated_at).toDateString() === new Date().toDateString()).length;
 
   // Must match streak_reward() in the database.
+  const list = [...open, ...others];
+  const shown = compact ? list.slice(0, 3) : list;
+
   const nextStreak = [[3, 20], [7, 50], [14, 100], [30, 200], [60, 350], [100, 600], [365, 2000]].find(([d]) => d > (profile.current_streak ?? 0));
 
   const invite = async () => {
@@ -55,7 +58,7 @@ export default function TodayPanel() {
   };
 
   return (
-    <section className="mb-6 rounded-lg border border-primary/30 bg-card p-4 space-y-3">
+    <section className="mb-4 md:mb-6 rounded-lg border border-primary/30 bg-card p-4 space-y-3">
       <p className="text-sm font-body text-foreground">
         <span className="font-display text-primary">{profile.navi_name || "NAVI"}:</span>{" "}
         {greeting({
@@ -66,9 +69,9 @@ export default function TodayPanel() {
 
       <h2 className="text-[10px] font-mono tracking-widest text-muted-foreground">TODAY</h2>
 
-      {open.length + others.length > 0 && (
+      {list.length > 0 && (
         <ul className="space-y-1">
-          {[...open, ...others].map((q) => (
+          {shown.map((q) => (
             <li key={q.id} className="flex items-center gap-2">
               <button onClick={() => toggleQuest(q.id)} aria-label={`Complete ${q.name}`}
                 className="shrink-0 w-7 h-7 rounded border border-neon-green/40 flex items-center justify-center text-neon-green hover:bg-neon-green/10">
@@ -80,11 +83,14 @@ export default function TodayPanel() {
           ))}
         </ul>
       )}
+      {list.length > shown.length && (
+        <button onClick={() => navigate("/quests")} className="text-[10px] font-mono text-primary">+{list.length - shown.length} MORE</button>
+      )}
 
       {open.some((q) => (q as any).source === "navi_daily") && (
         <p className="text-[10px] font-mono text-neon-amber">DAILY CLEAR: finish all of today's Navi missions for +30 Codex.</p>
       )}
-      {nextStreak && (
+      {!compact && nextStreak && (
         <p className="text-[10px] font-mono text-muted-foreground">NEXT STREAK REWARD: day {nextStreak[0]}, +{nextStreak[1]} Codex (you're at {profile.current_streak}).</p>
       )}
 
@@ -93,7 +99,7 @@ export default function TodayPanel() {
       <HabitList todayOnly />
       <TodayCalendar />
 
-      <TodayExtras />
+      <TodayExtras compact={compact} />
 
       {reminders.map((r) => (
         <p key={r.id} className="flex items-center gap-2 text-xs font-body text-muted-foreground">
@@ -110,11 +116,13 @@ export default function TodayPanel() {
         <button onClick={() => navigate("/mavis?call=1")} className="flex items-center gap-1 px-3 py-2 rounded border border-border text-muted-foreground text-[10px] font-mono">
           <Phone size={12} /> TALK
         </button>
+        {!compact && (
         <button onClick={() => navigate("/notifications")} className="flex items-center gap-1 px-3 py-2 rounded border border-border text-muted-foreground text-[10px] font-mono">
           <AlarmClock size={12} /> REMIND ME
         </button>
+        )}
         <button onClick={invite} className="ml-auto flex items-center gap-1 px-3 py-2 rounded border border-border text-muted-foreground text-[10px] font-mono">
-          <Share2 size={12} /> INVITE A FRIEND
+          <Share2 size={12} /> {compact ? "INVITE" : "INVITE A FRIEND"}
         </button>
       </div>
     </section>

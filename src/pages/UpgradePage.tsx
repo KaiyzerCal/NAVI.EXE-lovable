@@ -12,7 +12,7 @@ import { Capacitor } from "@capacitor/core";
 
 const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Push notifications and reminders", "Party, guild and shared missions"];
 const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All standard skins", "All personality modes"];
-const ELITE_FEATURES = ["Everything in Core", "Stronger AI model for NAVI chat", "Exclusive Elite skins"];
+const ELITE_FEATURES = ["Everything in Core", "Stronger AI model for your first 100 chats a day", "Exclusive Elite skins"];
 
 export default function UpgradePage() {
   const [params] = useSearchParams();

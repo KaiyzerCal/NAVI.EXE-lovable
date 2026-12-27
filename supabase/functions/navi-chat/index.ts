@@ -1356,6 +1356,10 @@ serve(async (req) => {
     // Server-derived identity — ignores any client-supplied context.user_id.
     const userId: string = authedUser.id;
 
+    // Which plan this person is on comes from the database, never from the request.
+    let elitePremium = false;
+    let serverTier = "free";
+
     // ── Subscription enforcement ──────────────────────────────────────────────
     // Free tier: 15 msg/day cap. Core + Elite + admins: unlimited.
     if (userId && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
@@ -1370,8 +1374,20 @@ serve(async (req) => {
           const p = profiles?.[0];
           const tier = p?.subscription_tier ?? "free";
 
+          serverTier = tier;
           // Core and Elite users are always unlimited — skip remaining checks.
-          if (tier !== "free") { /* unlimited */ }
+          if (tier === "elite") {
+            // Elite gets the stronger model for the first 100 messages each day, to cap its cost.
+            const today = new Date().toISOString().slice(0, 10);
+            const used = p?.message_count_reset_date === today ? Number(p?.daily_message_count ?? 0) : 0;
+            elitePremium = used < 100;
+            fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
+              method: "PATCH",
+              headers: { ...serviceHeaders, "Content-Type": "application/json", Prefer: "return=minimal" },
+              body: JSON.stringify({ daily_message_count: used + 1, message_count_reset_date: today }),
+            }).catch(() => {});
+          }
+          else if (tier !== "free") { /* unlimited */ }
           else {
             // Belt-and-suspenders: also check admin_users table in case the
             // profile tier hasn't been updated after admin was added to DB.
@@ -1562,7 +1578,7 @@ serve(async (req) => {
       searchClient ? recentHangout(searchClient, userId).catch(() => "") : Promise.resolve(""),
     ]);
 
-    const systemPrompt = buildSystemPrompt(context || {}, webSearchResults, semanticMemories, searchResults) + hangout;
+    const systemPrompt = buildSystemPrompt({ ...(context || {}), subscription_tier: serverTier }, webSearchResults, semanticMemories, searchResults) + hangout;
 
     const chatPayload = {
       messages: [
@@ -1589,13 +1605,33 @@ serve(async (req) => {
     const isUnfunded = (r: Response | null) =>
       !r || r.status === 401 || r.status === 402 || r.status === 403 || r.status === 429 || r.status >= 500;
 
+    // Elite first: the stronger model they pay for. Any failure falls through to the normal chain.
+    if (elitePremium && OPENAI_API_KEY) {
+      try {
+        const eliteRes = await fetchHeaderBounded("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...chatPayload, model: Deno.env.get("OPENAI_MODEL_ELITE") ?? "gpt-4o" }),
+        }, T.provider);
+        if (eliteRes.ok) {
+          response = eliteRes;
+          usedProvider = "openai (elite)";
+          selectedProvider = usedProvider;
+        } else {
+          console.warn(`Elite model unavailable (status=${eliteRes.status}), using the normal chain.`);
+        }
+      } catch (e) {
+        console.error("Elite model fetch threw:", e);
+      }
+    }
+
     // Tier 0 — Gemini 2.0 Flash, direct Google API key (free, 15 RPM).
     // Deliberately NOT the Lovable Gateway's "google/gemini-2.5-flash" model
     // below — that's the same underlying model but billed against Lovable AI
     // credits. This hits Gemini directly, at no Lovable cost, exactly the
     // free-tier-first pattern mythos-vantara's _shared/providers.ts already
     // uses for MAVIS/council/persona chat (callGeminiStream / Tier 0a).
-    if (GEMINI_API_KEY) {
+    if (!response && GEMINI_API_KEY) {
       try {
         const geminiRes = await fetchHeaderBounded(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:streamGenerateContent?key=${GEMINI_API_KEY}&alt=sse`,
@@ -1675,7 +1711,7 @@ serve(async (req) => {
             Authorization: `Bearer ${LOVABLE_API_KEY}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ ...chatPayload, model: context?.subscription_tier === "elite" ? "google/gemini-2.5-pro" : "google/gemini-2.5-flash" }),
+          body: JSON.stringify({ ...chatPayload, model: serverTier === "elite" ? "google/gemini-2.5-pro" : "google/gemini-2.5-flash" }),
         }, T.provider);
       } catch (e) {
         console.error("Lovable AI gateway fetch threw:", e);
@@ -1697,7 +1733,7 @@ serve(async (req) => {
             Authorization: `Bearer ${OPENAI_API_KEY}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ ...chatPayload, model: context?.subscription_tier === "elite" ? "gpt-4o" : "gpt-4o-mini" }),
+          body: JSON.stringify({ ...chatPayload, model: serverTier === "elite" ? "gpt-4o" : "gpt-4o-mini" }),
         }, T.provider);
         // OpenAI 429 is often a short burst limit rather than a hard quota
         // stop — retry once after a short backoff before giving up.
@@ -1714,7 +1750,7 @@ serve(async (req) => {
             body: JSON.stringify({ ...chatPayload, model: "gpt-4o-mini" }),
           }, T.provider);
         }
-        usedProvider = context?.subscription_tier === "elite" ? "openai (gpt-4o)" : "openai (gpt-4o-mini)";
+        usedProvider = serverTier === "elite" ? "openai (gpt-4o)" : "openai (gpt-4o-mini)";
         selectedProvider = usedProvider;
       } catch (e) {
         console.error("OpenAI fallback fetch threw:", e);
@@ -1738,7 +1774,7 @@ serve(async (req) => {
         console.warn("Anthropic tier skipped: no user turn to send.");
       } else {
         try {
-          const model = context?.subscription_tier === "elite" ? ANTHROPIC_MODEL_ELITE : ANTHROPIC_MODEL;
+          const model = serverTier === "elite" ? ANTHROPIC_MODEL_ELITE : ANTHROPIC_MODEL;
           const claudeRes = await fetchHeaderBounded("https://api.anthropic.com/v1/messages", {
             method: "POST",
             headers: {

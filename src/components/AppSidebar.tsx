@@ -126,9 +126,9 @@ function NavItems({
               <button
                 onClick={() => setOpen((o) => ({ ...o, [group.name]: !shown }))}
                 aria-expanded={shown}
-                className="w-full flex items-center gap-2 px-3 py-2 text-[11px] font-mono uppercase tracking-widest text-muted-foreground hover:text-primary"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded text-base font-body font-semibold text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               >
-                <ChevronRight size={14} className={`transition-transform ${shown ? "rotate-90" : ""}`} />
+                <ChevronRight size={18} className={`transition-transform ${shown ? "rotate-90" : ""}`} />
                 <span className="flex-1 text-left">{group.name}</span>
                 {!shown && waiting > 0 && (
                   <span className="min-w-[18px] h-[18px] rounded-full bg-destructive text-[9px] font-bold text-white flex items-center justify-center px-1 leading-none">
@@ -137,7 +137,7 @@ function NavItems({
                 )}
               </button>
             )}
-            {shown && group.items.map(link)}
+            {shown && <div className={collapsed ? "space-y-1" : "space-y-1 pl-4"}>{group.items.map(link)}</div>}
           </div>
         );
       })}

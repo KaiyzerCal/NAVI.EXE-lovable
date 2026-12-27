@@ -87,8 +87,10 @@ export default function Dashboard() {
   return (
     <div>
       <TodayPanel />
-      <TodayCalendar />
-      <RaidCard />
+      <div className="space-y-4 mb-4 empty:hidden">
+        <TodayCalendar />
+        <RaidCard />
+      </div>
 
       {/* Hero: Navi Partner */}
       <motion.div

@@ -530,8 +530,6 @@ const NAVI_TOOLS = [
           bond_affection: { type: "integer" },
           bond_trust: { type: "integer" },
           bond_loyalty: { type: "integer" },
-          perception: { type: "integer" },
-          luck: { type: "integer" },
           codex_points: { type: "integer" },
           cali_coins: { type: "integer" },
           character_class: { type: "string" },

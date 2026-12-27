@@ -30,6 +30,9 @@ export default function TodayPanel() {
   const open = daily.filter((q) => !q.completed).slice(0, 5);
   const doneToday = quests.filter((q) => q.completed && new Date(q.updated_at).toDateString() === new Date().toDateString()).length;
 
+  // Must match streak_reward() in the database.
+  const nextStreak = [[3, 20], [7, 50], [14, 100], [30, 200], [60, 350], [100, 600], [365, 2000]].find(([d]) => d > (profile.current_streak ?? 0));
+
   const invite = async () => {
     if (!user) return;
     const url = inviteLink(user.id);
@@ -68,6 +71,13 @@ export default function TodayPanel() {
             </li>
           ))}
         </ul>
+      )}
+
+      {open.some((q) => (q as any).source === "navi_daily") && (
+        <p className="text-[10px] font-mono text-neon-amber">DAILY CLEAR: finish all of today's Navi missions for +30 Codex.</p>
+      )}
+      {nextStreak && (
+        <p className="text-[10px] font-mono text-muted-foreground">NEXT STREAK REWARD: day {nextStreak[0]}, +{nextStreak[1]} Codex (you're at {profile.current_streak}).</p>
       )}
 
       {reminders.map((r) => (

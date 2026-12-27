@@ -517,7 +517,7 @@ export async function executeAction(userId: string, action: NaviAction): Promise
         // navi-chat/index.ts — no legitimate reason for this action to set
         // them) are deliberately excluded. Kept in sync with
         // navi-actions/index.ts's profileAllowedKeys.
-        const allowed = ["display_name", "character_class", "mbti_type", "navi_name", "navi_personality", "equipped_skin", "subclass", "perception", "luck", "onboarding_done", "notification_settings", "user_navi_description"];
+        const allowed = ["display_name", "character_class", "mbti_type", "navi_name", "navi_personality", "equipped_skin", "subclass", "onboarding_done", "notification_settings", "user_navi_description"];
         const updates: any = {};
         for (const key of allowed) if (p[key] !== undefined) updates[key] = p[key];
         if (!Object.keys(updates).length) return fail(type, "No updatable profile fields provided");

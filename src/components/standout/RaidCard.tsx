@@ -51,7 +51,7 @@ export default function RaidCard() {
               {b.members.map((m) => <li key={m.user_id}>{m.name}: {m.damage}</li>)}
             </ul>
             <p className="text-[10px] font-mono text-muted-foreground">
-              Each finished quest is one hit, up to 10 each. At least two of you must hit it. Ends {new Date(b.ends_at).toLocaleDateString(undefined, { weekday: "long" })}.
+              Each finished quest is a hit (critical hits count double), up to 10 damage each. At least two of you must hit it. Ends {new Date(b.ends_at).toLocaleDateString(undefined, { weekday: "long" })}.
             </p>
             {b.defeated && b.mine > 0 && !b.claimed && (
               <Button size="sm" disabled={busy} onClick={() => claim(b.group_id)} className="text-[10px] font-mono">CLAIM 100 XP</Button>

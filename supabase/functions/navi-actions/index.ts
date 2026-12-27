@@ -38,8 +38,8 @@ const SHOP_ONLY_STATS = ["xp_multiplier", "quest_slots", "skin_trial"];
 // Bond grows from activity (database triggers), so it is not settable here.
 const profileAllowedKeys = [
   "display_name", "character_class", "mbti_type",
-  "navi_name", "navi_personality", "equipped_skin", "subclass", "perception",
-  "luck", "onboarding_done", "notification_settings", "user_navi_description", "last_active",
+  "navi_name", "navi_personality", "equipped_skin", "subclass",
+  "onboarding_done", "notification_settings", "user_navi_description", "last_active",
 ] as const;
 
 function asStringArray(value: unknown): string[] {

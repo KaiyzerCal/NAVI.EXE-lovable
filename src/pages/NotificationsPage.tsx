@@ -49,6 +49,7 @@ const TYPE_ICON: Record<string, IconConfig> = {
   STREAK:        { icon: Flame,        color: "text-orange-400" },
   DM:            { icon: MessageSquare, color: "text-primary" },
   QUEST_DUE:     { icon: Swords,       color: "text-amber-400" },
+  LOOT:          { icon: Star,         color: "text-amber-400" },
   ACHIEVEMENT:   { icon: Trophy,       color: "text-amber-400" },
   PARTY_INVITE:  { icon: Users,        color: "text-green-400" },
   GUILD_INVITE:  { icon: Shield,       color: "text-blue-400" },

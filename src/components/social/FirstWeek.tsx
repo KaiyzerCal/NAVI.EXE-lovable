@@ -13,7 +13,7 @@ const STEPS = [
   { key: "alerts", label: "Turn on alerts", to: "/notifications" },
 ] as const;
 
-/** A short checklist for someone's first week. */
+/** The user guide: a short checklist for someone's first week. */
 export default function FirstWeek() {
   const { user } = useAuth();
   const key = `navi_first_week_hidden_${user?.id}`;
@@ -44,8 +44,8 @@ export default function FirstWeek() {
   return (
     <div className="rounded-lg border border-primary/30 bg-card p-3 mb-4">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-[10px] font-mono text-primary">YOUR FIRST WEEK // {STEPS.filter((s) => done[s.key]).length} OF {STEPS.length}</p>
-        <button aria-label="Hide the first week guide" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }} className="text-muted-foreground"><X size={12} /></button>
+        <p className="text-[10px] font-mono text-primary">USER GUIDE // {STEPS.filter((s) => done[s.key]).length} OF {STEPS.length}</p>
+        <button aria-label="Hide the user guide" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }} className="text-muted-foreground"><X size={12} /></button>
       </div>
       {STEPS.map((s) => (
         <Link key={s.key} to={s.to} className={`flex items-center gap-2 py-1 text-xs font-body ${done[s.key] ? "text-muted-foreground line-through" : ""}`}>

@@ -127,6 +127,20 @@
       "when": 1798397934894,
       "tag": "0017_navi_operator",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798399509916,
+      "tag": "0018_standing_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798399524501,
+      "tag": "0019_life",
+      "breakpoints": true
     }
   ]
 }

@@ -913,6 +913,64 @@ export type Database = {
         }
         Relationships: []
       }
+      habit_checks: {
+        Row: {
+          day: string
+          done: boolean
+          habit_id: string
+          paid: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          done?: boolean
+          habit_id: string
+          paid?: boolean
+          user_id: string
+        }
+        Update: {
+          day?: string
+          done?: boolean
+          habit_id?: string
+          paid?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "habit_checks_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      habits: {
+        Row: {
+          created_at: string
+          days: number[]
+          id: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          days?: number[]
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          days?: number[]
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       health_days: {
         Row: {
           day: string
@@ -938,6 +996,25 @@ export type Database = {
         }
         Relationships: []
       }
+      health_goals: {
+        Row: {
+          kind: string
+          target: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          kind: string
+          target: number
+          user_id: string
+        }
+        Update: {
+          kind?: string
+          target?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       health_keys: {
         Row: {
           created_at: string
@@ -957,6 +1034,34 @@ export type Database = {
           key_hash?: string
           last_seen_at?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      health_logs: {
+        Row: {
+          created_at: string
+          day: string
+          id: string
+          kind: string
+          user_id: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: string
+          id?: string
+          kind: string
+          user_id: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          id?: string
+          kind?: string
+          user_id?: string
+          value?: number
         }
         Relationships: []
       }
@@ -1105,6 +1210,56 @@ export type Database = {
           id?: string
           metadata?: NonNullable<Json>
           score?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      money_budgets: {
+        Row: {
+          category: string
+          monthly: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          monthly: number
+          user_id: string
+        }
+        Update: {
+          category?: string
+          monthly?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      money_entries: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          day: string
+          id: string
+          note: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          day: string
+          id?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          day?: string
+          id?: string
+          note?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1463,6 +1618,49 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      navi_orders: {
+        Row: {
+          ask: string
+          cadence: string
+          created_at: string
+          hour: number
+          id: string
+          last_report: string | null
+          last_run: string | null
+          next_run: string
+          user_id: string
+          web: boolean
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          ask: string
+          cadence: string
+          created_at?: string
+          hour: number
+          id?: string
+          last_report?: string | null
+          last_run?: string | null
+          next_run: string
+          user_id: string
+          web?: boolean
+          weekday?: number
+        }
+        Update: {
+          ask?: string
+          cadence?: string
+          created_at?: string
+          hour?: number
+          id?: string
+          last_report?: string | null
+          last_run?: string | null
+          next_run?: string
+          user_id?: string
+          web?: boolean
+          weekday?: number
+        }
+        Relationships: []
       }
       navi_persona: {
         Row: {
@@ -2510,6 +2708,37 @@ export type Database = {
         }
         Relationships: []
       }
+      savings_goals: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          rewarded: boolean
+          saved: number
+          target: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          rewarded?: boolean
+          saved?: number
+          target: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          rewarded?: boolean
+          saved?: number
+          target?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       season_progress: {
         Row: {
           baseline_xp: number
@@ -2943,12 +3172,24 @@ export type Database = {
         Args: { p_comment: string; p_proof: string }
         Returns: number
       }
+      add_habit: {
+        Args: { p_days?: number[]; p_name: string }
+        Returns: undefined
+      }
       add_reminder: {
         Args: { p_text: string; p_user_id?: string; p_when: string }
         Returns: string
       }
       add_repeating_reminder: {
         Args: { p_repeat: string; p_text: string; p_when: string }
+        Returns: string
+      }
+      add_savings_goal: {
+        Args: { p_name: string; p_target: number }
+        Returns: undefined
+      }
+      add_to_savings: {
+        Args: { p_amount: number; p_name: string }
         Returns: string
       }
       admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -3014,9 +3255,35 @@ export type Database = {
         Args: { _type: string; _user: string }
         Returns: number
       }
+      check_habit: {
+        Args: { p_done?: boolean; p_name: string }
+        Returns: number
+      }
       check_in_party_mission: {
         Args: { p_mission_id: string; p_note?: string }
         Returns: boolean
+      }
+      claim_due_orders: {
+        Args: { p_limit?: number }
+        Returns: {
+          ask: string
+          cadence: string
+          created_at: string
+          hour: number
+          id: string
+          last_report: string | null
+          last_run: string | null
+          next_run: string
+          user_id: string
+          web: boolean
+          weekday: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "navi_orders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       claim_league: { Args: Record<PropertyKey, never>; Returns: number }
       claim_raid: { Args: { p_group: string }; Returns: number }
@@ -3038,6 +3305,16 @@ export type Database = {
         Returns: number
       }
       create_health_key: { Args: Record<PropertyKey, never>; Returns: string }
+      create_order: {
+        Args: {
+          p_ask: string
+          p_cadence: string
+          p_hour: number
+          p_web?: boolean
+          p_weekday?: number
+        }
+        Returns: string
+      }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
       evening_checkins: { Args: Record<PropertyKey, never>; Returns: undefined }
@@ -3049,6 +3326,17 @@ export type Database = {
       finish_plan: { Args: { p_plan: string }; Returns: string }
       gear_bonus: { Args: { p_stat: string; p_user: string }; Returns: number }
       group_link: { Args: { p_group: string; p_kind: string }; Returns: string }
+      habit_board: {
+        Args: { p_user: string }
+        Returns: {
+          days: number[]
+          done_today: boolean
+          due_today: boolean
+          id: string
+          name: string
+          streak: number
+        }[]
+      }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
@@ -3105,6 +3393,8 @@ export type Database = {
           xp: number
         }[]
       }
+      life_insights: { Args: Record<PropertyKey, never>; Returns: string[] }
+      life_summary: { Args: { p_user: string }; Returns: string }
       log_ai_tokens: {
         Args: { p_in: number; p_model: string; p_out: number }
         Returns: undefined
@@ -3113,8 +3403,16 @@ export type Database = {
         Args: { p_message: string; p_path?: string; p_stack?: string }
         Returns: undefined
       }
+      log_health: {
+        Args: { p_kind: string; p_value: number }
+        Returns: undefined
+      }
       log_navi_event: {
         Args: { _body: string; _kind: string; _user: string }
+        Returns: undefined
+      }
+      log_spend: {
+        Args: { p_amount: number; p_category: string; p_note?: string }
         Returns: undefined
       }
       luck_of: { Args: { p_user: string }; Returns: number }
@@ -3125,6 +3423,17 @@ export type Database = {
           id: string
           navi_name: string
           username: string
+        }[]
+      }
+      my_habits: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          days: number[]
+          done_today: boolean
+          due_today: boolean
+          id: string
+          name: string
+          streak: number
         }[]
       }
       my_invites: {
@@ -3142,6 +3451,16 @@ export type Database = {
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
+      next_order_run: {
+        Args: {
+          p_after: string
+          p_cadence: string
+          p_hour: number
+          p_tz: string
+          p_weekday: number
+        }
+        Returns: string
+      }
       next_plan_time: {
         Args: { _a: string; _after: string; _b: string }
         Returns: string
@@ -3161,6 +3480,14 @@ export type Database = {
       operator_name: { Args: { _user: string }; Returns: string }
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }
+      order_limits: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          level: number
+          slots: number
+          web: boolean
+        }[]
+      }
       pay_party_mission: { Args: { _mission_id: string }; Returns: number }
       people_to_meet: {
         Args: Record<PropertyKey, never>
@@ -3254,6 +3581,14 @@ export type Database = {
       }
       send_due_reminders: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      set_budget: {
+        Args: { p_category: string; p_monthly: number }
+        Returns: undefined
+      }
+      set_health_goal: {
+        Args: { p_kind: string; p_target: number }
         Returns: undefined
       }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }

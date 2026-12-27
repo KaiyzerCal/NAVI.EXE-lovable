@@ -13,6 +13,8 @@ import { useAppData } from "@/contexts/AppDataContext";
 import type { Quest, QuestType, CreateQuestInput } from "@/hooks/useQuests";
 import UploadZone from "@/components/UploadZone";
 import GoalPlanner from "@/components/GoalPlanner";
+import Campaigns from "@/components/elite/Campaigns";
+import AwayMissions from "@/components/elite/AwayMissions";
 import { usePaywall } from "@/hooks/usePaywall";
 import { UnlockWithCoreCard } from "@/components/UnlockWithCoreCard";
 
@@ -536,6 +538,8 @@ export default function QuestsPage() {
       )}
 
       <GoalPlanner onCreated={refetchQuests} />
+      <Campaigns onChanged={refetchQuests} />
+      <AwayMissions />
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-2 mb-5">

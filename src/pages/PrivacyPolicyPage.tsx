@@ -60,10 +60,11 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc list-inside space-y-1 ml-2">
               <li><strong>Supabase</strong> — database, authentication, file storage, and backend functions</li>
               <li><strong>AI model providers</strong> — Lovable AI Gateway, OpenAI, Google (Gemini), Groq and Anthropic. They write your NAVI's replies, daily missions, weekly recap and goal plans, describe files you upload, and pick out memories. To do that they receive the relevant chat messages, quests, journal titles or text, memories and files. If one is unavailable, another answers. OpenAI also generates the embeddings behind memory search</li>
+              <li><strong>Your calendar (optional)</strong> — if you connect one, we store its private link and the next two weeks of event names and times, which the AI providers above receive to plan around them. Friends never see them. Disconnecting deletes both</li>
               <li><strong>ElevenLabs</strong> — turns NAVI's replies into speech when you use voice, when it is available</li>
               <li><strong>Your device or browser</strong> — reads replies aloud when ElevenLabs isn't used, and turns your speech into text. It may send the text or audio to its maker (such as Google, Apple or Microsoft) to do this</li>
               <li><strong>Composio</strong> — only if you turn on agent actions, connects the outside accounts you choose</li>
-              <li><strong>Tavily</strong> — provides web search results used by certain AI features</li>
+              <li><strong>Tavily</strong> — provides web search results used by certain AI features, including the searches your NAVI makes on away missions</li>
               <li><strong>Stripe</strong> — payment processing for subscriptions</li>
               <li><strong>Sentry</strong> — crash and error reporting</li>
             </ul>

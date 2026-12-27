@@ -1,3 +1,4 @@
+import CalendarCard from "@/components/elite/CalendarCard";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import { motion, AnimatePresence } from "framer-motion";
@@ -237,6 +238,8 @@ export default function SettingsPage() {
       <div className="space-y-4">
 
         <BlockedList />
+
+        <CalendarCard />
 
         {/* Profile */}
         <HudCard title="PROFILE" icon={<User size={14} />}>

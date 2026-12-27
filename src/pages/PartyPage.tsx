@@ -8,6 +8,7 @@ import HudCard from "@/components/HudCard";
 import { useParty } from "@/hooks/useParty";
 import PartyMissions from "@/components/PartyMissions";
 import FriendsList from "@/components/FriendsList";
+import DuoStreaks from "@/components/social/DuoStreaks";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Loader2, Users, Crown, LogOut, Trash2, Swords, Plus } from "lucide-react";
@@ -187,6 +188,7 @@ export default function PartyPage() {
       )}
 
       <div className={party ? "" : "mt-6"}>
+        <DuoStreaks />
         <FriendsList />
       </div>
 

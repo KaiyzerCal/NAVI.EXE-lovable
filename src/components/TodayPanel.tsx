@@ -7,6 +7,8 @@ import { useAppData } from "@/contexts/AppDataContext";
 import { toast } from "@/hooks/use-toast";
 import { inviteLink } from "@/lib/invite";
 import { greeting } from "@/lib/greeting";
+import SlippedQuests from "@/components/SlippedQuests";
+import DuoStreaks from "@/components/social/DuoStreaks";
 import HabitList from "@/components/life/HabitList";
 import TodayCalendar from "@/components/elite/TodayCalendar";
 import TodayExtras from "@/components/reliability/TodayExtras";
@@ -86,6 +88,8 @@ export default function TodayPanel() {
         <p className="text-[10px] font-mono text-muted-foreground">NEXT STREAK REWARD: day {nextStreak[0]}, +{nextStreak[1]} Codex (you're at {profile.current_streak}).</p>
       )}
 
+      <SlippedQuests />
+      <DuoStreaks compact />
       <HabitList todayOnly />
       <TodayCalendar />
 

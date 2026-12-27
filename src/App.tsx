@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ErrorFallback from "@/components/ErrorFallback";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -159,6 +159,7 @@ function AppContent() {
 const STREAK_MILESTONES = [7, 14, 30, 60, 100];
 
 function AppShell() {
+  const navigate = useNavigate();
   const { profile, updateProfile } = useAppData();
   const { autoPost, newPostCount, clearNewCount } = useFeed();
   const { user } = useAuth();
@@ -211,7 +212,9 @@ function AppShell() {
     if (newPostCount > 0 && newPostCount > prevNewPostCountRef.current) {
       const onSocialPage = window.location.pathname === "/social";
       if (!onSocialPage) {
-        toast({
+        const shown = toast({
+          className: "cursor-pointer",
+          onClick: () => { navigate("/social"); shown.dismiss(); },
           title: "New activity in feed",
           description: `${newPostCount} new post${newPostCount !== 1 ? "s" : ""} from operators`,
         });
@@ -232,7 +235,14 @@ function AppShell() {
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
         (payload) => {
           const n = payload.new as any;
-          toast({ title: n.title, description: n.body?.slice(0, 60) ?? "" });
+          // Tapping the popup opens the page it's about.
+          const url = typeof n.metadata?.url === "string" && n.metadata.url.startsWith("/") ? n.metadata.url : "/notifications";
+          const shown = toast({
+            title: n.title,
+            description: n.body?.slice(0, 60) ?? "",
+            className: "cursor-pointer",
+            onClick: () => { navigate(url); shown.dismiss(); },
+          });
         }
       )
       .subscribe();

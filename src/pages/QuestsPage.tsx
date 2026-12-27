@@ -1,4 +1,5 @@
 import ProveIt from "@/components/standout/ProveIt";
+import RankTrial from "@/components/RankTrial";
 import AutoQuest from "@/components/standout/AutoQuest";
 import PageHeader from "@/components/PageHeader";
 import ProgressBar from "@/components/ProgressBar";
@@ -532,6 +533,8 @@ export default function QuestsPage() {
           <Plus size={14} /> NEW QUEST
         </button>
       </PageHeader>
+
+      <RankTrial />
 
       {atQuestLimit && (
         <div className="mb-5">

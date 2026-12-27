@@ -4,6 +4,7 @@ import { corsHeadersFor, handlePreflight } from "../_shared/cors.ts";
 import { getAuthedUser, serviceClient } from "../_shared/auth.ts";
 import { chatCompletion, parseJson } from "../_shared/llm.ts";
 import { aiLimit } from "../_shared/aiGate.ts";
+import { naviVoice } from "../_shared/voice.ts";
 
 Deno.serve(async (req) => {
   const pre = handlePreflight(req);
@@ -24,7 +25,8 @@ Deno.serve(async (req) => {
       sb.from("quests").select("name, type, completed").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(30),
       sb.from("skills").select("name, category, level").eq("user_id", user.id).limit(20),
     ]);
-    const { ai_consent_at: _, ...who } = me;
+    const { ai_consent_at: _, ...profile } = me;
+    const who = { ...profile, personality: await naviVoice(sb, user.id) };
     const body = await req.json().catch(() => ({}));
     if (body?.action === "diary") {
       const day = new Date().toISOString().slice(0, 10);

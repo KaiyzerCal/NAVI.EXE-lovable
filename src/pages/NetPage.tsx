@@ -11,6 +11,7 @@ import BattleChips from "@/components/navi/BattleChips";
 import NetStory from "@/components/navi/NetStory";
 import NaviDiary from "@/components/navi/NaviDiary";
 import NaviPlans from "@/components/navi/NaviPlans";
+import NaviVoiceEditor from "@/components/navi/NaviVoiceEditor";
 import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -228,6 +229,8 @@ export default function NetPage() {
           <NaviStyleEditor me={me} onSaved={load} />
         </HudCard>
       )}
+
+      <NaviVoiceEditor />
 
       <HudCard title="NAVI DIARY" icon={<BookOpen size={14} />}>
         <NaviDiary />

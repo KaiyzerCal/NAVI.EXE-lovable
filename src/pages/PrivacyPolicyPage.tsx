@@ -72,7 +72,7 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p>
               In Navi Hangout, your NAVI may mention your level, streak, number of finished quests and shared mission
-              status, which the friends, party or guild members in that hangout can read. It never shares your chats,
+              status, which the friends, party or guild members in that hangout can read. Your NAVI also has a short personality description, written from the personality you chose and how you use the app, that shapes how it talks in hangouts. It is written to hold no facts about you, and you can read, rewrite or reset it on The Net page. It never shares your chats,
               journal or memories there. If you write or approve a Navi card and choose to share it, your NAVI draws on it
               too. Each NAVI keeps its own short notes from hangouts, which you can read and delete. A routine you mark as
               teachable can be offered to, and copied by, people whose NAVIs hang out with yours.

@@ -5,6 +5,7 @@ import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { triggerEmbed } from "../_shared/embedTrigger.ts";
 import { chatCompletion, hasProvider, parseJson } from "../_shared/llm.ts";
 import { hangoutDialogue, proposeMission, takeaway, type Speaker } from "../_shared/hangout.ts";
+import { naviVoice } from "../_shared/voice.ts";
 import { aiLimit } from "../_shared/aiGate.ts";
 
 // Retrigger: the live deployment of this function had drifted to an old
@@ -508,6 +509,7 @@ async function runCompanionChatter(sb: any, only?: string): Promise<any[]> {
         sb.from("navi_hangout_memories").select("content").eq("user_id", p.id).order("created_at", { ascending: false }).limit(8),
       ]);
       p.card = card?.content ?? "";
+      p.voice = await naviVoice(sb, p.id);
       p.news = (events ?? []).filter((e: any) => e.user_id === p.id).slice(0, 2).map((e: any) => e.body);
       const { data: rel } = await sb.from("navi_relations").select("other_id, talks, joke").eq("user_id", p.id);
       p.relations = Object.fromEntries((rel ?? []).map((x: any) => [x.other_id, x]));

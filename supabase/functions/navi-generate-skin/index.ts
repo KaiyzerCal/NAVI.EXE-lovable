@@ -266,21 +266,54 @@ const EVOLUTION_SKINS = new Set([
   "atomspark", "soulblade", "heartbond", "hexcore", "gemstone", "starmark",
   "eye of truth", "oracle", "anchor", "axiom", "sovereign", "specter",
 ]);
-const EVOLUTION_FORMS: Record<string, string> = {
-  stage2: "Draw its SECOND evolution: the same creature grown older and stronger, about 3.5 heads tall, athletic, its outfit upgraded into sleek cyber gear with a chest emblem and more glowing circuitry.",
-  stage3: "Draw its FINAL evolution: the same creature fully grown, about 5 heads tall, imposing and majestic, with ornate advanced gear, flowing elements and wings or an aura of energy.",
-  armor: "Draw its ARMORED evolution: the same creature, about 3 heads tall, encased in heavy segmented battle armour with a helmet and visor, shoulder plates, gauntlets and armoured boots.",
-};
+// Evolved and final forms each take a different body plan per skin, so neither is
+// just the base form with more on it, and the 72 don't all evolve the same way.
+const STAGE2_BODIES = [
+  "a lean feral hunter in a low pouncing crouch, long powerful legs, big clawed hands, wild flowing fur, mane or plumage",
+  "a heavy brawler with a hulking upper body and huge forearms, small hips, planted wide, its element crusted on its fists",
+  "a slender mystic floating off the ground with legs tucked, long sweeping ears or crest, ribbons of its element spiralling around it",
+  "a swift duelist mid-stride, narrow and tall, its own limbs ending in natural blades or crystal edges",
+  "a sleek four-legged runner, low to the ground, tail and ears streaming back",
+];
+const STAGE3_BODIES = [
+  "a colossal four-legged mythic beast seen from the front, shoulders towering, enormous antler or horn crown, mane made of living energy",
+  "a serpentine spirit with no legs, its long body coiling in two great loops, head raised high, fins and whiskers of light",
+  "a tall faceless-mask deity hovering, four arms, a huge halo ring and orbiting relics, its lower body dissolving into its element",
+  "a giant sky predator with its wings as its arms, talons forward, the wingspan far wider than it is tall, no clothing",
+  "an ancient titan guardian built of stone, crystal and light around a glowing core, the creature's head small above massive shoulders",
+  "a nine-tailed celestial creature standing on all fours, the fan of tails or streamers filling the frame behind it",
+];
+const EVOLUTION_FORMS = new Set(["stage2", "stage3", "armor"]);
+// Where each form is stored. The first evolved and final drawings stay where they were.
+const EVOLUTION_FILES: Record<string, string> = { stage2: "stage2-v2", stage3: "stage3-v2", armor: "armor" };
+// Skins the new evolved and final drawings are open for.
+const REDRAWN = new Set(["shadowbunny"]);
 
 function evolutionPrompt(skinName: string, form: string): string {
+  const i = Math.max(0, [...EVOLUTION_SKINS].indexOf(skinName.toLowerCase()));
+  const subject = form === "armor"
+    ? [
+        `The attached image shows the character "${skinName}".`,
+        "Draw its ARMORED evolution: the same creature, about 3 heads tall, encased in heavy segmented battle armour with a helmet and visor, shoulder plates, gauntlets and armoured boots.",
+        "Keep what makes it recognisable: the same species, head and ear shape, main colours and eye colour.",
+      ]
+    : [
+        `The attached image shows "${skinName}" in its small first form. Use it ONLY to learn its species, colour palette and eye colour.`,
+        "Do NOT keep its pose, outfit, proportions or chibi body. Draw a creature that looks dramatically different at a glance, even as a black silhouette.",
+        form === "stage2"
+          ? `Draw its evolved form: an adolescent creature reshaped into ${STAGE2_BODIES[i % STAGE2_BODIES.length]}.`
+          : `Draw its final form: a fully transcended creature reshaped into ${STAGE3_BODIES[i % STAGE3_BODIES.length]}.`,
+        form === "stage2"
+          ? "No jacket, no body armour, no human bodybuilder torso or abs. The change is in its anatomy and its element."
+          : "Not a humanoid in armour and not the earlier creature with wings added. It should feel like a legendary being.",
+        "Keep a clear family link through the shape of the ears or crest, the colours and the eyes.",
+      ];
   return [
-    `The attached image shows the character "${skinName}".`,
-    EVOLUTION_FORMS[form],
-    "Keep what makes it recognisable: the same species, head and ear shape, main colours and eye colour.",
+    ...subject,
     "High-end stylized 3D CGI render, like a modern animated film or designer collectible, with real depth,",
     "physically based materials, three-point studio lighting and a strong rim light.",
     "Do not copy any character from an existing game, show or comic.",
-    "Full body, facing forward, centred, the whole figure inside the frame. One character only. No text, logos, border or frame.",
+    "Seen from the front, centred, the whole figure inside the frame. One character only. No text, logos, border or frame.",
     BACKGROUNDS.chroma,
   ].join(" ");
 }
@@ -439,18 +472,17 @@ serve(async (req) => {
     if (evolve !== undefined) {
       const slug = String(skinName).toLowerCase();
       const form = String(evolve);
-      if (!EVOLUTION_SKINS.has(slug) || !Object.hasOwn(EVOLUTION_FORMS, form)) return reply({ error: "not available" }, 400);
+      if (!EVOLUTION_SKINS.has(slug) || !EVOLUTION_FORMS.has(form) || (form !== "armor" && !REDRAWN.has(slug))) return reply({ error: "not available" }, 400);
       const bucket = supabase.storage.from("navi-skins");
-      const out = `evolution/${slug}/${form}.png`;
+      const file = EVOLUTION_FILES[form];
+      const out = `evolution/${slug}/${file}.png`;
       const url = `${supabaseUrl}/storage/v1/object/public/navi-skins/${out}`;
       if ((await bucket.download(out)).data) return reply({ url, cached: true });
 
-      // Stage 2 grows from the 3D skin and stage 3 from stage 2. The armored
-      // form grows from the March art, or the 3D skin where there is none.
+      // Both evolutions start from the 3D skin, so one doesn't inherit the other's look.
+      // The armored form grows from the March art, or the 3D skin where there is none.
       const base = `cgi/${slug}.png`;
-      const sources = form === "stage3" ? [`evolution/${slug}/stage2.png`]
-        : form === "armor" ? [`${slug.replaceAll(" ", "")}.png`, base]
-        : [base];
+      const sources = form === "armor" ? [`${slug.replaceAll(" ", "")}.png`, base] : [base];
       let reference: Uint8Array | undefined;
       for (const from of sources) {
         const { data } = await bucket.download(from);
@@ -466,7 +498,7 @@ serve(async (req) => {
         const { error } = await bucket.upload(out, art, { contentType: "image/png", upsert: false });
         if (error) return reply({ error: error.message }, 500);
         // The app shows these small almost everywhere.
-        const small = await bucket.upload(`evolution/${slug}/thumb/${form}.png`, await makeThumb(art, 384), { contentType: "image/png", upsert: true });
+        const small = await bucket.upload(`evolution/${slug}/thumb/${file}.png`, await makeThumb(art, 384), { contentType: "image/png", upsert: true });
         if (small.error) return reply({ error: small.error.message }, 500);
         return reply({ url, model });
       }

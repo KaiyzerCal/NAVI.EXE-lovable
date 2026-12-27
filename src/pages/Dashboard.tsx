@@ -4,6 +4,8 @@ import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import ProgressBar from "@/components/ProgressBar";
 import TodayPanel from "@/components/TodayPanel";
+import PushPrompt from "@/components/PushPrompt";
+import RecapCard from "@/components/reliability/RecapCard";
 import TodayCalendar from "@/components/elite/TodayCalendar";
 import { motion } from "framer-motion";
 import { Swords, Star, BookOpen, Activity, TrendingUp, Zap, MessageSquare, Wifi, Heart, Loader2, Snowflake, Shield } from "lucide-react";
@@ -87,7 +89,9 @@ export default function Dashboard() {
 
   return (
     <div>
+      <PushPrompt dismissible />
       <TodayPanel />
+      <RecapCard />
       <FirstWeek />
       <div className="space-y-4 mb-4 empty:hidden">
         <TodayCalendar />

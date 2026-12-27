@@ -86,7 +86,7 @@ export default function SettingsPage() {
   const [checkingUsername, setCheckingUsername] = useState(false);
   const usernameDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [notifications, setNotifications] = useState({
-    questReminders: true, streakWarnings: true, xpMilestones: false, dailySummary: true,
+    messages: true, navi: true, questReminders: true, streakWarnings: true, game: true, social: true,
   });
   const push = usePushNotifications();
 
@@ -97,7 +97,10 @@ export default function SettingsPage() {
     setNaviName(profile.navi_name ?? "NAVI");
     setUsername(profile.username ?? "");
     setPersonality(parsePersonality(profile.navi_personality));
-    if (profile.notification_settings) setNotifications((prev) => ({ ...prev, ...profile.notification_settings }));
+    if (profile.notification_settings) {
+      const saved = profile.notification_settings as unknown as Record<string, boolean>;
+      setNotifications((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, saved[k] ?? v])) as typeof prev);
+    }
   }, [loading, profile.display_name]); // re-sync when profile loads
 
   // Validate username uniqueness with debounce
@@ -354,7 +357,7 @@ export default function SettingsPage() {
           </div>
           <div className="space-y-3">
             {(Object.entries(notifications) as [keyof typeof notifications, boolean][]).map(([key, enabled]) => {
-              const labels: Record<keyof typeof notifications, string> = { questReminders: "Quest Reminders", streakWarnings: "Streak Warnings", xpMilestones: "XP Milestones", dailySummary: "Daily Summary" };
+              const labels: Record<keyof typeof notifications, string> = { messages: "Messages from people", navi: "Your Navi and hangouts", questReminders: "Reminders and quests due", streakWarnings: "Streaks", game: "Loot, raids and missions", social: "Follows and invites" };
               return (
                 <div key={key} className="flex items-center justify-between">
                   <span className="text-sm font-body">{labels[key]}</span>

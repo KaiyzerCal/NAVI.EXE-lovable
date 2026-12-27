@@ -1,3 +1,4 @@
+import PushPrompt from "@/components/PushPrompt";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -566,6 +567,10 @@ function StepLaunch({
             ? `Do "${firstQuest.name}", then open Quests and mark it done to earn your first ${firstQuest.xp_reward} XP.`
             : "Head to Quests and create one Main quest that matters to you right now. One goal. That's all it takes to start the engine."}
         </p>
+      </div>
+
+      <div className="text-left">
+        <PushPrompt />
       </div>
 
       <button

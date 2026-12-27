@@ -55,7 +55,7 @@ export default function BattleChips({ spars }: { spars: { id: string; label: str
             </div>
           );
         })}
-        <p className="text-[10px] font-mono text-muted-foreground">A chip adds its bonus only if you earn XP during the match.</p>
+        <p className="text-[10px] font-mono text-muted-foreground">A chip adds its bonus only if you finish a spar quest.</p>
       </div>
     </HudCard>
   );

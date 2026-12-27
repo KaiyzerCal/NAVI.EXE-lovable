@@ -16,6 +16,7 @@ import NaviStyleEditor from "@/components/navi/NaviStyleEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
+import SparRules from "@/components/navi/SparRules";
 import { bondName, moodOf, wakeNavis, type NaviWorld, type Place, type Spar, type WorldNavi } from "@/lib/navi";
 
 const PLACES: { id: Place; label: string }[] = [
@@ -46,11 +47,15 @@ export default function NetPage() {
   const [busy, setBusy] = useState(false);
   const [mission, setMission] = useState("");
   const [planned, setPlanned] = useState(0);
+  const [arena, setArena] = useState("mix");
+  const [sheets, setSheets] = useState<Record<string, { quests: { name: string; points: number }[]; mine: number[]; theirs: number[] }>>({});
 
   const load = useCallback(async () => {
     const { data, error } = await (supabase as any).rpc("navi_world");
     setFailed(Boolean(error));
     if (data) setWorld(data);
+    const { data: sheet } = await (supabase as any).rpc("spar_sheet");
+    if (sheet) setSheets(sheet);
   }, []);
 
   useEffect(() => {
@@ -100,16 +105,18 @@ export default function NetPage() {
   const openSpar = pick ? world.spars.find((s) => s.status !== "done" && [s.challenger, s.opponent].includes(pick.user_id)) : null;
 
   const sparLine = (s: Spar) => {
+    const sheet = sheets[s.id];
     const mine = s.challenger === user?.id ? s.challenger_score : s.opponent_score;
     const theirs = s.challenger === user?.id ? s.opponent_score : s.challenger_score;
     const other = name(s.challenger === user?.id ? s.opponent : s.challenger);
     return (
-      <div key={s.id} className="bg-muted/30 border border-border rounded px-3 py-2 flex items-center gap-2">
+      <div key={s.id} className="bg-muted/30 border border-border rounded px-3 py-2 space-y-2">
+        <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0">
           <p className="text-xs font-body truncate">vs {other}</p>
           <p className="text-[10px] font-mono text-muted-foreground">
             {s.status === "pending" ? (s.opponent === user?.id ? "Challenged you" : "Waiting for an answer")
-              : `${mine} : ${theirs} XP · ${s.status === "done" ? (s.winner ? (s.winner === user?.id ? "YOU WON" : "YOU LOST") : "DRAW")
+              : `${mine} : ${theirs} ${sheet ? "PTS" : "XP"} · ${s.status === "done" ? (s.winner ? (s.winner === user?.id ? "YOU WON" : "YOU LOST") : "DRAW")
               : endsIn(s.ends_at!)}`}
           </p>
         </div>
@@ -119,6 +126,21 @@ export default function NetPage() {
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => call("answer_spar", { p_spar: s.id, p_accept: false })} className="text-[10px] font-mono">NO</Button>
           </>
         )}
+        </div>
+        {sheet && s.status !== "done" && sheet.quests.map((q, i) => {
+          const done = sheet.mine.includes(i);
+          const live = s.status === "active" && new Date(s.ends_at!).getTime() > Date.now();
+          return (
+            <label key={i} className="flex items-center gap-2 text-xs font-body">
+              <input type="checkbox" checked={done} disabled={!live || busy}
+                onChange={() => call("mark_spar_quest", { p_spar: s.id, p_idx: i, p_done: !done })} />
+              <span className={`flex-1 ${done ? "line-through text-muted-foreground" : ""}`}>{q.name}</span>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {sheet.theirs.includes(i) ? "THEY DID IT · " : ""}{q.points}
+              </span>
+            </label>
+          );
+        })}
       </div>
     );
   };
@@ -173,7 +195,11 @@ export default function NetPage() {
           {pick.user_id !== user?.id && (
             <div className="flex flex-wrap gap-2 pt-3">
               <Button size="sm" onClick={() => setMessaging(pick)} className="text-[10px] font-mono"><MessageSquare size={10} className="mr-1" /> MESSAGE</Button>
-              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => call("start_spar", { p_opponent: pick.user_id })} className="text-[10px] font-mono">
+              <select value={arena} onChange={(e) => setArena(e.target.value)} aria-label="Spar arena"
+                className="bg-muted border border-border rounded px-2 py-1 text-[10px] font-mono">
+                <option value="mix">Mixed arena</option><option value="body">Body</option><option value="mind">Mind</option><option value="life">Life</option>
+              </select>
+              <Button variant="outline" size="sm" disabled={busy || Boolean(openSpar)} onClick={() => call("start_spar", { p_opponent: pick.user_id, p_arena: arena })} className="text-[10px] font-mono">
                 <Swords size={10} className="mr-1" /> {openSpar ? "MATCH ON" : "SPAR"}
               </Button>
             </div>
@@ -199,7 +225,8 @@ export default function NetPage() {
 
       <HudCard title="SPARRING" icon={<Swords size={14} />}>
         <div className="space-y-2">
-          <p className="text-[10px] font-mono text-muted-foreground">Three hours. Whoever earns more XP from real progress wins. Tap a NAVI to challenge it.</p>
+          <p className="text-[10px] font-mono text-muted-foreground">Three hours, three matched quests. Tap a NAVI to challenge it.</p>
+          <SparRules />
           {world.spars.map(sparLine)}
         </div>
       </HudCard>

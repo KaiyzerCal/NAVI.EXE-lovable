@@ -248,25 +248,26 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-// Evolution forms: three stages of one Navi, grown from the original March art.
-// Only the skins listed here can be drawn, each stage once, so the cost of this
+// Evolution forms. The 3D skin is a Navi's base form; it evolves twice from
+// there, and has a separate armored form based on the original March art.
+// Only the skins listed here can be drawn, each form once, so the cost of this
 // path is capped at three pictures per listed skin whoever calls it.
 const EVOLUTION_SKINS = new Set(["shadowbunny"]);
-const EVOLUTION_FORMS: Record<number, string> = {
-  1: "FIRST form: small and compact, about 2.5 heads tall, a young cyber-creature with a few simple armour plates, a visor-like helmet and thin glowing circuit lines.",
-  2: "SECOND form: taller and athletic, about 4 heads tall, sleek segmented cyborg armour, a chest emblem, mechanical claws and a pair of energy wings.",
-  3: "FINAL form: tall and imposing, about 6 heads tall, ornate heavy cyborg armour, a crowned helmet, large layered blade-like wings and a flowing armoured mantle.",
+const EVOLUTION_FORMS: Record<string, string> = {
+  stage2: "Draw its SECOND evolution: the same creature grown older and stronger, about 3.5 heads tall, athletic, its outfit upgraded into sleek cyber gear with a chest emblem and more glowing circuitry.",
+  stage3: "Draw its FINAL evolution: the same creature fully grown, about 5 heads tall, imposing and majestic, with ornate advanced gear, flowing elements and wings or an aura of energy.",
+  armor: "Draw its ARMORED evolution: the same creature, about 3 heads tall, encased in heavy segmented battle armour with a helmet and visor, shoulder plates, gauntlets and armoured boots.",
 };
 
-function evolutionPrompt(skinName: string, stage: number): string {
+function evolutionPrompt(skinName: string, form: string): string {
   return [
     `The attached image shows the character "${skinName}".`,
-    "Draw this same character as an original cyborg battle companion, as one stage of its evolution.",
-    EVOLUTION_FORMS[stage],
+    EVOLUTION_FORMS[form],
     "Keep what makes it recognisable: the same species, head and ear shape, main colours and eye colour.",
-    "Bold anime game art with clean dark outlines, cel shading and glowing accents.",
+    "High-end stylized 3D CGI render, like a modern animated film or designer collectible, with real depth,",
+    "physically based materials, three-point studio lighting and a strong rim light.",
     "Do not copy any character from an existing game, show or comic.",
-    "Full body, facing forward, centred. One character only. No text, logos, border or frame.",
+    "Full body, facing forward, centred, the whole figure inside the frame. One character only. No text, logos, border or frame.",
     BACKGROUNDS.chroma,
   ].join(" ");
 }
@@ -399,7 +400,7 @@ serve(async (req) => {
       // Build the rotatable turntable frames for this skin, using its existing
       // front render as the reference every other angle is derived from.
       turntable,
-      // 1, 2 or 3: draw that evolution form (see EVOLUTION_SKINS).
+      // "stage2", "stage3" or "armor": draw that form (see EVOLUTION_SKINS).
       evolve,
     } = await req.json();
     if (!skinName) throw new Error("skinName required");
@@ -424,25 +425,36 @@ serve(async (req) => {
 
     if (evolve !== undefined) {
       const slug = String(skinName).toLowerCase();
-      const stage = Number(evolve);
-      if (!EVOLUTION_SKINS.has(slug) || !EVOLUTION_FORMS[stage]) return reply({ error: "not available" }, 400);
+      const form = String(evolve);
+      if (!EVOLUTION_SKINS.has(slug) || !Object.hasOwn(EVOLUTION_FORMS, form)) return reply({ error: "not available" }, 400);
       const bucket = supabase.storage.from("navi-skins");
-      const out = `evolution/${slug}/${stage}.png`;
+      const out = `evolution/${slug}/${form}.png`;
       const url = `${supabaseUrl}/storage/v1/object/public/navi-skins/${out}`;
       if ((await bucket.download(out)).data) return reply({ url, cached: true });
 
-      // Each form grows from the one before it; the first from the March art.
-      const from = stage === 1 ? `${slug}.png` : `evolution/${slug}/${stage - 1}.png`;
-      const { data: blob } = await bucket.download(from);
-      if (!blob) return reply({ error: `missing ${from}` }, 409);
-      const reference = new Uint8Array(await blob.arrayBuffer());
+      // Stage 2 grows from the 3D skin and stage 3 from stage 2. The armored
+      // form grows from the March art, or the 3D skin where there is none.
+      const base = `cgi/${slug}.png`;
+      const sources = form === "stage3" ? [`evolution/${slug}/stage2.png`]
+        : form === "armor" ? [`${slug.replaceAll(" ", "")}.png`, base]
+        : [base];
+      let reference: Uint8Array | undefined;
+      for (const from of sources) {
+        const { data } = await bucket.download(from);
+        if (data) { reference = new Uint8Array(await data.arrayBuffer()); break; }
+      }
+      if (!reference) return reply({ error: `missing ${sources.join(" or ")}` }, 409);
 
       const errors: string[] = [];
       for (const model of ["google/gemini-2.5-flash-image", "google/gemini-2.5-flash-image-preview"]) {
-        const r = await generateViaLovable(evolutionPrompt(skinName, stage), reference, model);
+        const r = await generateViaLovable(evolutionPrompt(skinName, form), reference, model);
         if (!r.bytes) { errors.push(`${model}: ${r.error}`); continue; }
-        const { error } = await bucket.upload(out, await keyOutChroma(r.bytes), { contentType: "image/png", upsert: false });
+        const art = await keyOutChroma(r.bytes);
+        const { error } = await bucket.upload(out, art, { contentType: "image/png", upsert: false });
         if (error) return reply({ error: error.message }, 500);
+        // The app shows these small almost everywhere.
+        const small = await bucket.upload(`evolution/${slug}/thumb/${form}.png`, await makeThumb(art, 384), { contentType: "image/png", upsert: true });
+        if (small.error) return reply({ error: small.error.message }, 500);
         return reply({ url, model });
       }
       return reply({ error: errors.join(" | ") }, 502);

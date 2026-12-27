@@ -3293,6 +3293,33 @@ export type Database = {
           },
         ]
       }
+      spar_lists: {
+        Row: {
+          quests: NonNullable<Json>
+          spar_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          quests: NonNullable<Json>
+          spar_id: string
+          user_id: string
+        }
+        Update: {
+          quests?: NonNullable<Json>
+          spar_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spar_lists_spar_id_fkey"
+            columns: ["spar_id"]
+            isOneToOne: false
+            referencedRelation: "navi_spars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       streak_milestones: {
         Row: {
           days: number
@@ -4097,6 +4124,10 @@ export type Database = {
         Returns: undefined
       }
       set_navi_voice: { Args: { p_voice: string }; Returns: undefined }
+      set_spar_lists: {
+        Args: { p_challenger: Json; p_opponent: Json; p_spar: string }
+        Returns: boolean
+      }
       settle_spars: { Args: { _uid?: string }; Returns: undefined }
       slipped_for: {
         Args: { p_user: string }
@@ -4129,7 +4160,7 @@ export type Database = {
         Returns: string
       }
       start_spar: {
-        Args: { p_arena?: string; p_opponent: string }
+        Args: { p_arena?: string; p_hours?: number; p_opponent: string }
         Returns: string
       }
       start_trial: { Args: { p_quest: string }; Returns: undefined }

@@ -176,6 +176,13 @@
       "when": 1798404160724,
       "tag": "0024_spar_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798405137156,
+      "tag": "0025_spar_personal",
+      "breakpoints": true
     }
   ]
 }

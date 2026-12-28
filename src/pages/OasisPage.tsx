@@ -57,6 +57,7 @@ export default function OasisPage() {
   const [world, setWorld] = useState<World>({ landmarks: [], pictures: {} });
   const [painting, setPainting] = useState<string | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const drawn = useRef(new Set<string>());
 
   const load = useCallback(async () => {
@@ -152,10 +153,27 @@ export default function OasisPage() {
   const talk = s?.messages?.filter((m) => m.status === "approved") ?? [];
   const off = busy || writing;
 
+  // Passes on what to change (if anything), then turns the draft down.
+  const again = async (fn: string, args: Record<string, unknown>) => {
+    const { error } = await db.rpc("oasis_note", { p_realm: s!.realm!.id, p_note: note });
+    if (error && note.trim()) return tell(error.message);
+    setNote("");
+    await call(fn, args, "write");
+  };
+
+  const noteBox = (
+    <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} disabled={off}
+      aria-label="What should change" placeholder="What should change? Your Navi rewrites with this."
+      className="w-full rounded border border-border bg-background p-2 text-xs font-body" />
+  );
+
   const approve = (id: string) => (
-    <div className="flex gap-2 mt-3">
-      <Button size="sm" disabled={off || painting === id} onClick={() => call("oasis_decide", { p_id: id, p_approve: true }, "write")}>Approve</Button>
-      <Button size="sm" variant="outline" disabled={off} onClick={() => call("oasis_decide", { p_id: id, p_approve: false }, "write")}>Reject, write again</Button>
+    <div className="space-y-2 mt-3">
+      {noteBox}
+      <div className="flex gap-2">
+        <Button size="sm" disabled={off || painting === id} onClick={() => call("oasis_decide", { p_id: id, p_approve: true }, "write")}>Approve</Button>
+        <Button size="sm" variant="outline" disabled={off} onClick={() => again("oasis_decide", { p_id: id, p_approve: false })}>Reject, write again</Button>
+      </div>
     </div>
   );
 
@@ -247,10 +265,11 @@ export default function OasisPage() {
                 <p className="text-xs font-mono mb-2">Both Navis agreed. It's created when you both approve.</p>
                 {waiting && <div className="mb-2">{picture(waiting, r.proposal.look)}</div>}
                 <Beacon design={r.proposal} />
+                {!r.i_approved && <div className="mt-3">{noteBox}</div>}
                 {r.i_approved ? <p className="text-xs font-mono mt-3">You approved. Waiting for the other side.</p> : (
                   <div className="flex gap-2 mt-3">
                     <Button size="sm" disabled={off || Boolean(painting)} onClick={() => call("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: true })}>Approve</Button>
-                    <Button size="sm" variant="outline" disabled={off} onClick={() => call("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: false }, "write")}>Not yet, send it back</Button>
+                    <Button size="sm" variant="outline" disabled={off} onClick={() => again("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: false })}>Not yet, send it back</Button>
                   </div>
                 )}
               </div>

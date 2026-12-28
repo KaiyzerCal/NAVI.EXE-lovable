@@ -97,6 +97,17 @@ Deno.serve(async (req) => {
     const { data: built } = await db.from("oasis_landmarks").select("design").eq("realm_id", realm).order("n").limit(20);
     job.world = (built ?? []).map((l: any) => ({ look: l.design?.look, purpose: l.design?.purpose, location: l.design?.location }));
 
+    // What this person asked their own Navi to change, if anything.
+    const mine = (table: string) => db.from(table).select("*").eq("realm_id", realm).eq("user_id", job.user_id);
+    const { data: me } = await mine("oasis_pioneers").maybeSingle();
+    if (me?.note) {
+      const { data: last } = await mine(job.job === "design" ? "oasis_designs" : "oasis_messages")
+        .eq("status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      job.note = me.note;
+      job.previous = last?.design ?? null;
+      job.can_accept = false; // a requested change is a new offer
+    }
+
     let out: Record<string, unknown> | null = null;
     try {
       out = await write(job);
@@ -104,6 +115,7 @@ Deno.serve(async (req) => {
     } finally {
       await db.rpc("oasis_save", { p_realm: realm, p_user: job.user_id, p_out: out });
     }
+    if (out && job.note) await db.from("oasis_pioneers").update({ note: null }).eq("realm_id", realm).eq("user_id", job.user_id);
     if (!out) return reply({ error: "The Navi couldn't write just now. Nothing changed, so try again." }, 502);
     return reply({ ok: true });
   } catch (e) {

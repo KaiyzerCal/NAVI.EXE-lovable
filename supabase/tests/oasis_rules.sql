@@ -223,3 +223,12 @@ set test.uid = :'B'; set role authenticated; select chk(oasis_world()->'pictures
 reset role; update oasis_config set mode='off'; set test.uid = :'A'; set role authenticated;
 select chk(jsonb_array_length(oasis_world()->'landmarks')=0, 'off: the world is hidden');
 reset role;
+
+-- A note to your own Navi
+\i supabase/pending/oasis_note.sql
+update oasis_config set mode='on';
+set test.uid = :'A'; set role authenticated; select oasis_note(:'w', '  make it blue  ');
+select expect('select note from oasis_pioneers', 'permission denied');
+select chk(oasis_state()::text not like '%make it blue%', 'a note is not shown in the shared state');
+set test.uid = :'C'; select expect(format('select oasis_note(%L, ''x'')', :'w'), 'not yours');
+reset role; select chk((select note='make it blue' from oasis_pioneers where realm_id=:'w' and user_id=:'A') and (select note is null from oasis_pioneers where realm_id=:'w' and user_id=:'B'), 'a note is kept only for your own Navi');

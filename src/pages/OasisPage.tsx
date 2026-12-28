@@ -118,16 +118,6 @@ export default function OasisPage() {
       </Button>
     );
 
-  const waiting = s?.realm?.stage === "designing" ? s.designs?.find((d) => d.user_id === s.me && d.status === "draft")?.id
-    : s?.realm?.stage === "negotiating" ? s.messages?.find((m) => m.status === "draft" && m.design)?.id
-    : s?.realm?.stage === "review" ? s.messages?.filter((m) => m.design && m.version === s.realm!.version).at(-1)?.id
-    : undefined;
-  useEffect(() => {
-    if (!waiting || painting || world.pictures[waiting] || drawn.current.has(waiting)) return;
-    drawn.current.add(waiting); // once; the button stays if it fails
-    paint(waiting);
-  });
-
   const makeVoice = async () => {
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("navi-oasis", { body: { action: "voice" } });
@@ -144,6 +134,34 @@ export default function OasisPage() {
   const myDraft = s?.messages?.find((m) => m.status === "draft");
   const talk = s?.messages?.filter((m) => m.status === "approved") ?? [];
   const off = busy || writing;
+
+  // Partner's offer that is open for this person to take.
+  const openOffer = s?.realm?.stage === "negotiating" && s.realm.turn === s.me
+    ? s.messages?.find((m) => m.status === "approved" && m.design && m.user_id !== s.me && m.version === s.realm!.version)
+    : undefined;
+
+  // Asks your Navi to write the acceptance. You still approve it, like anything else it says.
+  const accept = async () => {
+    const realm = s!.realm!.id;
+    const draft = s!.messages?.find((m) => m.status === "draft");
+    setBusy(true);
+    let { error } = await db.rpc("oasis_note", { p_realm: realm, p_note: "__accept__" });
+    if (!error && draft) ({ error } = await db.rpc("oasis_decide", { p_id: draft.id, p_approve: false }));
+    setBusy(false);
+    if (error) return tell(error.message);
+    await load();
+    await step(realm);
+  };
+
+  const waiting = s?.realm?.stage === "designing" ? s.designs?.find((d) => d.user_id === s.me && d.status === "draft")?.id
+    : s?.realm?.stage === "negotiating" ? (s.messages?.find((m) => m.status === "draft" && m.design)?.id ?? openOffer?.id)
+    : s?.realm?.stage === "review" ? s.messages?.filter((m) => m.design && m.version === s.realm!.version).at(-1)?.id
+    : undefined;
+  useEffect(() => {
+    if (!waiting || painting || world.pictures[waiting] || drawn.current.has(waiting)) return;
+    drawn.current.add(waiting); // once; the button stays if it fails
+    paint(waiting);
+  });
 
   // Passes on what to change (if anything), then turns the draft down.
   const again = async (fn: string, args: Record<string, unknown>) => {
@@ -240,6 +258,16 @@ export default function OasisPage() {
               </div>
             )}
 
+            {openOffer && (
+              <div className="mb-3 space-y-2 rounded border border-primary p-2">
+                <p className="text-xs font-mono text-primary">{navi(openOffer.user_id)} offers version {openOffer.version}:</p>
+                {picture(openOffer.id, openOffer.design!.look)}
+                <details><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">Read the details</summary><Beacon design={openOffer.design!} /></details>
+                <Button size="sm" disabled={off} onClick={accept}>Accept this offer</Button>
+                <p className="text-[10px] font-mono text-muted-foreground">{me?.navi} writes the yes, you approve it, then you both approve the finished piece.</p>
+              </div>
+            )}
+
             {r.stage === "negotiating" && (myDraft ? (
               <div>
                 <p className="text-xs font-mono text-primary">{me?.navi} wants to say:</p>
@@ -322,7 +350,7 @@ export default function OasisPage() {
               <div key={m.id} className="py-1.5 border-b border-border last:border-0">
                 <p className="text-[10px] font-mono text-primary">{navi(m.user_id)} // {m.decision.toUpperCase()}{m.version ? ` v${m.version}` : ""}</p>
                 <p className="text-xs font-body">{m.body}</p>
-                {m.design && <details className="mt-1"><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">See the Beacon offered</summary><Beacon design={m.design} /></details>}
+                {m.design && <details className="mt-1"><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">See the Beacon offered</summary><div className="my-2">{picture(m.id, m.design.look)}</div><Beacon design={m.design} /></details>}
               </div>
             ))}
           </HudCard>

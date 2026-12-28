@@ -6,6 +6,7 @@ import { naviVoice } from "../_shared/voice.ts";
 import { oasisMessages, oasisOutput, type OasisContext } from "../_shared/oasisPrompt.ts";
 import { picturePrompt } from "../_shared/oasisPicture.ts";
 
+const ACCEPT = "__accept__";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -100,7 +101,15 @@ Deno.serve(async (req) => {
     // What this person asked their own Navi to change, if anything.
     const mine = (table: string) => db.from(table).select("*").eq("realm_id", realm).eq("user_id", job.user_id);
     const { data: me } = await mine("oasis_pioneers").maybeSingle();
-    if (me?.note) {
+    if (me?.note === ACCEPT) {
+      // The "Accept this offer" button: the Navi writes the acceptance, and its owner still approves it.
+      if (!job.can_accept) {
+        await db.rpc("oasis_save", { p_realm: realm, p_user: job.user_id, p_out: null });
+        await db.from("oasis_pioneers").update({ note: null }).eq("realm_id", realm).eq("user_id", job.user_id);
+        return reply({ error: "That offer is no longer open" }, 409);
+      }
+      job.accept_only = true;
+    } else if (me?.note) {
       const { data: last } = await mine(job.job === "design" ? "oasis_designs" : "oasis_messages")
         .eq("status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
       job.note = me.note;
@@ -115,7 +124,7 @@ Deno.serve(async (req) => {
     } finally {
       await db.rpc("oasis_save", { p_realm: realm, p_user: job.user_id, p_out: out });
     }
-    if (out && job.note) await db.from("oasis_pioneers").update({ note: null }).eq("realm_id", realm).eq("user_id", job.user_id);
+    if (out && me?.note) await db.from("oasis_pioneers").update({ note: null }).eq("realm_id", realm).eq("user_id", job.user_id);
     if (!out) return reply({ error: "The Navi couldn't write just now. Nothing changed, so try again." }, 502);
     return reply({ ok: true });
   } catch (e) {

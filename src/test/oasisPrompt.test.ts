@@ -29,3 +29,13 @@ describe("what a Navi's answer may save", () => {
     expect(oasisOutput(base, { decision: "propose", design: full })).toBeNull();
   });
 });
+
+import { oasisOutput as out } from "../../supabase/functions/_shared/oasisPrompt";
+
+describe("Accept this offer", () => {
+  it("saves only an acceptance when the owner asked to accept", () => {
+    const c: any = { job: "turn", can_accept: true, accept_only: true, messages: [{}] };
+    expect(out(c, { text: "Yes.", decision: "accept" })).toEqual({ text: "Yes.", decision: "accept" });
+    expect(out(c, { text: "No, try this.", decision: "counter", design: {} })).toBeNull();
+  });
+});

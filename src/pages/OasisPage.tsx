@@ -20,6 +20,8 @@ interface State {
   events?: { body: string; at: string }[];
 }
 
+interface World { landmarks: { id: string; n: number; design: Design }[]; pictures: Record<string, string> }
+
 const db = supabase as any;
 const label = (k: string) => k.replace(/_/g, " ").toUpperCase();
 
@@ -42,11 +44,15 @@ export default function OasisPage() {
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
   const working = useRef(false);
+  const [world, setWorld] = useState<World>({ landmarks: [], pictures: {} });
+  const [painting, setPainting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await db.rpc("oasis_state");
     setFailed(Boolean(error));
     if (data) setS(data);
+    const w = await db.rpc("oasis_world");
+    if (w.data?.landmarks) setWorld(w.data);
     return data as State | null;
   }, []);
 
@@ -86,6 +92,26 @@ export default function OasisPage() {
     const next = await load();
     if (!error && then && next?.realm && ["designing", "negotiating"].includes(next.realm.stage)) step(next.realm.id);
   };
+
+  const paint = async (subject: string) => {
+    setPainting(subject);
+    const { data, error } = await supabase.functions.invoke("navi-oasis", { body: { action: "paint", subject } });
+    if (error) {
+      const body = await (error as any).context?.json?.().catch(() => null);
+      tell(body?.error ?? error.message);
+    } else if (data?.nothing) toast({ title: "Already being drawn", description: "Give it a minute." });
+    await load();
+    setPainting(null);
+  };
+
+  // A picture if there is one, otherwise the button that draws it.
+  const picture = (subject: string, alt: string) => world.pictures[subject]
+    ? <a href={world.pictures[subject]} target="_blank" rel="noreferrer"><img src={world.pictures[subject]} alt={alt} loading="lazy" className="w-full rounded border border-border" /></a>
+    : (
+      <Button size="sm" variant="outline" disabled={Boolean(painting)} onClick={() => paint(subject)}>
+        {painting === subject ? <><Loader2 size={12} className="animate-spin mr-1" /> Drawing…</> : "Show me a picture"}
+      </Button>
+    );
 
   const makeVoice = async () => {
     setBusy(true);
@@ -213,9 +239,28 @@ export default function OasisPage() {
               </div>
             )}
 
-            {r.stage === "founded" && r.record && <><p className="text-xs font-mono mb-2 text-primary">The First Beacon of Genesis.</p><Beacon design={r.record} /></>}
+            {r.stage === "founded" && r.record && (
+              <div className="space-y-2">
+                <p className="text-xs font-mono text-primary">{world.landmarks.length > 1 ? "The newest addition to Genesis." : "The First Beacon of Genesis."}</p>
+                <Beacon design={r.record} />
+                <Button size="sm" disabled={off || r.i_want_more} onClick={() => call("oasis_build_next", { p_realm: r.id }, "write")}>{r.i_want_more ? "Waiting for them" : "Build the next thing"}</Button>
+              </div>
+            )}
 
             {writing && <p className="flex items-center gap-2 text-[10px] font-mono text-muted-foreground mt-2"><Loader2 size={12} className="animate-spin" /> A Navi is writing…</p>}
+          </HudCard>
+        )}
+
+        {world.landmarks.length > 0 && (
+          <HudCard title="Your world" description="Everything you both approved. Each new picture adds to the one before.">
+            <div className="space-y-3">
+              {[...world.landmarks].reverse().map((l) => (
+                <div key={l.id} className="space-y-1">
+                  <p className="text-xs font-body"><span className="text-primary font-display">{l.n}.</span> {l.design.look}</p>
+                  {picture(l.id, l.design.look)}
+                </div>
+              ))}
+            </div>
           </HudCard>
         )}
 
@@ -228,7 +273,7 @@ export default function OasisPage() {
         {s?.designs && s.designs.filter((d) => d.status === "approved").length === 2 && (
           <HudCard title="The two designs">
             <div className="grid sm:grid-cols-2 gap-4">
-              {s.designs.map((d) => <div key={d.id}><p className="text-xs font-display text-primary mb-1">{navi(d.user_id)}</p><Beacon design={d.design} /></div>)}
+              {s.designs.map((d) => <div key={d.id} className="space-y-2"><p className="text-xs font-display text-primary">{navi(d.user_id)}</p>{picture(d.id, d.design.look)}<Beacon design={d.design} /></div>)}
             </div>
           </HudCard>
         )}

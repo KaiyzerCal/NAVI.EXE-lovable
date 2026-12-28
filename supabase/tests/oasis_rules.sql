@@ -178,3 +178,40 @@ reset role; set role service_role; select expect(format('select oasis_begin(%L, 
 set role authenticated; select chk(not oasis_state() ? 'messages', 'off: nothing shown');
 set test.uid = :'B'; select oasis_leave(:'realm');
 reset role; select chk((select stage from oasis_realms)='closed', 'can leave even when off');
+
+-- The world: pictures and building on
+reset role; \i supabase/pending/oasis_world.sql
+grant execute on function expect(text,text), chk(boolean,text) to authenticated, service_role;
+update oasis_config set mode='on'; delete from oasis_calls; delete from oasis_realms;
+set test.uid = :'A'; set role authenticated; select oasis_invite(:'B') as w \gset
+reset role; update oasis_realms set stage='designing' where id=:'w';
+insert into oasis_designs(realm_id,user_id,design,status) values (:'w',:'A','{"look":"a tall lamp"}','approved'),(:'w',:'B','{"look":"a low ring"}','draft');
+select id as d1 from oasis_designs where realm_id=:'w' and user_id=:'A' \gset
+set role service_role;
+select expect(format('select oasis_paint_claim(%L,%L)', :'d1', :'B'), 'sealed');
+reset role; update oasis_designs set status='approved' where realm_id=:'w'; set role service_role;
+select expect(format('select oasis_paint_claim(%L,%L)', :'d1', :'C'), 'not yours');
+select chk(oasis_paint_claim(:'d1',:'A')->'design'->>'look' = 'a tall lamp', 'a revealed design can be painted');
+select chk(oasis_paint_claim(:'d1',:'B') is null, 'not painted twice at once');
+select oasis_paint_save(:'d1','https://x/one.png');
+set test.uid = :'B'; set role authenticated;
+select chk(oasis_world()->'pictures'->>:'d1' = 'https://x/one.png', 'both see the picture');
+select expect(format('select oasis_paint_claim(%L,%L)', :'d1', :'B'), 'permission denied');
+select expect(format('select oasis_build_next(%L)', :'w'), 'Not at this step');
+set test.uid = :'C'; select chk(jsonb_array_length(oasis_world()->'landmarks')=0 and oasis_world()->'pictures'='{}'::jsonb, 'a stranger sees no world');
+reset role; update oasis_realms set stage='founded', record='{"look":"the beacon"}' where id=:'w';
+select chk((select count(*)=1 from oasis_landmarks where realm_id=:'w' and n=1), 'founding adds a landmark');
+set test.uid = :'A'; set role authenticated; select oasis_build_next(:'w'); select oasis_build_next(:'w');
+reset role; select chk((select stage='founded' from oasis_realms where id=:'w'), 'one person alone cannot start the next');
+set test.uid = :'B'; set role authenticated; select oasis_build_next(:'w');
+reset role; select chk((select stage='designing' and record is null and version=0 from oasis_realms where id=:'w') and not exists(select 1 from oasis_designs where realm_id=:'w'), 'both start the next landmark');
+select chk((select count(*)=1 from oasis_landmarks where realm_id=:'w'), 'the beacon is kept');
+update oasis_realms set stage='founded', record='{"look":"a bridge"}' where id=:'w';
+select id as l1 from oasis_landmarks where realm_id=:'w' and n=1 \gset
+select id as l2 from oasis_landmarks where realm_id=:'w' and n=2 \gset
+set role service_role; select oasis_paint_claim(:'l1',:'A') \g /dev/null
+select oasis_paint_save(:'l1','https://x/world1.png');
+select chk(oasis_paint_claim(:'l2',:'A')->>'world' = 'https://x/world1.png', 'the next picture adds to the last one');
+reset role; update oasis_config set mode='off'; set test.uid = :'A'; set role authenticated;
+select chk(jsonb_array_length(oasis_world()->'landmarks')=0, 'off: the world is hidden');
+reset role;

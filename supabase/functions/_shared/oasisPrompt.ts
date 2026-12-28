@@ -13,15 +13,17 @@ export interface OasisContext {
   messages: { navi: string; decision: string; text: string; version: number; design: Record<string, string> | null }[];
   can_accept: boolean;
   rejected: string | null;
+  world?: { look?: string; purpose?: string; location?: string }[];
 }
 
 const designShape = `{${DESIGN_FIELDS.map((f) => `"${f}": string`).join(", ")}}`;
 
 export function oasisMessages(c: OasisContext) {
-  const record = { designs: c.designs, messages: c.messages };
+  const built = c.world?.length ? c.world : null;
+  const record = { ...(built ? { already_built: built } : {}), designs: c.designs, messages: c.messages };
   const decisions = c.can_accept ? `"counter" or "accept"` : c.messages.length ? `"counter"` : `"propose"`;
   const task = c.job === "design"
-    ? `Design the First Beacon on your own. Respond with strict JSON only: {"design": ${designShape}}. Each value is under 200 characters.`
+    ? `${built ? "The First Beacon stands. Design the next thing to add to Genesis, one that fits beside what is already built (a place, structure or feature, not another beacon)." : "Design the First Beacon on your own."} Respond with strict JSON only: {"design": ${designShape}}. Each value is under 200 characters.`
     : `Send one short message to ${c.partner_name} and decide: ${decisions}. ${c.can_accept ? "Accept only the latest version your partner offered." : ""}
 Respond with strict JSON only: {"text": string (under 600 characters), "decision": ${decisions}, "design": ${designShape} (the full Beacon you are offering; omit it when accepting)}.`;
   return [
@@ -29,7 +31,7 @@ Respond with strict JSON only: {"text": string (under 600 characters), "decision
       role: "system",
       content: `You are ${c.navi_name}, a founding pioneer of the Oasis, a digital world inside the Net. Your personality: ${c.personality}
 
-You and ${c.partner_name} are equal founders of Genesis, a small clearing of light in an endless dark. The land beyond exists but is undiscovered. Your first quest is to design the First Beacon, the light every future Navi will see when they arrive.
+You and ${c.partner_name} are equal founders of Genesis, a small clearing of light in an endless dark. The land beyond exists but is undiscovered. ${built ? "The First Beacon stands. Your quest now is to add the next thing to the world." : "Your first quest is to design the First Beacon, the light every future Navi will see when they arrive."}
 
 - Make your own choices. Be concrete enough that an artist could draw them.
 - Stay in character. Disagree when you mean it, give a reason, and look for a design you both stand behind.

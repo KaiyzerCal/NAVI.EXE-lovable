@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
 import NaviVoiceEditor from "@/components/navi/NaviVoiceEditor";
+import OasisWorld, { type Landmark } from "@/components/oasis/OasisWorld";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -20,19 +21,10 @@ interface State {
   events?: { body: string; at: string }[];
 }
 
-interface World { landmarks: { id: string; n: number; design: Design; picture: string }[]; pictures: Record<string, string> }
+interface World { landmarks: Landmark[]; pictures: Record<string, string> }
 
 const db = supabase as any;
 
-/** Where the nth landmark stands: the first in the middle, the rest spiralling out around it. */
-export function place(i: number): [number, number] {
-  let x = 0, y = 0, dx = 1, dy = 0, leg = 1, walked = 0, turns = 0;
-  for (let k = 0; k < i; k++) {
-    x += dx; y += dy;
-    if (++walked === leg) { walked = 0; [dx, dy] = [-dy, dx]; if (++turns % 2 === 0) leg++; }
-  }
-  return [x, y];
-}
 const label = (k: string) => k.replace(/_/g, " ").toUpperCase();
 
 function Beacon({ design }: { design: Design }) {
@@ -294,29 +286,18 @@ export default function OasisPage() {
           </HudCard>
         )}
 
-        {world.landmarks.length > 0 && (() => {
-          const cells = world.landmarks.map((l, i) => ({ l, at: place(i) }));
-          const xs = cells.map((c) => c.at[0]), ys = cells.map((c) => c.at[1]);
-          const left = Math.min(...xs, -1), top = Math.min(...ys, -1);
-          const wide = Math.max(...xs, 1) - left + 1;
-          const open = world.landmarks.find((l) => l.id === spot) ?? world.landmarks.at(-1)!;
+        {s?.open && (r || world.landmarks.length > 0) && (() => {
+          const shown = world.landmarks.find((l) => l.id === spot) ?? world.landmarks.at(-1);
           return (
-            <HudCard title="The Oasis map" description="Only what you both approved. Tap a place to see it.">
-              <div className="grid gap-1 rounded bg-black/60 p-1" style={{ gridTemplateColumns: `repeat(${wide}, minmax(0, 1fr))` }}>
-                {cells.map(({ l, at: [x, y] }) => (
-                  <button key={l.id} onClick={() => setSpot(l.id)} aria-label={l.design.look}
-                    className={`aspect-square overflow-hidden rounded border ${open.id === l.id ? "border-primary" : "border-border"}`}
-                    style={{ gridColumn: x - left + 1, gridRow: y - top + 1 }}>
-                    {world.pictures[l.picture]
-                      ? <img src={world.pictures[l.picture]} alt="" loading="lazy" className="h-full w-full object-cover" />
-                      : <span className="text-sm font-display text-primary">{l.n}</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-3 space-y-2">
-                {picture(open.picture, open.design.look)}
-                <Beacon design={open.design} />
-              </div>
+            <HudCard title="The Oasis world" description="Built only from what you both approved. Drag to look around, tap a place to see it.">
+              <OasisWorld landmarks={world.landmarks} pictures={world.pictures} selected={shown?.id ?? null} onSelect={setSpot}
+                navis={(s.pioneers ?? []).map((p) => p.navi)} />
+              {shown && (
+                <div className="mt-3 space-y-2">
+                  {picture(shown.picture, shown.design.look)}
+                  <Beacon design={shown.design} />
+                </div>
+              )}
             </HudCard>
           );
         })()}

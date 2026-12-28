@@ -1678,9 +1678,6 @@ serve(async (req) => {
     let response: Response | null = null;
     let usedProvider: string | null = null;
 
-    const isUnfunded = (r: Response | null) =>
-      !r || r.status === 401 || r.status === 402 || r.status === 403 || r.status === 429 || r.status >= 500;
-
     // Elite first: the stronger model they pay for. Any failure falls through to the normal chain.
     if (elitePremium && OPENAI_API_KEY) {
       try {
@@ -1701,7 +1698,35 @@ serve(async (req) => {
       }
     }
 
-    // Tier 0 — Gemini 2.0 Flash, direct Google API key (free, 15 RPM).
+    // Tier 1 — Groq (the owner's order: Groq, Gemini, OpenAI, Anthropic, Lovable) (free tier, generous rate limit, OpenAI-compatible SSE —
+    // same shape the stream parser below already expects, so this is a
+    // drop-in fallback with no downstream changes needed).
+    if (!response && GROQ_API_KEY) {
+      try {
+        response = await fetchHeaderBounded("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${GROQ_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ...chatPayload, model: GROQ_MODEL }),
+        }, T.provider);
+        // Same reasoning as the Gemini tier above: a 400 (bad key, unknown
+        // model) is not "unfunded" but is certainly not a usable stream.
+        if (response.ok) {
+          usedProvider = `groq (${GROQ_MODEL})`;
+          selectedProvider = usedProvider;
+        } else {
+          const body = await response.text().catch(() => "");
+          console.warn(`Groq unavailable (status=${response.status}): ${body.slice(0, 300)} — trying Gemini.`);
+          response = null;
+        }
+      } catch (e) {
+        console.error("Groq fallback fetch threw:", e);
+      }
+    }
+
+    // Tier 2 — Gemini 2.0 Flash, direct Google API key (free, 15 RPM).
     // Deliberately NOT the Lovable Gateway's "google/gemini-2.5-flash" model
     // below — that's the same underlying model but billed against Lovable AI
     // credits. This hits Gemini directly, at no Lovable cost, exactly the
@@ -1725,15 +1750,8 @@ serve(async (req) => {
           },
           T.provider,
         );
-        // `ok`, not `!isUnfunded`. isUnfunded only lists 401/402/403/429/5xx,
-        // and Google returns **400 INVALID_ARGUMENT** for a bad, restricted or
-        // mistyped API key — not 401. A 400 therefore passed this check, and
-        // the error body got wrapped in the SSE parser as though it were a
-        // successful stream. The parser found no candidates[].content.parts[]
-        // text, emitted zero deltas and a [DONE], and the caller rendered
-        // nothing: no error, no failInStream, no fallthrough to a paid tier.
-        // A silent empty reply is the worst possible presentation of "your key
-        // is wrong", so any non-2xx now counts as a failure and says why.
+        // Only a 2xx counts: Google answers 400 for a bad key, and an error body fed
+        // to the stream parser gives a silent empty reply.
         if (geminiRes.ok) {
           response = new Response(geminiSseToOpenAIStream(geminiRes.body!), {
             status: 200,
@@ -1743,65 +1761,15 @@ serve(async (req) => {
           selectedProvider = usedProvider;
         } else {
           const body = await geminiRes.text().catch(() => "");
-          console.warn(`Gemini direct unavailable (status=${geminiRes.status}): ${body.slice(0, 300)} — trying Groq.`);
+          console.warn(`Gemini direct unavailable (status=${geminiRes.status}): ${body.slice(0, 300)} — trying OpenAI.`);
         }
       } catch (e) {
         console.error("Gemini direct fetch threw:", e);
       }
     }
 
-    // Tier 1 — Groq (free tier, generous rate limit, OpenAI-compatible SSE —
-    // same shape the stream parser below already expects, so this is a
-    // drop-in fallback with no downstream changes needed).
-    if (!response && GROQ_API_KEY) {
-      try {
-        response = await fetchHeaderBounded("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${GROQ_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ ...chatPayload, model: GROQ_MODEL }),
-        }, T.provider);
-        // Same reasoning as the Gemini tier above: a 400 (bad key, unknown
-        // model) is not "unfunded" but is certainly not a usable stream.
-        if (response.ok) {
-          usedProvider = `groq (${GROQ_MODEL})`;
-          selectedProvider = usedProvider;
-        } else {
-          const body = await response.text().catch(() => "");
-          console.warn(`Groq unavailable (status=${response.status}): ${body.slice(0, 300)} — trying Lovable Gateway.`);
-          response = null;
-        }
-      } catch (e) {
-        console.error("Groq fallback fetch threw:", e);
-      }
-    }
-
-    // Tier 2 — Lovable AI Gateway (Gemini, billed against Lovable AI credits)
-    if (isUnfunded(response) && LOVABLE_API_KEY) {
-      try {
-        response = await fetchHeaderBounded("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${LOVABLE_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ ...chatPayload, model: serverTier === "elite" ? "google/gemini-2.5-pro" : "google/gemini-2.5-flash" }),
-        }, T.provider);
-      } catch (e) {
-        console.error("Lovable AI gateway fetch threw:", e);
-        response = null;
-      }
-    }
-
-    if (isUnfunded(response) && OPENAI_API_KEY) {
-      const priorStatus = response?.status ?? "network_error";
-      const priorBody = response ? await response.text().catch(() => "") : "";
-      console.warn(
-        `Every free/Gateway provider unavailable (status=${priorStatus}), falling back to OpenAI. Body:`,
-        priorBody.slice(0, 300)
-      );
+    // Tier 3 — OpenAI
+    if (!response?.ok && OPENAI_API_KEY) {
       try {
         response = await fetchHeaderBounded("https://api.openai.com/v1/chat/completions", {
           method: "POST",
@@ -1830,21 +1798,12 @@ serve(async (req) => {
         selectedProvider = usedProvider;
       } catch (e) {
         console.error("OpenAI fallback fetch threw:", e);
+        response = null;
       }
     }
 
-    // Last tier — Anthropic, mirroring mythos-vantara's claude-haiku fallback.
-    //
-    // Placed after OpenAI rather than before it so the existing routing is
-    // unchanged: this only picks up requests that would otherwise have failed
-    // outright. Until now, OpenAI being out of quota meant the whole cascade
-    // ended in an error message, since Gemini and Groq free tiers share the
-    // property that they can be rate-limited at the same moment.
-    //
-    // The model id comes from the environment for the same reason GROQ_MODEL
-    // does: pinned ids are retired eventually, and a retired id fails in a way
-    // that reads as "no funded key" rather than "wrong model name".
-    if (isUnfunded(response) && ANTHROPIC_API_KEY) {
+    // Tier 4 — Anthropic. The model id comes from the environment because pinned ids get retired.
+    if (!response?.ok && ANTHROPIC_API_KEY) {
       const anthropicMessages = toAnthropicMessages(chatPayload.messages);
       if (anthropicMessages.length === 0) {
         console.warn("Anthropic tier skipped: no user turn to send.");
@@ -1866,8 +1825,7 @@ serve(async (req) => {
               stream: true,
             }),
           }, T.provider);
-          // Same reasoning as the Gemini and Groq tiers: check `ok`, not
-          // `!isUnfunded`. Anthropic answers 400 for an unknown model id or a
+          // Only a 2xx counts. Anthropic answers 400 for an unknown model id or a
           // malformed message sequence, and a 400 body fed to the SSE parser
           // yields zero deltas and a silent empty reply.
           if (claudeRes.ok) {
@@ -1884,6 +1842,23 @@ serve(async (req) => {
         } catch (e) {
           console.error("Anthropic fallback fetch threw:", e);
         }
+      }
+    }
+
+    // Last tier — Lovable AI Gateway (Gemini, billed against Lovable AI credits)
+    if (!response?.ok && LOVABLE_API_KEY) {
+      try {
+        response = await fetchHeaderBounded("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ...chatPayload, model: serverTier === "elite" ? "google/gemini-2.5-pro" : "google/gemini-2.5-flash" }),
+        }, T.provider);
+      } catch (e) {
+        console.error("Lovable AI gateway fetch threw:", e);
+        response = null;
       }
     }
 

@@ -5,11 +5,11 @@ type Provider = { name: string; url: string; key: string; model: string; vision:
 function providers(): Provider[] {
   const env = (k: string) => Deno.env.get(k) ?? "";
   return [
-    { name: "openai", url: "https://api.openai.com/v1/chat/completions", key: env("OPENAI_API") || env("OPENAI_API_KEY"), model: "gpt-4o-mini", vision: true },
+    { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: env("GROQ_API_KEY"), model: env("GROQ_MODEL") || "openai/gpt-oss-120b", vision: false, thinks: true },
     { name: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: env("GEMINI_API_KEY"), model: "gemini-flash-latest", vision: false, thinks: true },
-    { name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: env("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash", vision: true, thinks: true },
-    { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: env("GROQ_API_KEY"), model: env("GROQ_MODEL") || "openai/gpt-oss-120b", vision: false },
+    { name: "openai", url: "https://api.openai.com/v1/chat/completions", key: env("OPENAI_API") || env("OPENAI_API_KEY"), model: "gpt-4o-mini", vision: true },
     { name: "anthropic", url: "https://api.anthropic.com/v1/chat/completions", key: env("ANTHROPIC_API_KEY"), model: env("ANTHROPIC_MODEL") || "claude-haiku-4-5-20251001", vision: false },
+    { name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: env("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash", vision: true, thinks: true },
   ].filter((p) => p.key);
 }
 

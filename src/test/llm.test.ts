@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("backup AI providers", () => {
   it("gives thinking models room to finish when the first provider is busy", async () => {
-    const env: Record<string, string> = { OPENAI_API_KEY: "a", GEMINI_API_KEY: "b" };
+    const env: Record<string, string> = { OPENAI_API_KEY: "a", GEMINI_API_KEY: "b" }; // Gemini goes first
     vi.stubGlobal("AbortSignal", { timeout: () => undefined }); // jsdom lacks it
     vi.stubGlobal("Deno", { env: { get: (k: string) => env[k] } });
     const sent: { model: string; max_tokens: number }[] = [];
@@ -17,7 +17,7 @@ describe("backup AI providers", () => {
     }));
     const res = await chatCompletion({ messages: [], max_tokens: 200, stream: true });
     expect(res.ok).toBe(true);
-    expect(sent.map((b) => b.max_tokens)).toEqual([200, 2200]);
+    expect(sent.map((b) => b.max_tokens)).toEqual([2200, 200]);
   });
 
   it("reads JSON wrapped in a fence or a sentence", () => {

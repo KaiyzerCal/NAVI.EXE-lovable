@@ -1,17 +1,19 @@
--- The Oasis world: pictures of what the two Navis design, and a world that grows one landmark at a time.
--- Run after oasis.sql. Pictures are drawn only from Oasis design text and the previous world picture.
+-- The Oasis world: each person sees a picture before approving, and only what both approve becomes a
+-- landmark with its description, picture and place on the map. Run after oasis.sql.
+-- Pictures are drawn only from Oasis design text.
 
 create table public.oasis_landmarks (
   id uuid primary key default gen_random_uuid(),
   realm_id uuid not null references public.oasis_realms(id) on delete cascade,
   n int not null,
   design jsonb not null,
+  picture uuid not null,  -- the oasis_pictures subject both people saw
   talk jsonb not null default '[]',
   founded_at timestamptz not null default now(),
   unique (realm_id, n)
 );
 
--- One picture per design or landmark. url stays null while it is being painted.
+-- One picture per design or offered version. url stays null while it is being painted.
 create table public.oasis_pictures (
   subject uuid primary key,
   realm_id uuid not null references public.oasis_realms(id) on delete cascade,
@@ -29,21 +31,23 @@ begin
   end loop;
 end $$;
 
--- Whatever both people approve joins the world.
+-- Whatever both people approve joins the world, with the picture of the version they approved.
 create or replace function public.oasis_add_landmark()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.stage = 'founded' and old.stage <> 'founded' then
-    insert into oasis_landmarks (realm_id, n, design)
-    values (new.id, (select coalesce(max(n), 0) + 1 from oasis_landmarks where realm_id = new.id), new.record);
+    insert into oasis_landmarks (realm_id, n, design, picture)
+    values (new.id, (select coalesce(max(n), 0) + 1 from oasis_landmarks where realm_id = new.id), new.record,
+      coalesce((select id from oasis_messages where realm_id = new.id and status = 'approved' and design is not null
+        and version = new.version order by created_at desc limit 1), gen_random_uuid()));
   end if;
   return new;
 end $$;
 create trigger oasis_landmark after update of stage on public.oasis_realms
   for each row execute function public.oasis_add_landmark();
 
-insert into public.oasis_landmarks (realm_id, n, design)
-  select id, 1, record from public.oasis_realms where stage = 'founded' and record is not null;
+insert into public.oasis_landmarks (realm_id, n, design, picture)
+  select id, 1, record, gen_random_uuid() from public.oasis_realms where stage = 'founded' and record is not null;
 
 -- After a landmark, both people choose to build the next. The same rules start over.
 create or replace function public.oasis_build_next(p_realm uuid)
@@ -70,7 +74,8 @@ begin
   perform oasis_log(r.id, 'Both chose to build the next thing');
 end $$;
 
--- The world as this person may see it. It stays visible after a quest ends.
+-- The world as this person may see it. It stays visible after a quest ends. A picture of a draft
+-- or a sealed design is returned only to the person whose Navi wrote it.
 create or replace function public.oasis_world()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare me uuid := auth.uid();
@@ -78,31 +83,39 @@ begin
   if me is null then raise exception 'Not signed in'; end if;
   if not oasis_allowed(me) then return jsonb_build_object('landmarks', '[]'::jsonb, 'pictures', '{}'::jsonb); end if;
   return jsonb_build_object(
-    'landmarks', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'n', l.n, 'design', l.design) order by l.founded_at)
+    'landmarks', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'n', l.n, 'design', l.design, 'picture', l.picture) order by l.founded_at, l.n)
       from oasis_landmarks l join oasis_realms r on r.id = l.realm_id
       where me in (r.founder, r.partner) and not oasis_blocked(r.founder, r.partner)), '[]'),
     'pictures', coalesce((select jsonb_object_agg(p.subject, p.url)
       from oasis_pictures p join oasis_realms r on r.id = p.realm_id
-      where p.url is not null and me in (r.founder, r.partner) and not oasis_blocked(r.founder, r.partner)), '{}'));
+      where p.url is not null and me in (r.founder, r.partner) and not oasis_blocked(r.founder, r.partner)
+        and (exists (select 1 from oasis_landmarks l where l.picture = p.subject)
+          or exists (select 1 from oasis_messages m where m.id = p.subject and (m.user_id = me or m.status = 'approved'))
+          or exists (select 1 from oasis_designs d where d.id = p.subject and (d.user_id = me
+            or (select count(*) from oasis_designs x where x.realm_id = d.realm_id and x.status = 'approved') = 2)))), '{}'));
 end $$;
 
 -- Server only: may this person have this painted now? Takes one of the day's 30 calls.
 create or replace function public.oasis_paint_claim(p_subject uuid, p_caller uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare rid uuid; r oasis_realms; d jsonb; land oasis_landmarks; before text;
+declare rid uuid; d jsonb; owner uuid; open boolean;
 begin
-  select * into land from oasis_landmarks where id = p_subject;
+  select realm_id, design into rid, d from oasis_landmarks where picture = p_subject;
   if found then
-    rid := land.realm_id; d := land.design;
+    open := true;
   else
-    select realm_id, design into rid, d from oasis_designs where id = p_subject and status = 'approved';
+    select x.realm_id, x.design, x.user_id,
+        (select count(*) from oasis_designs y where y.realm_id = x.realm_id and y.status = 'approved') = 2
+      into rid, d, owner, open
+      from oasis_designs x where x.id = p_subject and x.status <> 'rejected';
+    if not found then
+      select realm_id, design, user_id, status = 'approved' into rid, d, owner, open
+        from oasis_messages where id = p_subject and status <> 'rejected' and design is not null;
+    end if;
   end if;
   if rid is null then raise exception 'Nothing to paint'; end if;
-  r := oasis_mine(rid, p_caller);
-  -- A sealed design is not painted until both are in.
-  if land.id is null and (select count(*) from oasis_designs where realm_id = rid and status = 'approved') < 2 then
-    raise exception 'Designs are still sealed';
-  end if;
+  perform oasis_mine(rid, p_caller);
+  if not open and owner <> p_caller then raise exception 'That is still sealed'; end if;
   if exists (select 1 from oasis_pictures where subject = p_subject and (url is not null or busy_until > clock_timestamp())) then
     return null;
   end if;
@@ -112,11 +125,7 @@ begin
   insert into oasis_calls (realm_id) values (rid);
   insert into oasis_pictures (subject, realm_id, busy_until) values (p_subject, rid, clock_timestamp() + interval '3 minutes')
     on conflict (subject) do update set busy_until = excluded.busy_until;
-  if land.id is not null then
-    select p.url into before from oasis_landmarks l join oasis_pictures p on p.subject = l.id
-      where l.realm_id = rid and l.n < land.n and p.url is not null order by l.n desc limit 1;
-  end if;
-  return jsonb_build_object('design', d, 'world', before);
+  return jsonb_build_object('design', d);
 end $$;
 
 -- p_url null frees the slot after a failed try.

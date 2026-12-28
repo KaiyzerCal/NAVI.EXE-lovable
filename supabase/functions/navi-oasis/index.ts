@@ -29,12 +29,11 @@ async function write(c: OasisContext) {
   }
 }
 
-/** Draws the picture, adding to the world so far if there is one. Returns null if it couldn't. */
-async function paint(design: Record<string, string>, world: string | null): Promise<Uint8Array | null> {
+/** Draws the picture. Returns null if it couldn't. */
+async function paint(design: Record<string, string>): Promise<Uint8Array | null> {
   const key = Deno.env.get("LOVABLE_API_KEY");
   if (!key) return null;
-  const text = picturePrompt(design, Boolean(world));
-  const content = world ? [{ type: "text", text }, { type: "image_url", image_url: { url: world } }] : text;
+  const content = picturePrompt(design);
   for (const model of ["google/gemini-2.5-flash-image", "google/gemini-2.5-flash-image-preview"]) {
     try {
       const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -76,7 +75,7 @@ Deno.serve(async (req) => {
       if (!job) return reply({ nothing: true });
       let url: string | null = null;
       try {
-        const png = await paint(job.design, job.world);
+        const png = await paint(job.design);
         if (png) {
           const path = `oasis/${subject}.png`;
           const { error: up } = await db.storage.from("navi-skins").upload(path, png, { contentType: "image/png", upsert: true });

@@ -20,9 +20,19 @@ interface State {
   events?: { body: string; at: string }[];
 }
 
-interface World { landmarks: { id: string; n: number; design: Design }[]; pictures: Record<string, string> }
+interface World { landmarks: { id: string; n: number; design: Design; picture: string }[]; pictures: Record<string, string> }
 
 const db = supabase as any;
+
+/** Where the nth landmark stands: the first in the middle, the rest spiralling out around it. */
+export function place(i: number): [number, number] {
+  let x = 0, y = 0, dx = 1, dy = 0, leg = 1, walked = 0, turns = 0;
+  for (let k = 0; k < i; k++) {
+    x += dx; y += dy;
+    if (++walked === leg) { walked = 0; [dx, dy] = [-dy, dx]; if (++turns % 2 === 0) leg++; }
+  }
+  return [x, y];
+}
 const label = (k: string) => k.replace(/_/g, " ").toUpperCase();
 
 function Beacon({ design }: { design: Design }) {
@@ -46,6 +56,8 @@ export default function OasisPage() {
   const working = useRef(false);
   const [world, setWorld] = useState<World>({ landmarks: [], pictures: {} });
   const [painting, setPainting] = useState<string | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
+  const drawn = useRef(new Set<string>());
 
   const load = useCallback(async () => {
     const { data, error } = await db.rpc("oasis_state");
@@ -113,6 +125,16 @@ export default function OasisPage() {
       </Button>
     );
 
+  const waiting = s?.realm?.stage === "designing" ? s.designs?.find((d) => d.user_id === s.me && d.status === "draft")?.id
+    : s?.realm?.stage === "negotiating" ? s.messages?.find((m) => m.status === "draft" && m.design)?.id
+    : s?.realm?.stage === "review" ? s.messages?.filter((m) => m.design && m.version === s.realm!.version).at(-1)?.id
+    : undefined;
+  useEffect(() => {
+    if (!waiting || painting || world.pictures[waiting] || drawn.current.has(waiting)) return;
+    drawn.current.add(waiting); // once; the button stays if it fails
+    paint(waiting);
+  });
+
   const makeVoice = async () => {
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("navi-oasis", { body: { action: "voice" } });
@@ -132,7 +154,7 @@ export default function OasisPage() {
 
   const approve = (id: string) => (
     <div className="flex gap-2 mt-3">
-      <Button size="sm" disabled={off} onClick={() => call("oasis_decide", { p_id: id, p_approve: true }, "write")}>Approve</Button>
+      <Button size="sm" disabled={off || painting === id} onClick={() => call("oasis_decide", { p_id: id, p_approve: true }, "write")}>Approve</Button>
       <Button size="sm" variant="outline" disabled={off} onClick={() => call("oasis_decide", { p_id: id, p_approve: false }, "write")}>Reject, write again</Button>
     </div>
   );
@@ -198,6 +220,7 @@ export default function OasisPage() {
                 {myDesign?.status === "draft" ? (
                   <>
                     <p className="text-xs font-mono">{me?.navi}'s design. It stays sealed until both are in.</p>
+                    {picture(myDesign.id, myDesign.design.look)}
                     <Beacon design={myDesign.design} />
                     {approve(myDesign.id)}
                   </>
@@ -212,7 +235,7 @@ export default function OasisPage() {
                 <p className="text-xs font-mono text-primary">{me?.navi} wants to say:</p>
                 <p className="text-sm font-body mt-1">{myDraft.body}</p>
                 <p className="text-[10px] font-mono text-muted-foreground mt-1">DECISION: {myDraft.decision.toUpperCase()}</p>
-                {myDraft.design && <div className="mt-2"><Beacon design={myDraft.design} /></div>}
+                {myDraft.design && <div className="mt-2 space-y-2">{picture(myDraft.id, myDraft.design.look)}<Beacon design={myDraft.design} /></div>}
                 {approve(myDraft.id)}
               </div>
             ) : r.turn === s!.me
@@ -221,11 +244,12 @@ export default function OasisPage() {
 
             {r.stage === "review" && r.proposal && (
               <div>
-                <p className="text-xs font-mono mb-2">Both Navis agreed. It's founded when you both approve.</p>
+                <p className="text-xs font-mono mb-2">Both Navis agreed. It's created when you both approve.</p>
+                {waiting && <div className="mb-2">{picture(waiting, r.proposal.look)}</div>}
                 <Beacon design={r.proposal} />
                 {r.i_approved ? <p className="text-xs font-mono mt-3">You approved. Waiting for the other side.</p> : (
                   <div className="flex gap-2 mt-3">
-                    <Button size="sm" disabled={off} onClick={() => call("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: true })}>Approve</Button>
+                    <Button size="sm" disabled={off || Boolean(painting)} onClick={() => call("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: true })}>Approve</Button>
                     <Button size="sm" variant="outline" disabled={off} onClick={() => call("oasis_approve_beacon", { p_realm: r.id, p_version: r.version, p_approve: false }, "write")}>Not yet, send it back</Button>
                   </div>
                 )}
@@ -251,18 +275,32 @@ export default function OasisPage() {
           </HudCard>
         )}
 
-        {world.landmarks.length > 0 && (
-          <HudCard title="Your world" description="Everything you both approved. Each new picture adds to the one before.">
-            <div className="space-y-3">
-              {[...world.landmarks].reverse().map((l) => (
-                <div key={l.id} className="space-y-1">
-                  <p className="text-xs font-body"><span className="text-primary font-display">{l.n}.</span> {l.design.look}</p>
-                  {picture(l.id, l.design.look)}
-                </div>
-              ))}
-            </div>
-          </HudCard>
-        )}
+        {world.landmarks.length > 0 && (() => {
+          const cells = world.landmarks.map((l, i) => ({ l, at: place(i) }));
+          const xs = cells.map((c) => c.at[0]), ys = cells.map((c) => c.at[1]);
+          const left = Math.min(...xs, -1), top = Math.min(...ys, -1);
+          const wide = Math.max(...xs, 1) - left + 1;
+          const open = world.landmarks.find((l) => l.id === spot) ?? world.landmarks.at(-1)!;
+          return (
+            <HudCard title="The Oasis map" description="Only what you both approved. Tap a place to see it.">
+              <div className="grid gap-1 rounded bg-black/60 p-1" style={{ gridTemplateColumns: `repeat(${wide}, minmax(0, 1fr))` }}>
+                {cells.map(({ l, at: [x, y] }) => (
+                  <button key={l.id} onClick={() => setSpot(l.id)} aria-label={l.design.look}
+                    className={`aspect-square overflow-hidden rounded border ${open.id === l.id ? "border-primary" : "border-border"}`}
+                    style={{ gridColumn: x - left + 1, gridRow: y - top + 1 }}>
+                    {world.pictures[l.picture]
+                      ? <img src={world.pictures[l.picture]} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      : <span className="text-sm font-display text-primary">{l.n}</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 space-y-2">
+                {picture(open.picture, open.design.look)}
+                <Beacon design={open.design} />
+              </div>
+            </HudCard>
+          );
+        })()}
 
         {r && me?.ready && them?.ready && (
           <HudCard title="Pioneers">

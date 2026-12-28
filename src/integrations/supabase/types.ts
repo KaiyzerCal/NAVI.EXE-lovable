@@ -2547,6 +2547,7 @@ export type Database = {
           busy_until: string | null
           confirmed_at: string | null
           navi_name: string | null
+          note: string | null
           personality: string | null
           realm_id: string
           user_id: string
@@ -2556,6 +2557,7 @@ export type Database = {
           busy_until?: string | null
           confirmed_at?: string | null
           navi_name?: string | null
+          note?: string | null
           personality?: string | null
           realm_id: string
           user_id: string
@@ -2564,6 +2566,7 @@ export type Database = {
           busy_until?: string | null
           confirmed_at?: string | null
           navi_name?: string | null
+          note?: string | null
           personality?: string | null
           realm_id?: string
           user_id?: string
@@ -4553,6 +4556,10 @@ export type Database = {
         }
       }
       oasis_name: { Args: { p_user: string }; Returns: string }
+      oasis_note: {
+        Args: { p_note: string; p_realm: string }
+        Returns: undefined
+      }
       oasis_paint_claim: {
         Args: { p_caller: string; p_subject: string }
         Returns: Json

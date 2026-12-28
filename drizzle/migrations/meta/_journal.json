@@ -197,6 +197,13 @@
       "when": 1798413001641,
       "tag": "0027_install_oasis",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798418066285,
+      "tag": "0028_oasis_world",
+      "breakpoints": true
     }
   ]
 }

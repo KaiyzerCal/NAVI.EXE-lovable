@@ -2411,6 +2411,45 @@ export type Database = {
           },
         ]
       }
+      oasis_landmarks: {
+        Row: {
+          design: NonNullable<Json>
+          founded_at: string
+          id: string
+          n: number
+          picture: string
+          realm_id: string
+          talk: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          design: NonNullable<Json>
+          founded_at?: string
+          id?: string
+          n: number
+          picture: string
+          realm_id: string
+          talk?: NonNullable<Json>
+        }
+        Update: {
+          design?: NonNullable<Json>
+          founded_at?: string
+          id?: string
+          n?: number
+          picture?: string
+          realm_id?: string
+          talk?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_landmarks_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       oasis_messages: {
         Row: {
           body: string
@@ -2469,6 +2508,36 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oasis_pictures: {
+        Row: {
+          busy_until: string | null
+          realm_id: string
+          subject: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          busy_until?: string | null
+          realm_id: string
+          subject: string
+          url?: string | null
+        }
+        Update: {
+          busy_until?: string | null
+          realm_id?: string
+          subject?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oasis_pictures_realm_id_fkey"
+            columns: ["realm_id"]
+            isOneToOne: false
+            referencedRelation: "oasis_realms"
             referencedColumns: ["id"]
           },
         ]
@@ -4442,6 +4511,7 @@ export type Database = {
         Returns: Json
       }
       oasis_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      oasis_build_next: { Args: { p_realm: string }; Returns: undefined }
       oasis_confirm_personality: {
         Args: { p_realm: string; p_seen: string }
         Returns: undefined
@@ -4483,6 +4553,14 @@ export type Database = {
         }
       }
       oasis_name: { Args: { p_user: string }; Returns: string }
+      oasis_paint_claim: {
+        Args: { p_caller: string; p_subject: string }
+        Returns: Json
+      }
+      oasis_paint_save: {
+        Args: { p_subject: string; p_url: string }
+        Returns: undefined
+      }
       oasis_pass: {
         Args: { p_next: string; p_realm: string }
         Returns: undefined
@@ -4493,6 +4571,7 @@ export type Database = {
         Returns: undefined
       }
       oasis_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      oasis_world: { Args: Record<PropertyKey, never>; Returns: Json }
       operator_name: { Args: { _user: string }; Returns: string }
       operator_today: { Args: { _user: string }; Returns: string }
       operator_tz: { Args: { _user: string }; Returns: string }

@@ -232,3 +232,24 @@ select expect('select note from oasis_pioneers', 'permission denied');
 select chk(oasis_state()::text not like '%make it blue%', 'a note is not shown in the shared state');
 set test.uid = :'C'; select expect(format('select oasis_note(%L, ''x'')', :'w'), 'not yours');
 reset role; select chk((select note='make it blue' from oasis_pioneers where realm_id=:'w' and user_id=:'A') and (select note is null from oasis_pioneers where realm_id=:'w' and user_id=:'B'), 'a note is kept only for your own Navi');
+
+-- Choosing an earlier idea, and Navis that only write when their own person asks
+\i supabase/pending/oasis_choose.sql
+delete from oasis_calls;
+insert into oasis_designs(realm_id,user_id,design,status) values (:'w',:'A','{"look":"A-first"}','approved'),(:'w',:'B','{"look":"B-first"}','approved');
+select id as ca from oasis_designs where realm_id=:'w' and user_id=:'A' \gset
+select id as cb from oasis_designs where realm_id=:'w' and user_id=:'B' \gset
+update oasis_realms set stage='negotiating', turn=:'B', version=2, proposal='{"look":"later"}', proposal_by=:'A' where id=:'w';
+insert into oasis_pictures(subject,realm_id,url) values (:'cb',:'w','https://x/bfirst.png');
+insert into oasis_messages(realm_id,user_id,decision,body,design) values (:'w',:'B','counter','waiting words','{"look":"B-draft"}');
+select id as dr from oasis_messages where realm_id=:'w' and status='draft' \gset
+set role service_role; select chk(oasis_begin(:'w', :'A') is null, 'your app cannot make their Navi write'); reset role;
+set test.uid = :'C'; set role authenticated; select expect(format('select oasis_choose(%L,%L)', :'w', :'cb'), 'not yours');
+set test.uid = :'A'; select expect(format('select oasis_choose(%L,%L)', :'w', :'dr'), 'not available');
+select oasis_choose(:'w', :'cb');
+select chk(oasis_state()->'realm'->>'stage'='review' and oasis_state()->'realm'->'proposal'->>'look'='B-first' and (oasis_state()->'realm'->>'i_approved')='true', 'an earlier idea can be chosen, even on their turn');
+select chk(oasis_world()->'landmarks'->-1->'design'->>'look' is distinct from 'B-first', 'not on the map until both approve');
+select expect(format('select oasis_choose(%L,%L)', :'w', :'ca'), 'Not at this step');
+set test.uid = :'B'; select oasis_approve_beacon(:'w', 3, true);
+select chk(oasis_world()->'landmarks'->-1->'design'->>'look'='B-first' and oasis_world()->'pictures'->>(oasis_world()->'landmarks'->-1->>'picture')='https://x/bfirst.png', 'founded with the picture both saw');
+reset role;

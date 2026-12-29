@@ -95,7 +95,9 @@ export default function OasisPage() {
     setBusy(false);
     if (error) tell(error.message);
     const next = await load();
-    if (!error && then && next?.realm && ["designing", "negotiating"].includes(next.realm.stage)) step(next.realm.id);
+    // Only ever write for this person's own Navi. An offer waits until they have seen it.
+    const due = next?.realm?.stage === "designing" || (next?.realm?.stage === "negotiating" && next.realm.turn === next.me);
+    if (!error && then && next?.realm && due) step(next.realm.id);
   };
 
   const paint = async (subject: string) => {
@@ -140,18 +142,11 @@ export default function OasisPage() {
     ? s.messages?.find((m) => m.status === "approved" && m.design && m.user_id !== s.me && m.version === s.realm!.version)
     : undefined;
 
-  // Asks your Navi to write the acceptance. You still approve it, like anything else it says.
-  const accept = async () => {
-    const realm = s!.realm!.id;
-    const draft = s!.messages?.find((m) => m.status === "draft");
-    setBusy(true);
-    let { error } = await db.rpc("oasis_note", { p_realm: realm, p_note: "__accept__" });
-    if (!error && draft) ({ error } = await db.rpc("oasis_decide", { p_id: draft.id, p_approve: false }));
-    setBusy(false);
-    if (error) return tell(error.message);
-    await load();
-    await step(realm);
-  };
+  // Any idea either Navi has put forward stays choosable. Choosing it is your approval.
+  const choosing = ["negotiating", "paused"].includes(s?.realm?.stage ?? "");
+  const choose = (subject: string) => choosing && (
+    <Button size="sm" disabled={off || painting === subject} onClick={() => call("oasis_choose", { p_realm: s!.realm!.id, p_subject: subject })}>Choose this one</Button>
+  );
 
   const waiting = s?.realm?.stage === "designing" ? s.designs?.find((d) => d.user_id === s.me && d.status === "draft")?.id
     : s?.realm?.stage === "negotiating" ? (s.messages?.find((m) => m.status === "draft" && m.design)?.id ?? openOffer?.id)
@@ -263,8 +258,8 @@ export default function OasisPage() {
                 <p className="text-xs font-mono text-primary">{navi(openOffer.user_id)} offers version {openOffer.version}:</p>
                 {picture(openOffer.id, openOffer.design!.look)}
                 <details><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">Read the details</summary><Beacon design={openOffer.design!} /></details>
-                <Button size="sm" disabled={off} onClick={accept}>Accept this offer</Button>
-                <p className="text-[10px] font-mono text-muted-foreground">{me?.navi} writes the yes, you approve it, then you both approve the finished piece.</p>
+                <div>{choose(openOffer.id)}</div>
+                <p className="text-[10px] font-mono text-muted-foreground">Choosing it counts as your approval. {them?.navi}'s side then approves it too.</p>
               </div>
             )}
 
@@ -277,8 +272,12 @@ export default function OasisPage() {
                 {approve(myDraft.id)}
               </div>
             ) : r.turn === s!.me
-              ? <Button size="sm" disabled={off} onClick={() => step(r.id)}>Let {me?.navi} write</Button>
+              ? <Button size="sm" disabled={off} onClick={() => step(r.id)}>Let {me?.navi} answer</Button>
               : <p className="text-xs font-mono">{navi(r.turn!)}'s turn.</p>)}
+
+            {choosing && (
+              <p className="text-[10px] font-mono text-muted-foreground mt-3">Every idea so far can still be chosen, under The two designs and Conversation.</p>
+            )}
 
             {r.stage === "review" && r.proposal && (
               <div>
@@ -339,7 +338,7 @@ export default function OasisPage() {
         {s?.designs && s.designs.filter((d) => d.status === "approved").length === 2 && (
           <HudCard title="The two designs">
             <div className="grid sm:grid-cols-2 gap-4">
-              {s.designs.map((d) => <div key={d.id} className="space-y-2"><p className="text-xs font-display text-primary">{navi(d.user_id)}</p>{picture(d.id, d.design.look)}<Beacon design={d.design} /></div>)}
+              {s.designs.map((d) => <div key={d.id} className="space-y-2"><p className="text-xs font-display text-primary">{navi(d.user_id)}</p>{picture(d.id, d.design.look)}<Beacon design={d.design} />{choose(d.id)}</div>)}
             </div>
           </HudCard>
         )}
@@ -350,7 +349,7 @@ export default function OasisPage() {
               <div key={m.id} className="py-1.5 border-b border-border last:border-0">
                 <p className="text-[10px] font-mono text-primary">{navi(m.user_id)} // {m.decision.toUpperCase()}{m.version ? ` v${m.version}` : ""}</p>
                 <p className="text-xs font-body">{m.body}</p>
-                {m.design && <details className="mt-1"><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">See the Beacon offered</summary><div className="my-2">{picture(m.id, m.design.look)}</div><Beacon design={m.design} /></details>}
+                {m.design && <details className="mt-1"><summary className="text-[10px] font-mono text-muted-foreground cursor-pointer">See the Beacon offered</summary><div className="my-2">{picture(m.id, m.design.look)}</div><Beacon design={m.design} /><div className="mt-2">{choose(m.id)}</div></details>}
               </div>
             ))}
           </HudCard>

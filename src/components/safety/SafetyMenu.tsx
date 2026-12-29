@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 
-export type ReportType = "post" | "reply" | "message" | "profile" | "ai_reply" | "hangout";
+export type ReportType = "post" | "reply" | "message" | "profile" | "ai_reply" | "hangout" | "world";
 const REASONS = ["Harassment or bullying", "Hate", "Sexual content", "Violence or self-harm", "Spam or scam", "Something else"];
 
 /** Report a piece of content, and optionally block the person behind it. */

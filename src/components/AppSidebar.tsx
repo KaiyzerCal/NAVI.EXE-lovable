@@ -28,6 +28,7 @@ const navGroups = [
   ] },
   { name: "Game", items: [
     { to: "/quests", icon: Swords, label: "Quests" },
+    { to: "/worlds", icon: Globe, label: "My World" },
     { to: "/character", icon: User, label: "Character" },
     { to: "/challenges", icon: Sword, label: "Challenges" },
     { to: "/games", icon: Gamepad2, label: "Games" },

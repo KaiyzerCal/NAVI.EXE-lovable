@@ -45,6 +45,7 @@ const StatsPage = lazy(() => import("./pages/StatsPage"));
 const PartyPage = lazy(() => import("./pages/PartyPage"));
 const NetPage = lazy(() => import("./pages/NetPage"));
 const OasisPage = lazy(() => import("./pages/OasisPage"));
+const WorldsPage = lazy(() => import("./pages/WorldsPage"));
 const MemoryPage = lazy(() => import("./pages/MemoryPage"));
 const AbilitiesPage = lazy(() => import("./pages/AbilitiesPage"));
 const LifePage = lazy(() => import("./pages/LifePage"));
@@ -316,6 +317,7 @@ function AppShell() {
           <Route path="/party" element={<PartyPage />} />
           <Route path="/net" element={<NetPage />} />
           <Route path="/oasis" element={<OasisPage />} />
+          <Route path="/worlds" element={<WorldsPage />} />
           <Route path="/memory" element={<MemoryPage />} />
           <Route path="/abilities" element={<AbilitiesPage />} />
           <Route path="/life" element={<LifePage />} />

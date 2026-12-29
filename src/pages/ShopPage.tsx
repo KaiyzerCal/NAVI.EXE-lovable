@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
-import { ShoppingBag, Zap, Coins, Shield, Star, Clock, Loader2, Check } from "lucide-react";
+import { ShoppingBag, Zap, Coins, Shield, Star, Clock, Loader2, Check, Hammer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
@@ -42,12 +42,14 @@ export default function ShopPage() {
     { id: "quest_slot", name: "Quest Slot +1", description: "Unlock one extra active quest for 7 days.", cost: 300, currency: "codex", icon: <Star size={18} className="text-neon-amber" />, successTitle: "Quest slot unlocked!", successDescription: "+1 active quest for 7 days." },
     { id: "memory_reset", name: "Memory Wipe", description: "Clear all NAVI memories and start fresh.", cost: 100, currency: "codex", icon: <Clock size={18} className="text-destructive" />, successTitle: "NAVI memory wiped", successDescription: "Starting fresh with a clean slate." },
     { id: "title_shadow", name: "Title: Shadow Operative", description: "A rare cosmetic title displayed on your profile.", cost: 500, currency: "codex", icon: <Star size={18} className="text-neon-purple" />, successTitle: "Title unlocked: Shadow Operative" },
+    { id: "build_materials", name: "Build Materials", description: "Builds one piece of your world.", cost: 50, currency: "codex", icon: <Hammer size={18} className="text-primary" />, successTitle: "Materials delivered", successDescription: "Use them on the My World page." },
   ];
 
   const CALI_ITEMS: ShopItem[] = [
     { id: "premium_frame", name: "Premium Profile Frame", description: "Exclusive animated border on your profile.", cost: 10, currency: "cali", icon: <Star size={18} className="text-accent" />, successTitle: "Premium frame unlocked!", successDescription: "Your profile now has a premium border." },
     { id: "double_xp", name: "Double XP Weekend", description: "Earn 2× XP for 48 hours.", cost: 25, currency: "cali", icon: <Zap size={18} className="text-neon-green" />, successTitle: "Double XP active!", successDescription: "Earn 2× XP for the next 48 hours." },
     { id: "elite_trial", name: "Elite Skin Trial", description: "7-day access to all Elite exclusive skins.", cost: 15, currency: "cali", icon: <Shield size={18} className="text-secondary" />, successTitle: "Elite Skin Trial activated!", successDescription: "Access all elite skins for 7 days." },
+    { id: "build_materials_cali", name: "Build Materials", description: "Builds one piece of your world.", cost: 5, currency: "cali", icon: <Hammer size={18} className="text-accent" />, successTitle: "Materials delivered", successDescription: "Use them on the My World page." },
   ];
 
   const handlePurchase = async (item: ShopItem) => {

@@ -48,6 +48,14 @@ Deno.serve(async (req) => {
       /* non-blocking — DB cleanup below is what actually matters */
     }
 
+    // Pictures drawn for their own world.
+    try {
+      const { data: builds } = await supabase.from("world_builds").select("id").eq("user_id", userId);
+      if (builds?.length) await supabase.storage.from("navi-skins").remove(builds.map((b) => `world/${b.id}.png`));
+    } catch {
+      /* non-blocking */
+    }
+
     // All user-owned rows across every table, in one transaction.
     const { error: dataError } = await supabase.rpc("delete_account_data", { p_user_id: userId });
     if (dataError) throw dataError;

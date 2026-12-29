@@ -22,7 +22,14 @@ const FADE = "radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 
  * The world seen from above at a tilt. Everything standing on it is the picture both people
  * approved; the ground, the dark around it and the two Navi lights are drawn here.
  */
-export default function OasisWorld({ landmarks, pictures, navis, selected, onSelect }: {
+export default function OasisWorld({ landmarks, pictures, navis, selected, onSelect, title = "The Oasis world", empty = "Genesis. Nothing built yet.", glow = [], numbers = true, focus = 0 }: {
+  title?: string;
+  empty?: string;
+  /** Landmarks to mark as new. */
+  glow?: string[];
+  numbers?: boolean;
+  /** Changes when the view should travel to the selected landmark. */
+  focus?: number;
   landmarks: Landmark[];
   pictures: Record<string, string>;
   navis: string[];
@@ -53,6 +60,14 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
   }, [width, height, zoom, full]);
 
   useEffect(() => {
+    const v = view.current;
+    const i = spots.findIndex(({ l }) => l.id === selected);
+    if (!focus || !v || i < 0) return;
+    const [cx, cy] = at(...spots[i].cell);
+    v.scrollTo({ left: (ox + cx) * zoom - v.clientWidth / 2, top: (oy + cy - 40) * zoom - v.clientHeight / 2, behavior: "smooth" });
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (!full) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
     window.addEventListener("keydown", esc);
@@ -69,7 +84,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
         @keyframes oasis-glow { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
         @media (prefers-reduced-motion: reduce) { .oasis-live { animation: none !important } }
       `}</style>
-      <div ref={view} aria-label="The Oasis world"
+      <div ref={view} aria-label={title}
         className={`flex overflow-auto overscroll-contain rounded bg-black cursor-grab ${full ? "h-full w-full" : "h-[60vh] min-h-[320px]"}`}
         onPointerDown={(e) => { if (e.pointerType === "mouse") drag.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop }; }}
         onPointerMove={(e) => { const d = drag.current; if (d) { e.currentTarget.scrollLeft = d.left - (e.clientX - d.x); e.currentTarget.scrollTop = d.top - (e.clientY - d.y); } }}
@@ -87,7 +102,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
             </svg>
 
             {!spots.length && (
-              <p className="absolute w-full text-center text-[11px] font-mono text-primary" style={{ top: oy - 8 }}>Genesis. Nothing built yet.</p>
+              <p className="absolute w-full text-center text-[11px] font-mono text-primary" style={{ top: oy - 8 }}>{empty}</p>
             )}
 
             {spots.map(({ l, cell }) => {
@@ -101,7 +116,8 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
                         className={`h-[140px] w-[180px] object-cover transition-transform ${selected === l.id ? "scale-110" : ""}`}
                         style={{ WebkitMaskImage: FADE, maskImage: FADE }} />
                     : <span className="flex h-[140px] items-center justify-center text-2xl font-display text-primary">{l.n}</span>}
-                  <span className={`-mt-2 rounded-full border px-2 text-[10px] font-mono ${selected === l.id ? "border-primary text-primary" : "border-border text-muted-foreground"} bg-black/80`}>{l.n}</span>
+                  {glow.includes(l.id) && <span aria-label="New" className="oasis-live -mt-3 h-2 w-2 rounded-full bg-primary shadow-[0_0_12px_5px_hsl(var(--primary))]" style={{ animation: "oasis-glow 2s ease-in-out infinite" }} />}
+                  {numbers && <span className={`-mt-2 rounded-full border px-2 text-[10px] font-mono ${selected === l.id ? "border-primary text-primary" : "border-border text-muted-foreground"} bg-black/80`}>{l.n}</span>}
                 </button>
               );
             })}

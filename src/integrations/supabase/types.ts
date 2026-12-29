@@ -4515,6 +4515,10 @@ export type Database = {
       }
       oasis_blocked: { Args: { a: string; b: string }; Returns: boolean }
       oasis_build_next: { Args: { p_realm: string }; Returns: undefined }
+      oasis_choose: {
+        Args: { p_realm: string; p_subject: string }
+        Returns: undefined
+      }
       oasis_confirm_personality: {
         Args: { p_realm: string; p_seen: string }
         Returns: undefined

@@ -1,105 +1,114 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@14";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3.25.76";
+import type Stripe from "https://esm.sh/stripe@22.0.2";
+import { type StripeEnv, createStripeClient } from "../_shared/stripe.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const BodySchema = z.object({
+  priceId: z.enum(["core_monthly", "elite_monthly"]),
+  returnUrl: z.string().url().max(2048),
+  environment: z.enum(["sandbox", "live"]),
+});
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Resolve by userId metadata first, then email, so repeat checkouts reuse one
+// customer and later subscription/portal reads can find it by userId.
+async function resolveOrCreateCustomer(
+  stripe: ReturnType<typeof createStripeClient>,
+  options: { email?: string; userId?: string },
+): Promise<string> {
+  if (options.userId && !/^[a-zA-Z0-9_-]+$/.test(options.userId)) {
+    throw new Error("Invalid userId");
+  }
+  if (options.userId) {
+    const found = await stripe.customers.search({
+      query: `metadata['userId']:'${options.userId}'`,
+      limit: 1,
+    });
+    if (found.data.length) return found.data[0].id;
+  }
+  if (options.email) {
+    const existing = await stripe.customers.list({ email: options.email, limit: 1 });
+    if (existing.data.length) {
+      const customer = existing.data[0];
+      if (options.userId && customer.metadata?.userId !== options.userId) {
+        await stripe.customers.update(customer.id, {
+          metadata: { ...customer.metadata, userId: options.userId },
+        });
+      }
+      return customer.id;
+    }
+  }
+  const created = await stripe.customers.create({
+    ...(options.email && { email: options.email }),
+    ...(options.userId && { metadata: { userId: options.userId } }),
+  });
+  return created.id;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2024-06-20" });
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-    );
-
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No auth header");
+    const token = authHeader?.replace("Bearer ", "");
+    if (!token) return json({ error: "Please sign in to upgrade." }, 401);
 
-    const token = authHeader.replace("Bearer ", "");
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !user) throw new Error("Unauthorized");
+    if (authError || !user) return json({ error: "Please sign in to upgrade." }, 401);
 
-    const appUrl = Deno.env.get("APP_URL") ?? "http://localhost:5173";
-
-    // Previously this always built a hardcoded Core session regardless of
-    // what the client asked for — the request body was never read at all,
-    // so "Upgrade to Elite" silently charged and granted Core. Read and
-    // validate the requested tier instead.
-    const body = await req.json().catch(() => ({}));
-    const requestedTier = body?.tier === "elite" ? "elite" : "core";
-
-    const TIER_PRICING: Record<"core" | "elite", { name: string; description: string; unit_amount: number }> = {
-      core: {
-        name: "Core Operator",
-        description: "Unlimited quests · Unlimited AI · All standard skins · All personality modes",
-        unit_amount: 799,
-      },
-      elite: {
-        name: "Elite Operator",
-        description: "Everything in Core · Stronger AI model for NAVI chat · Exclusive Elite skins",
-        unit_amount: 1999,
-      },
-    };
-    const pricing = TIER_PRICING[requestedTier];
-
-    // Check if customer already exists
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", user.id)
-      .single();
-
-    // Find or create Stripe customer
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId = customers.data[0]?.id;
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: profile?.display_name ?? user.email,
-        metadata: { supabase_user_id: user.id },
-      });
-      customerId = customer.id;
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return json({ error: parsed.error.flatten().fieldErrors }, 400);
     }
+    const { priceId, returnUrl, environment } = parsed.data;
+    const env: StripeEnv = environment;
+    const stripe = createStripeClient(env);
 
-    const session = await stripe.checkout.sessions.create({
+    const prices = await stripe.prices.list({ lookup_keys: [priceId] });
+    if (!prices.data.length) return json({ error: "Price not found" }, 404);
+    const stripePrice = prices.data[0];
+    const isRecurring = stripePrice.type === "recurring";
+
+    const customerId = await resolveOrCreateCustomer(stripe, {
+      email: user.email ?? undefined,
+      userId: user.id,
+    });
+    const tier = priceId === "elite_monthly" ? "elite" : "core";
+
+    // The seller is in the US and these are digital software subscriptions,
+    // so new checkout sessions use full compliance handling. Do not add
+    // automatic_tax or other conflicting parameters alongside this setting.
+    const sessionParams = {
       customer: customerId,
-      mode: "subscription",
-      line_items: [{
-        price_data: {
-          currency: "usd",
-          product_data: {
-            name: pricing.name,
-            description: pricing.description,
-          },
-          unit_amount: pricing.unit_amount,
-          recurring: { interval: "month" },
-        },
-        quantity: 1,
-      }],
-      success_url: `${appUrl}/upgrade?success=1&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/upgrade?cancelled=1`,
-      metadata: { supabase_user_id: user.id, tier: requestedTier },
-      // Subscription-level metadata (distinct from the checkout session's
-      // own metadata above) so later lifecycle events — renewal,
-      // invoice.payment_succeeded, customer.subscription.updated — can
-      // still tell which tier this subscription is for, since those events
-      // don't carry the originating checkout session's metadata.
-      subscription_data: { metadata: { supabase_user_id: user.id, tier: requestedTier } },
-    });
+      line_items: [{ price: stripePrice.id, quantity: 1 }],
+      mode: isRecurring ? "subscription" : "payment",
+      ui_mode: "embedded_page",
+      return_url: returnUrl,
+      managed_payments: { enabled: true },
+      metadata: { userId: user.id, tier, managed_payments: "true" },
+      ...(isRecurring && {
+        subscription_data: { metadata: { userId: user.id, tier } },
+      }),
+    } as Stripe.Checkout.SessionCreateParams;
 
-    return new Response(JSON.stringify({ url: session.url }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const session = await stripe.checkout.sessions.create(sessionParams);
+    if (!session.client_secret) throw new Error("Checkout did not return a client secret");
+
+    return json({ clientSecret: session.client_secret });
+  } catch (error) {
+    console.error("Checkout error:", error);
+    return json({ error: error instanceof Error ? error.message : "Could not start checkout" }, 500);
   }
 });

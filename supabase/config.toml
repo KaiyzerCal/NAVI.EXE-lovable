@@ -4,6 +4,10 @@ project_id = "fjkkcrmhptrzobajjsqg"
 [functions.stripe-webhook]
 verify_jwt = false
 
+# Signs the caller in itself.
+[functions.buy-coins]
+verify_jwt = false
+
 [functions.create-portal-session]
 verify_jwt = false
 

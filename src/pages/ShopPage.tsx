@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
+import CoinPacks from "@/components/shop/CoinPacks";
 import HudCard from "@/components/HudCard";
 import { ShoppingBag, Zap, Coins, Shield, Star, Clock, Loader2, Check, Hammer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +26,20 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [purchased, setPurchased] = useState<Set<string>>(new Set());
+
+  // Back from paying. Stripe tells the server separately, so look again shortly.
+  useEffect(() => {
+    if (!user || !new URLSearchParams(window.location.search).get("coins")) return;
+    const paid = new URLSearchParams(window.location.search).get("coins") === "success";
+    window.history.replaceState({}, "", "/shop");
+    toast(paid ? { title: "Payment received", description: "Your coins appear in a moment." } : { title: "Payment cancelled", description: "Nothing was charged." });
+    if (!paid) return;
+    const t = setTimeout(async () => {
+      const { data } = await supabase.from("profiles").select("cali_coins").eq("id", user.id).single();
+      if (data) setCaliCoins(Number((data as any).cali_coins ?? 0));
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -163,6 +178,7 @@ export default function ShopPage() {
           <div className="grid sm:grid-cols-2 gap-3">
             {CALI_ITEMS.map(item => <ItemCard key={item.id} item={item} />)}
           </div>
+          <div className="mt-4 border-t border-border pt-3"><CoinPacks /></div>
         </HudCard>
       </div>
     </div>

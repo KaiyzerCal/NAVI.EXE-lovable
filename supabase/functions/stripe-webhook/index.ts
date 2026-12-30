@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { coinCredit } from "../_shared/coinPacks.ts";
 
 serve(async (req) => {
   const signature = req.headers.get("stripe-signature");
@@ -79,6 +80,28 @@ serve(async (req) => {
   }
 
   try {
+    // Coin purchases are one-time payments. They must never reach the plan handling below.
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.mode === "payment") {
+        const credit = coinCredit(session);
+        if (credit) {
+          const { error } = await supabase.rpc("credit_coins", { ...credit, p_env: event.livemode ? "live" : "test" });
+          if (error) throw error; // Stripe retries
+        }
+        return new Response(JSON.stringify({ received: true }), { headers: { "Content-Type": "application/json" } });
+      }
+    }
+    if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
+      const obj = event.data.object as any;
+      // A part refund keeps the coins; a full refund or a dispute takes them back.
+      const all = event.type === "charge.dispute.created" || obj.refunded === true;
+      if (all && typeof obj.payment_intent === "string") {
+        const { error } = await supabase.rpc("reverse_coins", { p_intent: obj.payment_intent });
+        if (error) throw error;
+      }
+    }
+
     switch (event.type) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {

@@ -3,6 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.25.76";
 import type Stripe from "https://esm.sh/stripe@22.0.2";
 import { type StripeEnv, createStripeClient } from "../_shared/stripe.ts";
+import { testPaymentAllowed } from "../_shared/testPay.ts";
 
 const BodySchema = z.object({
   priceId: z.enum(["core_monthly", "elite_monthly"]),
@@ -74,6 +75,9 @@ Deno.serve(async (req) => {
     }
     const { priceId, returnUrl, environment } = parsed.data;
     const env: StripeEnv = environment;
+    if (!(await testPaymentAllowed(supabase, env, user.id))) {
+      return json({ error: "Payments aren't open yet. Nothing was charged." }, 403);
+    }
     const stripe = createStripeClient(env);
 
     const prices = await stripe.prices.list({ lookup_keys: [priceId] });

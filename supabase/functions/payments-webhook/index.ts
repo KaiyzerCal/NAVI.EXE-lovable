@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { type StripeEnv, createStripeClient, verifyWebhook } from "../_shared/stripe.ts";
 import { tierForPriceId } from "../_shared/planChanges.ts";
+import { testPaymentAllowed } from "../_shared/testPay.ts";
 
 let _supabase: ReturnType<typeof createClient> | null = null;
 function getSupabase() {
@@ -41,7 +42,13 @@ function tierFromSubscription(sub: any): "core" | "elite" {
   return tierForPriceId(priceId) ?? (sub?.metadata?.tier === "elite" ? "elite" : "core");
 }
 
+// A test payment changes nobody's plan except the admin's.
 async function userIdForSubscription(sub: any, env: StripeEnv): Promise<string | null> {
+  const userId = await subscriptionOwner(sub, env);
+  return userId && (await testPaymentAllowed(getSupabase(), env, userId)) ? userId : null;
+}
+
+async function subscriptionOwner(sub: any, env: StripeEnv): Promise<string | null> {
   if (sub?.metadata?.userId) return sub.metadata.userId;
   const customerId = customerIdOf(sub);
   if (!customerId) return null;
@@ -113,7 +120,7 @@ async function handleSubscriptionDeleted(sub: any, env: StripeEnv) {
 async function handleCheckoutSession(session: any, env: StripeEnv) {
   if (session?.payment_status === "unpaid") return;
   const userId = session?.metadata?.userId;
-  if (!userId) return;
+  if (!userId || !(await testPaymentAllowed(getSupabase(), env, userId))) return;
 
   await setTier(userId, session?.metadata?.tier === "elite" ? "elite" : "core");
   if (typeof session.subscription === "string") {

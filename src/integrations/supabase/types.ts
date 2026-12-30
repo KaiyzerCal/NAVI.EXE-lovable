@@ -3988,6 +3988,114 @@ export type Database = {
         }
         Relationships: []
       }
+      world_builds: {
+        Row: {
+          built_at: string | null
+          created_at: string
+          design: Json | null
+          id: string
+          picture: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          built_at?: string | null
+          created_at?: string
+          design?: Json | null
+          id?: string
+          picture?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          built_at?: string | null
+          created_at?: string
+          design?: Json | null
+          id?: string
+          picture?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_builds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_builds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      world_free_builders: {
+        Row: {
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+        }
+        Update: {
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_free_builders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_free_builders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      world_owners: {
+        Row: {
+          materials: number
+          shared: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          materials?: number
+          shared?: boolean
+          user_id: string
+        }
+        Update: {
+          materials?: number
+          shared?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_owners_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_owners_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       xp_grants: {
         Row: {
           amount: number
@@ -4780,6 +4888,19 @@ export type Database = {
         }
       }
       use_ai: { Args: { p_fn: string; p_user: string }; Returns: boolean }
+      world_begin: { Args: { p_user: string }; Returns: Json }
+      world_blocker: { Args: { p_user: string }; Returns: string }
+      world_build: { Args: { p_id: string }; Returns: undefined }
+      world_discard: { Args: { p_id: string }; Returns: undefined }
+      world_places: { Args: { p_user: string }; Returns: Json }
+      world_rules: { Args: { p_user: string }; Returns: Json }
+      world_save: {
+        Args: { p_design: Json; p_id: string; p_picture: string }
+        Returns: undefined
+      }
+      world_share: { Args: { p_on: boolean }; Returns: undefined }
+      world_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      world_visit: { Args: { p_user: string }; Returns: Json }
     }
     Enums: {
       app_role: "owner" | "user" | "admin"

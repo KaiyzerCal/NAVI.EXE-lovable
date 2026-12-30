@@ -6,6 +6,7 @@ import HudCard from "@/components/HudCard";
 import OasisWorld, { type Landmark } from "@/components/oasis/OasisWorld";
 import Globe, { type Point } from "@/components/worlds/Globe";
 import SafetyMenu from "@/components/safety/SafetyMenu";
+import CoinPacks from "@/components/shop/CoinPacks";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -179,6 +180,7 @@ export default function WorldsPage() {
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => call("purchase_shop_item", { p_item_id: "build_materials" })}>Buy materials: {s.price_codex} CP</Button>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => call("purchase_shop_item", { p_item_id: "build_materials_cali" })}>{s.price_cali} CC</Button>
                 <Link to="/shop" className="self-center text-[10px] font-mono text-muted-foreground underline">Shop</Link>
+                <div className="w-full"><CoinPacks /></div>
               </div>
             )}
           </HudCard>

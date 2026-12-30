@@ -3,6 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { type StripeEnv, createStripeClient, verifyWebhook } from "../_shared/stripe.ts";
 import { tierForPriceId } from "../_shared/planChanges.ts";
 import { testPaymentAllowed } from "../_shared/testPay.ts";
+import { coinCredit } from "../_shared/coinPacks.ts";
 
 let _supabase: ReturnType<typeof createClient> | null = null;
 function getSupabase() {
@@ -117,7 +118,23 @@ async function handleSubscriptionDeleted(sub: any, env: StripeEnv) {
   await setTier(userId, "free");
 }
 
+async function creditCoins(session: any, env: StripeEnv) {
+  const credit = coinCredit(session);
+  if (!credit || !(await testPaymentAllowed(getSupabase(), env, credit.p_user))) return;
+  const { error } = await getSupabase().rpc("credit_coins", { ...credit, p_env: env });
+  if (error) throw error; // Stripe retries
+}
+
+// A full refund or a dispute takes unspent coins back. A part refund keeps them.
+async function reverseCoins(charge: any, refundedInFull: boolean) {
+  if (!refundedInFull || typeof charge?.payment_intent !== "string") return;
+  const { error } = await getSupabase().rpc("reverse_coins", { p_intent: charge.payment_intent });
+  if (error) throw error;
+}
+
 async function handleCheckoutSession(session: any, env: StripeEnv) {
+  // One-time payments are never plans.
+  if (session?.mode === "payment") return await creditCoins(session, env);
   if (session?.payment_status === "unpaid") return;
   const userId = session?.metadata?.userId;
   if (!userId || !(await testPaymentAllowed(getSupabase(), env, userId))) return;
@@ -144,6 +161,12 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
       await handleCheckoutSession(event.data.object, env);
+      break;
+    case "charge.refunded":
+      await reverseCoins(event.data.object, (event.data.object as any).refunded === true);
+      break;
+    case "charge.dispute.created":
+      await reverseCoins(event.data.object, true);
       break;
     case "invoice.paid":
     case "invoice.payment_failed":

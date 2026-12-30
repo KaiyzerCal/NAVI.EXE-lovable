@@ -4,7 +4,7 @@ import { getStripe, getStripeEnvironment, isPaymentsConfigured } from "@/lib/str
 import { supabase } from "@/integrations/supabase/client";
 
 interface Props {
-  priceId: "core_monthly" | "elite_monthly";
+  priceId: "core_monthly" | "elite_monthly" | "cali_coins_25_pack" | "cali_coins_70_pack" | "cali_coins_160_pack";
   returnUrl?: string;
 }
 
@@ -22,7 +22,9 @@ export function StripeEmbeddedCheckout({ priceId, returnUrl }: Props) {
       },
     });
     if (error || !data?.clientSecret) {
-      throw new Error(error?.message || data?.error || "Could not start checkout");
+      // The server's own words ("Payments aren't open yet") are in the response body.
+      const body = await (error as any)?.context?.json?.().catch(() => null);
+      throw new Error(body?.error || data?.error || error?.message || "Could not start checkout");
     }
     return data.clientSecret as string;
   }, [priceId, returnUrl]);

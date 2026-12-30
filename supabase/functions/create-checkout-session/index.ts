@@ -4,9 +4,10 @@ import { z } from "npm:zod@3.25.76";
 import type Stripe from "https://esm.sh/stripe@22.0.2";
 import { type StripeEnv, createStripeClient } from "../_shared/stripe.ts";
 import { testPaymentAllowed } from "../_shared/testPay.ts";
+import { packById } from "../_shared/coinPacks.ts";
 
 const BodySchema = z.object({
-  priceId: z.enum(["core_monthly", "elite_monthly"]),
+  priceId: z.enum(["core_monthly", "elite_monthly", "cali_coins_25_pack", "cali_coins_70_pack", "cali_coins_160_pack"]),
   returnUrl: z.string().url().max(2048),
   environment: z.enum(["sandbox", "live"]),
 });
@@ -89,7 +90,12 @@ Deno.serve(async (req) => {
       email: user.email ?? undefined,
       userId: user.id,
     });
+    // Coins carry no userId or tier, so nothing can read a coin purchase as a plan.
+    const pack = packById(priceId);
     const tier = priceId === "elite_monthly" ? "elite" : "core";
+    const metadata = pack
+      ? { kind: "coins", supabase_user_id: user.id, pack: pack.id, coins: String(pack.coins), managed_payments: "true" }
+      : { userId: user.id, tier, managed_payments: "true" };
 
     // The seller is in the US and these are digital software subscriptions,
     // so new checkout sessions use full compliance handling. Do not add
@@ -101,7 +107,7 @@ Deno.serve(async (req) => {
       ui_mode: "embedded_page",
       return_url: returnUrl,
       managed_payments: { enabled: true },
-      metadata: { userId: user.id, tier, managed_payments: "true" },
+      metadata,
       ...(isRecurring && {
         subscription_data: { metadata: { userId: user.id, tier } },
       }),

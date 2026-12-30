@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { type StripeEnv, createStripeClient, verifyWebhook } from "../_shared/stripe.ts";
+import { tierForPriceId } from "../_shared/planChanges.ts";
 
 let _supabase: ReturnType<typeof createClient> | null = null;
 function getSupabase() {
@@ -33,8 +34,11 @@ function customerIdOf(obj: any): string {
 }
 
 function tierFromSubscription(sub: any): "core" | "elite" {
-  const priceId = sub?.items?.data?.[0]?.price?.lookup_key;
-  return sub?.metadata?.tier === "elite" || priceId === "elite_monthly" ? "elite" : "core";
+  const price = sub?.items?.data?.[0]?.price;
+  const priceId = price?.lookup_key ?? price?.metadata?.lovable_external_id ?? price?.id;
+  // The actual price is authoritative: metadata.tier can still describe the
+  // old plan while a scheduled downgrade is waiting for renewal.
+  return tierForPriceId(priceId) ?? (sub?.metadata?.tier === "elite" ? "elite" : "core");
 }
 
 async function userIdForSubscription(sub: any, env: StripeEnv): Promise<string | null> {
@@ -55,6 +59,10 @@ async function upsertSubscriptionRow(sub: any, userId: string, env: StripeEnv) {
   const periodEnd = item?.current_period_end ?? sub?.current_period_end;
   const productId = typeof price?.product === "string" ? price.product : price?.product?.id ?? "";
   const customerId = customerIdOf(sub);
+  const currentTier = tierFromSubscription(sub);
+  const pendingTier = sub?.metadata?.pending_tier === "core" || sub?.metadata?.pending_tier === "elite"
+    ? sub.metadata.pending_tier
+    : null;
 
   const row = {
     user_id: userId,
@@ -66,6 +74,7 @@ async function upsertSubscriptionRow(sub: any, userId: string, env: StripeEnv) {
     current_period_start: periodStart ? new Date(periodStart * 1000).toISOString() : null,
     current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
     cancel_at_period_end: sub.cancel_at_period_end || false,
+    pending_tier: pendingTier && pendingTier !== currentTier ? pendingTier : null,
     environment: env,
     updated_at: new Date().toISOString(),
   };

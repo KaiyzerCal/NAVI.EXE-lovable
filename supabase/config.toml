@@ -16,6 +16,9 @@ verify_jwt = false
 [functions.create-portal-session]
 verify_jwt = false
 
+[functions.change-subscription]
+verify_jwt = false
+
 # Owner-gated: verifies the caller's role in the function body.
 [functions.admin]
 verify_jwt = false

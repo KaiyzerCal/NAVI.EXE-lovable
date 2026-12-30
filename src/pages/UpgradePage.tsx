@@ -19,8 +19,8 @@ const ELITE_FEATURES = ["Everything in Core", "Stronger AI model for your first 
 
 export default function UpgradePage() {
   const [params, setParams] = useSearchParams();
-  const { tier, subscription, startCheckout } = useSubscription();
-    const [loading, setLoading] = useState(false);
+  const { tier, subscription, isOwner, startCheckout, changePlan } = useSubscription();
+  const [loading, setLoading] = useState(false);
   const [eliteLoading, setEliteLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const success = params.get("success") === "1";
@@ -37,12 +37,22 @@ export default function UpgradePage() {
     });
   }
 
-  async function handleUpgrade() {
+  async function handleCoreAction() {
     setLoading(true);
     try {
-      await startCheckout();
+      if (tier === "elite" && subscription && !isOwner) {
+        const result = await changePlan("core");
+        toast({
+          title: "Core scheduled",
+          description: result.effectiveAt
+            ? `Core starts ${new Date(result.effectiveAt).toLocaleDateString()}. Elite stays active until then.`
+            : "Core starts at the end of the paid month.",
+        });
+      } else if (tier === "free") {
+        await startCheckout("core");
+      }
     } catch (e: any) {
-      toast({ title: "Checkout Error", description: e.message || "Could not start checkout.", variant: "destructive" });
+      toast({ title: "Plan Change Error", description: e.message || "Could not change plan.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -66,15 +76,19 @@ export default function UpgradePage() {
   async function handleEliteCheckout() {
     setEliteLoading(true);
     try {
-      // Previously built its own ad-hoc request with a literal
-      // "price_elite_placeholder" string and no real Elite price ever
-      // configured — create-checkout-session ignored the body entirely and
-      // always charged Core price for Core access. Reuse the same
-      // startCheckout() path handleUpgrade() already uses for Core, which
-      // correctly passes tier through to the edge function.
-      await startCheckout("elite");
+      if (tier === "core" && subscription) {
+        const result = await changePlan("elite");
+        if (result.status === "upgraded") {
+          toast({
+            title: "Elite activated",
+            description: "Your existing subscription is now Elite. The prorated upgrade was charged now.",
+          });
+        }
+      } else if (tier !== "elite") {
+        await startCheckout("elite");
+      }
     } catch (e: any) {
-      toast({ title: "Checkout Error", description: e.message || "Could not start checkout.", variant: "destructive" });
+      toast({ title: "Plan Change Error", description: e.message || "Could not change plan.", variant: "destructive" });
     } finally {
       setEliteLoading(false);
     }
@@ -122,6 +136,11 @@ export default function UpgradePage() {
               <>Renews {new Date(subscription.current_period_end).toLocaleDateString()}</>
             )}
             {subscription.cancel_at_period_end && " — cancels at period end"}
+          </span>
+        )}
+        {subscription?.pending_tier === "core" && subscription.current_period_end && (
+          <span className="text-[10px] font-mono text-secondary">
+            Core starts {new Date(subscription.current_period_end).toLocaleDateString()}
           </span>
         )}
         {tier !== "free" && subscription && (
@@ -194,11 +213,26 @@ export default function UpgradePage() {
           </div>
           <p className="text-2xl font-display font-bold text-primary mb-0.5">$7.99</p>
           <p className="text-[10px] font-mono text-muted-foreground mb-4">per month</p>
-          {tier === "core" || tier === "elite" ? (
+          {tier === "core" || (tier === "elite" && (!subscription || isOwner)) ? (
             <div className="py-2 text-center text-xs font-mono text-neon-green">// ACTIVE</div>
+          ) : tier === "elite" && subscription ? (
+            subscription.pending_tier === "core" ? (
+              <div className="py-2 text-center text-xs font-mono text-neon-green">
+                // CORE STARTS {subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : "AT RENEWAL"}
+              </div>
+            ) : (
+              <button
+                onClick={handleCoreAction}
+                disabled={loading}
+                className="w-full py-2.5 rounded font-display font-bold tracking-wider text-sm bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+                SWITCH TO CORE AT RENEWAL
+              </button>
+            )
           ) : (
             <button
-              onClick={handleUpgrade}
+              onClick={handleCoreAction}
               disabled={loading}
               className="w-full py-2.5 rounded font-display font-bold tracking-wider text-sm bg-primary/20 border border-primary/50 text-primary hover:bg-primary/30 transition-all flex items-center justify-center gap-2"
             >
@@ -236,7 +270,7 @@ export default function UpgradePage() {
                 className="w-full py-2 rounded font-display font-bold tracking-wider text-sm bg-secondary/20 border border-secondary/50 text-secondary hover:bg-secondary/30 transition-all flex items-center justify-center gap-2"
               >
                 {eliteLoading ? <Loader2 size={14} className="animate-spin" /> : <Crown size={14} />}
-                UPGRADE TO ELITE
+                {tier === "core" ? "UPGRADE TO ELITE NOW" : "UPGRADE TO ELITE"}
               </button>
             </div>
           )}

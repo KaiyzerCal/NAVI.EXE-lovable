@@ -3,36 +3,56 @@ import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
-import { Zap, Check, Lock, Loader2, Crown, } from "lucide-react";
+import { Zap, Check, Lock, Loader2, Crown, X } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import SubscriptionBadge from "@/components/SubscriptionBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
+import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { getStripeEnvironment } from "@/lib/stripe";
 
 const FREE_FEATURES  = ["3 active quests", "15 AI messages/day", "2 starter skins", "Push notifications and reminders", "Party, guild and shared missions"];
 const CORE_FEATURES  = ["Unlimited quests", "Unlimited AI messages", "All standard skins", "All personality modes"];
 const ELITE_FEATURES = ["Everything in Core", "Stronger AI model for your first 100 chats a day", "Calendar-aware days", "Campaigns toward big goals", "Away missions: research while you are busy", "Exclusive Elite skins"];
 
 export default function UpgradePage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { tier, subscription, startCheckout } = useSubscription();
     const [loading, setLoading] = useState(false);
   const [eliteLoading, setEliteLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const success = params.get("success") === "1";
   const cancelled = params.get("cancelled") === "1";
+  const checkoutTier = params.get("checkout");
+  const checkoutPriceId: "core_monthly" | "elite_monthly" | null =
+    checkoutTier === "elite" ? "elite_monthly" : checkoutTier === "core" ? "core_monthly" : null;
+
+  function closeCheckout() {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("checkout");
+      return next;
+    });
+  }
 
   async function handleUpgrade() {
     setLoading(true);
-    try { await startCheckout(); } finally { setLoading(false); }
+    try {
+      await startCheckout();
+    } catch (e: any) {
+      toast({ title: "Checkout Error", description: e.message || "Could not start checkout.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleManageSubscription() {
     setPortalLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("create-portal-session", {
-        body: { returnUrl: `${window.location.origin}/upgrade` },
+        body: { returnUrl: `${window.location.origin}/upgrade`, environment: getStripeEnvironment() },
       });
       if (error || !data?.url) throw new Error(error?.message || "Failed");
       window.open(data.url as string, "_blank");
@@ -75,13 +95,14 @@ export default function UpgradePage() {
 
   return (
     <div>
+      <PaymentTestModeBanner />
       <PageHeader title="UPGRADE" subtitle="// UNLOCK FULL OPERATOR ACCESS" />
 
       {success && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
           className="mb-6 p-4 rounded border border-neon-green/40 bg-neon-green/5 text-center">
           <p className="font-display text-neon-green font-bold tracking-wider">// OPERATOR ONLINE</p>
-          <p className="text-xs font-mono text-muted-foreground mt-1">Core Operator access activated. Welcome.</p>
+          <p className="text-xs font-mono text-muted-foreground mt-1">Payment complete. Your Operator access is being activated.</p>
         </motion.div>
       )}
 
@@ -114,6 +135,28 @@ export default function UpgradePage() {
           </button>
         )}
       </div>
+
+      {checkoutPriceId && (
+        <div className="mb-8 rounded-lg border border-primary/40 bg-card/40 p-4">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-mono text-primary tracking-widest">// SECURE CHECKOUT</p>
+              <p className="text-sm font-display font-bold text-foreground">
+                {checkoutTier === "elite" ? "Elite Operator" : "Core Operator"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeCheckout}
+              aria-label="Close checkout"
+              className="rounded border border-border p-2 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <StripeEmbeddedCheckout key={checkoutPriceId} priceId={checkoutPriceId} />
+        </div>
+      )}
 
       {/* Tier comparison */}
       <div className="grid md:grid-cols-3 gap-4 mb-8">

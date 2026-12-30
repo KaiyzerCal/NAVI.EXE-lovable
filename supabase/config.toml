@@ -4,6 +4,15 @@ project_id = "fjkkcrmhptrzobajjsqg"
 [functions.stripe-webhook]
 verify_jwt = false
 
+# Embedded checkout uses browser preflights; the handler still verifies the
+# signed-in user before creating a session.
+[functions.create-checkout-session]
+verify_jwt = false
+
+# Payment events authenticate with the provider signature in the handler.
+[functions.payments-webhook]
+verify_jwt = false
+
 [functions.create-portal-session]
 verify_jwt = false
 

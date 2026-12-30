@@ -1,12 +1,15 @@
 import { useAppData } from "@/contexts/AppDataContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useOwner } from "@/hooks/useOwner";
+import { useNavigate } from "react-router-dom";
+import { getStripeEnvironment } from "@/lib/stripe";
 
 export type SubscriptionTier = "free" | "core" | "elite";
 
 export function useSubscription() {
   const { profile, isReady, refetchProfile } = useAppData() as any;
   const isOwner = useOwner();
+  const navigate = useNavigate();
 
   const rawTier = (profile as any).subscription_tier ?? "free";
   // Owners are always treated as elite regardless of DB value.
@@ -27,14 +30,9 @@ export function useSubscription() {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error("Not logged in");
 
-    const { data, error } = await supabase.functions.invoke("create-checkout-session", {
-      headers: { Authorization: `Bearer ${session.access_token}` },
-      body: { tier: checkoutTier },
-    });
-    if (error) throw error;
-
-    if (data?.error === "admin_bypass") return;
-    if (data?.url) window.location.href = data.url;
+    // UpgradePage renders the embedded checkout for this selection. Keeping
+    // every upgrade entry point on that page avoids redirect-based checkout.
+    navigate(`/upgrade?checkout=${checkoutTier}`);
   }
 
   async function openPortal() {
@@ -43,10 +41,10 @@ export function useSubscription() {
 
     const { data, error } = await supabase.functions.invoke("create-portal-session", {
       headers: { Authorization: `Bearer ${session.access_token}` },
-      body: { environment: "live", returnUrl: window.location.origin + "/upgrade" },
+      body: { environment: getStripeEnvironment(), returnUrl: window.location.origin + "/upgrade" },
     });
     if (error) throw error;
-    if (data?.url) window.location.href = data.url;
+    if (data?.url) window.open(data.url, "_blank");
   }
 
   async function refetch() {

@@ -471,6 +471,58 @@ export type Database = {
         }
         Relationships: []
       }
+      coin_purchases: {
+        Row: {
+          cents: number
+          coins: number
+          created_at: string
+          environment: string
+          pack: string
+          payment_intent: string | null
+          reversed_at: string | null
+          session_id: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cents: number
+          coins: number
+          created_at?: string
+          environment: string
+          pack: string
+          payment_intent?: string | null
+          reversed_at?: string | null
+          session_id: string
+          user_id?: string | null
+        }
+        Update: {
+          cents?: number
+          coins?: number
+          created_at?: string
+          environment?: string
+          pack?: string
+          payment_intent?: string | null
+          reversed_at?: string | null
+          session_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coin_purchases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coin_purchases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comebacks: {
         Row: {
           expires: string
@@ -4421,6 +4473,18 @@ export type Database = {
         }
         Returns: string
       }
+      credit_coins: {
+        Args: {
+          p_cents: number
+          p_coins: number
+          p_env: string
+          p_intent: string
+          p_pack: string
+          p_session: string
+          p_user: string
+        }
+        Returns: boolean
+      }
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
       end_duo: { Args: { p_duo: string }; Returns: undefined }
@@ -4746,6 +4810,7 @@ export type Database = {
         Args: { p_accept: boolean; p_post_id: string }
         Returns: undefined
       }
+      reverse_coins: { Args: { p_intent: string }; Returns: undefined }
       run_triggers: { Args: Record<PropertyKey, never>; Returns: undefined }
       search_navi_memories: {
         Args: {

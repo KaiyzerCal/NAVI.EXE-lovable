@@ -232,6 +232,13 @@
       "when": 1798636019765,
       "tag": "0032_worlds",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798670027927,
+      "tag": "0033_coins",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, Minus, Mountain, Plus, RotateCcw, RotateCw } from "lucide-react";
+
+const OasisScene = lazy(() => import("./OasisScene"));
+const FLAT_KEY = "navi_world_flat";
 
 export interface Landmark { id: string; n: number; design: Record<string, string>; picture: string }
 
@@ -46,6 +49,8 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  const [three, setThree] = useState(() => localStorage.getItem(FLAT_KEY) !== "1");
+  const swap = () => setThree((t) => { localStorage.setItem(FLAT_KEY, t ? "1" : "0"); return !t; });
   const [zoom, setZoom] = useState(0.8);
   const [full, setFull] = useState(false);
   const [angle, setAngle] = useState(0);
@@ -92,7 +97,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
     if (!v) return;
     v.scrollLeft = (width * zoom - v.clientWidth) / 2;
     v.scrollTop = (height * zoom - v.clientHeight) / 2;
-  }, [width, zoom, full]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [width, zoom, full, three]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turning or tilting keeps whatever is in the middle of the screen in the middle.
   const last = useRef({ angle, H, ox, oy, height });
@@ -140,6 +145,15 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
         @keyframes oasis-glow { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
         @media (prefers-reduced-motion: reduce) { .oasis-live { animation: none !important } }
       `}</style>
+      {three ? (
+        <div className={full ? "h-full w-full" : "h-[60vh] min-h-[320px]"}>
+          <Suspense fallback={<p className="p-3 text-[10px] font-mono text-primary">Loading 3D world…</p>}>
+            <OasisScene landmarks={landmarks} pictures={pictures} navis={navis} selected={selected} onSelect={onSelect}
+              glow={glow} numbers={numbers} focus={focus} title={title} onFail={() => setThree(false)} />
+          </Suspense>
+          {!landmarks.length && <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-[11px] font-mono text-primary">{empty}</p>}
+        </div>
+      ) : (
       <div ref={view} aria-label={title}
         className={`flex overflow-auto overscroll-contain rounded bg-black cursor-grab ${full ? "h-full w-full" : "h-[60vh] min-h-[320px]"}`}
         onPointerDown={(e) => { if (e.pointerType === "mouse") drag.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop }; }}
@@ -192,12 +206,17 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
         </div>
       </div>
 
+      )}
+
       <div className="absolute right-2 top-2 flex flex-col gap-1">
+        <button className={`${control} text-[10px] font-mono`} aria-label={three ? "Switch to flat map" : "Switch to 3D"} onClick={swap}>{three ? "2D" : "3D"}</button>
+        {!three && (<>
         <button className={control} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.6, z + 0.2))}><Plus size={14} /></button>
         <button className={control} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.4, z - 0.2))}><Minus size={14} /></button>
         <button className={control} aria-label="Turn left" onClick={() => turn(-45)}><RotateCcw size={14} /></button>
         <button className={control} aria-label="Turn right" onClick={() => turn(45)}><RotateCw size={14} /></button>
         <button className={control} aria-label="Change viewing angle" onClick={() => setTilt((t) => (t + 1) % TILTS.length)}><Mountain size={14} /></button>
+        </>)}
         <button className={control} aria-label={full ? "Leave full screen" : "Full screen"} onClick={() => setFull((f) => !f)}>{full ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
       </div>
 

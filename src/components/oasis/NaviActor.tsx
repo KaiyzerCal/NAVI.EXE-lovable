@@ -32,9 +32,17 @@ export function useLooks(residents: Resident[]): Record<string, Look> {
 
 const SIZE = 64;
 
+/** What a Navi does when it stops somewhere. */
+const ACTIVITIES: Emote[] = [
+  { gesture: "think", bits: "", say: "Hmm. Taking a look." },
+  { gesture: "nod", bits: "", say: "Checking the build." },
+  { gesture: "bow", bits: "", say: "Tidying up." },
+  { gesture: "shy", bits: "", say: "Just taking it in." },
+];
+
 /**
- * The Navi itself. The map moves the element it sits in and marks it data-walking / data-left;
- * a "greet" event on that element means it has run into another Navi.
+ * The Navi itself. The map moves the element it sits in and marks it data-walking / data-left.
+ * Events on that element: "arrive" when it stops somewhere, "greet" when it meets another Navi.
  */
 export default function NaviActor({ name, look, host }: { name: string; look?: Look; host: HTMLElement | null }) {
   const style = useSkinStyle();
@@ -54,31 +62,44 @@ export default function NaviActor({ name, look, host }: { name: string; look?: L
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
-    if (still) return;
-    let next: number;
-    const later = () => { next = window.setTimeout(() => { if (!document.hidden) play(habit()); later(); }, 7000 + Math.random() * 9000); };
-    later();
-    return () => window.clearTimeout(next);
-  }, [still, personality]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const greet = () => play({ gesture: "wave", bits: "♥", say: "Hey!" });
+    let reply: number;
+    const arrive = () => play(Math.random() < 0.6 ? ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)] : habit());
+    // The one who speaks first says hello; the other answers a moment later.
+    const greet = (e: Event) => {
+      const first = (e as CustomEvent<boolean>).detail;
+      reply = window.setTimeout(() => play({ gesture: "wave", bits: "", say: first ? "Hey!" : "Good to see you." }), first ? 0 : 1300);
+    };
+    host?.addEventListener("arrive", arrive);
     host?.addEventListener("greet", greet);
-    return () => host?.removeEventListener("greet", greet);
-  }, [host]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { window.clearTimeout(reply); host?.removeEventListener("arrive", arrive); host?.removeEventListener("greet", greet); };
+  }, [host, personality]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const skin = look?.skin;
   const Sprite = style === "animated" ? skinSprite(skin) : null;
-  const render = <img src={skinFormUrl(skin, look?.form)} onError={onFormError(skin)} alt="" draggable={false} className="h-full w-full object-contain" />;
+  const picture = (cut: string) => (
+    <img src={skinFormUrl(skin, look?.form)} onError={onFormError(skin)} alt="" draggable={false} className={`absolute inset-0 h-full w-full object-contain ${cut}`} />
+  );
+  // A full-body picture is cut at the hips, so each leg can step by itself.
+  const cutout = <>{picture("navi-leg navi-leg-l")}{picture("navi-leg navi-leg-r")}{picture("navi-torso")}</>;
+  // Animated sprites are drawn without legs, so they get a pair.
+  const sprite = Sprite && (
+    <>
+      <span className="navi-leg navi-leg-l navi-peg" style={{ left: "36%" }} />
+      <span className="navi-leg navi-leg-r navi-peg" style={{ left: "54%" }} />
+      <span className="navi-torso absolute inset-0" style={{ top: "-6%" }}>
+        <Suspense fallback={null}><Sprite size={SIZE} animated={!still} /></Suspense>
+      </span>
+    </>
+  );
 
   return (
     <div className="pointer-events-none flex flex-col items-center">
       <span className={`mb-1 max-w-[160px] rounded border border-border bg-black/85 px-2 py-1 text-[10px] font-body text-foreground ${act?.say ? "" : "invisible"}`}>{act?.say || "."}</span>
       <motion.button key={beat} animate={still || !act ? {} : GESTURES[act.gesture]} onClick={() => play(habit())}
-        aria-label={`${name}, a Navi`} className="pointer-events-auto block select-none">
-        <span className="navi-step block drop-shadow-[0_0_8px_hsl(var(--primary)/0.6)]" style={{ width: SIZE, height: SIZE }}>
-          <span className="navi-face block h-full w-full">
-            {Sprite ? <Suspense fallback={render}><Sprite size={SIZE} animated={!still} /></Suspense> : render}
-          </span>
+        aria-label={`${name}, a Navi`} className="pointer-events-auto relative block select-none">
+        <span className="navi-shadow absolute bottom-0 left-1/2 h-2 w-10 -translate-x-1/2 rounded-[50%] bg-black/70" />
+        <span className="navi-step relative block drop-shadow-[0_0_8px_hsl(var(--primary)/0.6)]" style={{ width: SIZE, height: SIZE }}>
+          <span className="navi-face relative block h-full w-full">{sprite || cutout}</span>
         </span>
       </motion.button>
       <span className="rounded bg-black/70 px-1 text-[10px] font-mono text-primary">{name}</span>
@@ -87,8 +108,20 @@ export default function NaviActor({ name, look, host }: { name: string; look?: L
 }
 
 export const WALK_CSS = `
-  @keyframes navi-step { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-7px) rotate(4deg) } }
-  [data-walking="1"] .navi-step { animation: navi-step .5s ease-in-out infinite }
+  .navi-torso { clip-path: inset(0 0 25% 0) }
+  .navi-peg { position: absolute; bottom: 0; width: 11%; height: 34%; border-radius: 6px; background: linear-gradient(hsl(var(--primary) / .55), hsl(var(--primary) / .9)) }
+  img.navi-leg-l { clip-path: inset(72% 50% 0 0) }
+  img.navi-leg-r { clip-path: inset(72% 0 0 50%) }
+  .navi-leg-l { transform-origin: 42% 72% } .navi-leg-r { transform-origin: 58% 72% }
+  .navi-peg { transform-origin: 50% 0 }
+  .navi-torso { transform-origin: 50% 75% }
+  @keyframes navi-stride { 0%,100% { transform: rotate(14deg) } 25% { transform: rotate(0) } 50% { transform: rotate(-14deg) } 75% { transform: rotate(0) translateY(-7%) } }
+  @keyframes navi-sway { 0%,50%,100% { transform: translateY(0) rotate(3deg) } 25%,75% { transform: translateY(-3%) rotate(3deg) } }
+  @keyframes navi-breathe { 0%,100% { transform: scaleY(1) } 50% { transform: scaleY(1.025) } }
+  .navi-torso { animation: navi-breathe 3s ease-in-out infinite }
+  [data-walking="1"] .navi-leg-l { animation: navi-stride .8s linear infinite }
+  [data-walking="1"] .navi-leg-r { animation: navi-stride .8s linear -.4s infinite }
+  [data-walking="1"] .navi-torso { animation: navi-sway .8s ease-in-out infinite }
   [data-left="1"] .navi-face { transform: scaleX(-1) }
-  @media (prefers-reduced-motion: reduce) { [data-walking="1"] .navi-step { animation: none } }
+  @media (prefers-reduced-motion: reduce) { .navi-leg, .navi-torso { animation: none !important } }
 `;

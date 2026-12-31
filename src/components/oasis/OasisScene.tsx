@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
-import NaviActor, { useLooks, type Resident } from "./NaviActor";
+import NaviActor, { useLooks, WALK_CSS, type Resident } from "./NaviActor";
 import { place, type Landmark } from "./OasisWorld";
 
 const TILE = 4;
@@ -53,7 +53,7 @@ function clear(group: THREE.Group) {
   group.clear();
 }
 
-interface Walker { at: THREE.Object3D; el: HTMLDivElement; to: THREE.Vector3 | null; wait: number; near: boolean }
+interface Walker { at: THREE.Object3D; el: HTMLDivElement; to: THREE.Vector3 | null; wait: number; near: boolean; speed: number }
 
 /** A free patch of ground in front of one of the places. */
 const stroll = (spots: [number, number][]) => {
@@ -147,17 +147,25 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
           if (now > n.wait) n.to = stroll(w.spots);
         } else {
           const step = n.to.clone().sub(n.at.position);
-          if (step.length() < 0.1) { n.to = null; n.wait = now + 1500 + Math.random() * 4000; }
+          if (step.length() < 0.1) { n.to = null; n.speed = 0; n.wait = now + 3500 + Math.random() * 4000; n.el.dispatchEvent(new Event("arrive")); }
           else {
             const side = step.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0));
             n.el.dataset.left = side < 0 ? "1" : "0";
-            n.at.position.add(step.setLength(Math.min(step.length(), dt * 1.4)));
+            // Sets off gently and slows as it gets there.
+            n.speed = Math.min(1.1, n.speed + dt * 2, 0.35 + step.length());
+            n.at.position.add(step.setLength(Math.min(step.length(), dt * n.speed)));
           }
         }
         n.el.dataset.walking = n.to ? "1" : "0";
         // Two who meet stop and say hello.
         const other = w.walkers.find((m, j) => j !== i && m.at.position.distanceTo(n.at.position) < 2);
-        if (other && !n.near) { n.near = true; n.to = null; n.wait = now + 3000; n.el.dispatchEvent(new Event("greet")); }
+        if (other && !n.near) {
+          n.near = true; n.to = null; n.speed = 0; n.wait = now + 4000; n.el.dataset.walking = "0";
+          // They turn to face each other.
+          const across = other.at.position.clone().sub(n.at.position).dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0));
+          n.el.dataset.left = across < 0 ? "1" : "0";
+          n.el.dispatchEvent(new CustomEvent("greet", { detail: w.walkers.indexOf(n) < w.walkers.indexOf(other) }));
+        }
         else if (!other) n.near = false;
       });
       w.walkers.forEach((n) => {
@@ -261,7 +269,7 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
       const at = new CSS2DObject(div);
       at.center.set(0.5, 0.85);
       at.position.set(i * 2.5 - 1, 0, 2.5);
-      w.walkers.push({ at, el: div, to: null, wait: performance.now() + i * 900, near: false });
+      w.walkers.push({ at, el: div, to: null, wait: performance.now() + i * 900, near: false, speed: 0 });
       w.things.add(at);
       return { el: div, navi };
     });
@@ -288,6 +296,7 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
   return (
     <>
       <div ref={box} aria-label={title} className="relative h-full w-full overflow-hidden rounded [&>canvas]:block" />
+      <style>{WALK_CSS}</style>
       {hosts.map((h) => createPortal(<NaviActor name={h.navi.name} look={looks[h.navi.id]} host={h.el} />, h.el, h.navi.id))}
     </>
   );

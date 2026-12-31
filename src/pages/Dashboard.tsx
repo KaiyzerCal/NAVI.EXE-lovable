@@ -1,4 +1,5 @@
 import RaidCard from "@/components/standout/RaidCard";
+import InstallApp from "@/components/InstallApp";
 import NetRunCard from "@/components/daily/NetRunCard";
 import FirstWeek from "@/components/social/FirstWeek";
 import PageHeader from "@/components/PageHeader";
@@ -295,7 +296,10 @@ export default function Dashboard() {
           </div>
         </div>
         <DayStepIn />
-        <div className="mb-4 empty:hidden"><NetRunCard /></div>
+        <div className="mb-4 space-y-4 empty:hidden">
+          <NetRunCard />
+          <InstallApp />
+        </div>
         <TodayPanel compact />
         <PushPrompt dismissible />
         <FirstWeek />
@@ -320,7 +324,10 @@ export default function Dashboard() {
     <div>
       <PushPrompt dismissible />
       <DayStepIn />
-      <div className="mb-4 empty:hidden"><NetRunCard /></div>
+      <div className="mb-4 space-y-4 empty:hidden">
+        <NetRunCard />
+        <InstallApp />
+      </div>
       <TodayPanel />
       <RecapCard />
       <FirstWeek />

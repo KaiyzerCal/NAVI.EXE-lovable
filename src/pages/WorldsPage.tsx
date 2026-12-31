@@ -127,6 +127,7 @@ export default function WorldsPage() {
                   <a href={shown.url} target="_blank" rel="noreferrer"><img src={shown.url} alt={shown.design.look} loading="lazy" className="w-full rounded border border-border" /></a>
                   <p className="text-xs font-body">{shown.design.look}</p>
                   <p className="text-[10px] font-mono text-muted-foreground">{shown.design.purpose}</p>
+                  {!mine && <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await call("world_gift", { p_user: inside })) toast({ title: "Sent", description: "One build material is on its way." }); }}>Send 1 material to help them build</Button>}
                   {!mine && <SafetyMenu type="world" contentId={shown.id} userId={inside} excerpt={shown.design.look} label="Report or block" onBlocked={() => { setInside(null); load(); }} />}
                 </div>
               )}

@@ -87,3 +87,6 @@ verify_jwt = false
 
 [functions.navi-spar]
 verify_jwt = false
+
+[functions.navi-powers]
+verify_jwt = false

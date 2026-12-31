@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAppData } from "@/contexts/AppDataContext";
 import PageHeader from "@/components/PageHeader";
 import HudCard from "@/components/HudCard";
+import Powers from "@/components/abilities/Powers";
 import { toast } from "@/hooks/use-toast";
 import { NAVI_SKILL_UNLOCKS } from "@/lib/naviSkillUnlocks";
 
@@ -95,7 +96,9 @@ export default function AbilitiesPage() {
     <div className="max-w-2xl mx-auto space-y-4">
       <PageHeader title="NAVI ABILITIES" subtitle={`${profile.navi_name} // LEVEL ${level}`} />
 
-      <HudCard title="STANDING ORDERS" glow>
+      <Powers level={level} />
+
+      <HudCard title="STANDING ORDERS">
         <p className="text-xs font-body text-muted-foreground mb-3">
           Tell {profile.navi_name} what to do on a schedule. It reports here and alerts you.
           {limits && ` ${orders?.length ?? 0} of ${limits.slots} in use.`}

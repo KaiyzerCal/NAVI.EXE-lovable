@@ -1,6 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
+import NaviActor, { useLooks, type Resident } from "./NaviActor";
 import { place, type Landmark } from "./OasisWorld";
 
 const TILE = 4;
@@ -50,10 +53,18 @@ function clear(group: THREE.Group) {
   group.clear();
 }
 
+interface Walker { at: THREE.Object3D; el: HTMLDivElement; to: THREE.Vector3 | null; wait: number; near: boolean }
+
+/** A free patch of ground in front of one of the places. */
+const stroll = (spots: [number, number][]) => {
+  const [x, z] = spots[Math.floor(Math.random() * spots.length)];
+  return new THREE.Vector3(x * TILE + (Math.random() - 0.5) * 3, 0, z * TILE + 0.8 + Math.random());
+};
+
 interface Props {
   landmarks: Landmark[];
   pictures: Record<string, string>;
-  navis: string[];
+  navis: Resident[];
   selected: string | null;
   onSelect: (id: string) => void;
   glow: string[];
@@ -66,9 +77,11 @@ interface Props {
 /** The world as a real 3D scene: fly round it, look from any side. Pictures turn to face the camera. */
 export default function OasisScene({ landmarks, pictures, navis, selected, onSelect, glow, numbers, focus, title, onFail }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const world = useRef<{ controls: OrbitControls; camera: THREE.PerspectiveCamera; things: THREE.Group; ring: THREE.Mesh; wanderers: THREE.Object3D[]; pulses: THREE.Object3D[]; goal: THREE.Vector3 | null } | null>(null);
+  const world = useRef<{ controls: OrbitControls; camera: THREE.PerspectiveCamera; things: THREE.Group; ring: THREE.Mesh; walkers: Walker[]; spots: [number, number][]; pulses: THREE.Object3D[]; goal: THREE.Vector3 | null } | null>(null);
   const pick = useRef(onSelect);
   pick.current = onSelect;
+  const looks = useLooks(navis);
+  const [hosts, setHosts] = useState<{ el: HTMLDivElement; navi: Resident }[]>([]);
 
   useEffect(() => {
     const el = box.current!;
@@ -76,11 +89,14 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onFail(); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     el.appendChild(renderer.domElement);
+    const overlay = new CSS2DRenderer();
+    overlay.domElement.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden";
+    el.appendChild(overlay.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#000000");
     scene.fog = new THREE.Fog("#000000", 30, 90);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
-    camera.position.set(11, 10, 11);
+    camera.position.set(13, 12, 13);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.minDistance = 5;
@@ -93,11 +109,12 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
     ring.position.y = 0.06;
     ring.visible = false;
     scene.add(things, ring);
-    const w = (world.current = { controls, camera, things, ring, wanderers: [] as THREE.Object3D[], pulses: [] as THREE.Object3D[], goal: null as THREE.Vector3 | null });
+    const w = (world.current = { controls, camera, things, ring, walkers: [] as Walker[], spots: [[0, 0]] as [number, number][], pulses: [] as THREE.Object3D[], goal: null as THREE.Vector3 | null });
 
     const size = () => {
       const width = el.clientWidth || 1, height = el.clientHeight || 1;
       renderer.setSize(width, height);
+      overlay.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
@@ -120,11 +137,38 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
     renderer.domElement.addEventListener("pointerup", release);
 
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
+    let frame = 0, before = performance.now();
+    const move = (now: number) => {
+      const dt = Math.min(0.05, (now - before) / 1000);
+      before = now;
+      w.walkers.forEach((n, i) => {
+        if (still) return;
+        if (!n.to) {
+          if (now > n.wait) n.to = stroll(w.spots);
+        } else {
+          const step = n.to.clone().sub(n.at.position);
+          if (step.length() < 0.1) { n.to = null; n.wait = now + 1500 + Math.random() * 4000; }
+          else {
+            const side = step.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0));
+            n.el.dataset.left = side < 0 ? "1" : "0";
+            n.at.position.add(step.setLength(Math.min(step.length(), dt * 1.4)));
+          }
+        }
+        n.el.dataset.walking = n.to ? "1" : "0";
+        // Two who meet stop and say hello.
+        const other = w.walkers.find((m, j) => j !== i && m.at.position.distanceTo(n.at.position) < 2);
+        if (other && !n.near) { n.near = true; n.to = null; n.wait = now + 3000; n.el.dispatchEvent(new Event("greet")); }
+        else if (!other) n.near = false;
+      });
+      w.walkers.forEach((n) => {
+        const body = n.el.firstElementChild as HTMLElement | null;
+        if (body) body.style.transform = `scale(${THREE.MathUtils.clamp(25 / camera.position.distanceTo(n.at.position), 0.7, 2.2)})`;
+      });
+    };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       const t = still ? 0 : now / 1000;
-      w.wanderers.forEach((o, i) => o.position.set(Math.cos(t / (3 + i) + i * 3) * 2.2, 0, Math.sin(t / (3 + i) + i * 3) * 2.2));
+      move(now);
       w.pulses.forEach((o) => o.scale.setScalar(still ? 1 : 1 + Math.sin(t * 3) * 0.3));
       if (w.goal) {
         const step = w.goal.clone().sub(controls.target).multiplyScalar(0.1);
@@ -134,6 +178,7 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
       }
       controls.update();
       renderer.render(scene, camera);
+      overlay.render(scene, camera);
     };
     frame = requestAnimationFrame(draw);
 
@@ -146,6 +191,7 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
+      overlay.domElement.remove();
       world.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,7 +203,7 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
     if (!w) return;
     let live = true;
     clear(w.things);
-    w.wanderers = [];
+    w.walkers = [];
     w.pulses = [];
     const spots = landmarks.map((l, i) => ({ l, cell: place(i) }));
     const reach = Math.max(1, ...spots.map(({ cell }) => Math.max(Math.abs(cell[0]), Math.abs(cell[1])))) + 1;
@@ -208,16 +254,18 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
         w.things.add(dot);
       }
     });
-    navis.forEach((name) => {
-      const navi = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshBasicMaterial({ color: "#22d3ee" }));
-      body.position.y = 0.5;
-      const tag = label(name, "#22d3ee", 0.45);
-      tag.position.y = 1.2;
-      navi.add(body, tag);
-      w.wanderers.push(navi);
-      w.things.add(navi);
+    // They keep to the middle of the world, where the camera opens.
+    w.spots = spots.length ? spots.slice(0, 5).map(({ cell }) => cell) : [[0, 0]];
+    const made = navis.map((navi, i) => {
+      const div = document.createElement("div");
+      const at = new CSS2DObject(div);
+      at.center.set(0.5, 0.85);
+      at.position.set(i * 2.5 - 1, 0, 2.5);
+      w.walkers.push({ at, el: div, to: null, wait: performance.now() + i * 900, near: false });
+      w.things.add(at);
+      return { el: div, navi };
     });
+    setHosts(made);
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -237,5 +285,10 @@ export default function OasisScene({ landmarks, pictures, navis, selected, onSel
     w.goal = new THREE.Vector3(x * TILE, 0, z * TILE);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={box} aria-label={title} className="h-full w-full overflow-hidden rounded [&>canvas]:block" />;
+  return (
+    <>
+      <div ref={box} aria-label={title} className="relative h-full w-full overflow-hidden rounded [&>canvas]:block" />
+      {hosts.map((h) => createPortal(<NaviActor name={h.navi.name} look={looks[h.navi.id]} host={h.el} />, h.el, h.navi.id))}
+    </>
+  );
 }

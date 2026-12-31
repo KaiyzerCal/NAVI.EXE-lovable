@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, Minus, Mountain, Plus, RotateCcw, RotateCw } from "lucide-react";
 
+import NaviActor, { useLooks, WALK_CSS, type Resident } from "./NaviActor";
 const OasisScene = lazy(() => import("./OasisScene"));
 const FLAT_KEY = "navi_world_flat";
 
@@ -45,7 +46,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
   focus?: number;
   landmarks: Landmark[];
   pictures: Record<string, string>;
-  navis: string[];
+  navis: Resident[];
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -57,6 +58,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
   const [tilt, setTilt] = useState(0);
   const H = TILTS[tilt];
   const view = useRef<HTMLDivElement>(null);
+  const looks = useLooks(navis);
   const spin = useRef(0); // the running turn animation
   const twist = useRef<{ from: number; angle: number } | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -142,6 +144,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
     <div className={full ? "fixed inset-0 z-[70] bg-black" : "relative"}>
       <style>{`
         @keyframes oasis-wander { 0%,100% { transform: translate(0,0) } 25% { transform: translate(52px,14px) } 50% { transform: translate(8px,34px) } 75% { transform: translate(-48px,12px) } }
+        ${WALK_CSS}
         @keyframes oasis-glow { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
         @media (prefers-reduced-motion: reduce) { .oasis-live { animation: none !important } }
       `}</style>
@@ -195,11 +198,10 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
               );
             })}
 
-            {navis.map((name, i) => (
-              <div key={i} className="oasis-live pointer-events-none absolute flex flex-col items-center"
-                style={{ left: ox + (i ? 40 : -90), top: oy + (i ? 26 : 8), zIndex: 9999, animation: `oasis-wander ${14 + i * 5}s ease-in-out infinite` }}>
-                <span className="h-3 w-3 rounded-full bg-primary shadow-[0_0_14px_4px_hsl(var(--primary))]" />
-                <span className="mt-1 text-[10px] font-mono text-primary bg-black/70 px-1 rounded">{name}</span>
+            {navis.map((navi, i) => (
+              <div key={navi.id} data-walking="1" className="oasis-live pointer-events-none absolute flex flex-col items-center"
+                style={{ left: ox + (i ? 40 : -110), top: oy + (i ? 10 : -30), zIndex: 9999, animation: `oasis-wander ${14 + i * 5}s ease-in-out infinite` }}>
+                <NaviActor name={navi.name} look={looks[navi.id]} host={null} />
               </div>
             ))}
           </div>

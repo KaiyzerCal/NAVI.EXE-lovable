@@ -318,7 +318,7 @@ export default function OasisPage() {
           return (
             <HudCard title="The Oasis world" description="Built only from what you both approved. Drag to look around, tap a place to see it.">
               <OasisWorld landmarks={world.landmarks} pictures={world.pictures} selected={shown?.id ?? null} onSelect={setSpot}
-                navis={(s.pioneers ?? []).map((p) => p.navi)} />
+                navis={(s.pioneers ?? []).map((p) => ({ id: p.user_id, name: p.navi }))} />
               {shown && (
                 <div className="mt-3 space-y-2">
                   {picture(shown.picture, shown.design.look)}

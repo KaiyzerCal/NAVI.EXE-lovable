@@ -114,7 +114,7 @@ export default function WorldsPage() {
             <HudCard title={mine ? "Your world" : `${host?.name ?? "Their"}'s world`} description="Drag to look around, tap a place to see it." glow>
               <OasisWorld landmarks={places} pictures={pictures} selected={shown?.id ?? null} onSelect={setSpot} focus={focus}
                 title={mine ? "Your world" : "Their world"} empty="Nothing built yet."
-                numbers={layers.numbers} glow={layers.glow ? fresh : []} navis={layers.navi ? [mine ? s.navi : host?.navi ?? "NAVI"] : []} />
+                numbers={layers.numbers} glow={layers.glow ? fresh : []} navis={layers.navi ? [{ id: inside, name: mine ? s.navi : host?.navi ?? "NAVI" }] : []} />
               <div className="mt-2 flex flex-wrap gap-2">
                 {(["numbers", "glow", "navi"] as const).map((k) => (
                   <Button key={k} size="sm" variant={layers[k] ? "default" : "outline"} aria-pressed={layers[k]} onClick={() => setLayers((l) => ({ ...l, [k]: !l[k] }))}>

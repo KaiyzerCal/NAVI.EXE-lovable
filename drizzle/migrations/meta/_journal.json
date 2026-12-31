@@ -239,6 +239,20 @@
       "when": 1798670027927,
       "tag": "0033_coins",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798681761621,
+      "tag": "0034_daily_loop",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798681777626,
+      "tag": "0035_world_gifts",
+      "breakpoints": true
     }
   ]
 }

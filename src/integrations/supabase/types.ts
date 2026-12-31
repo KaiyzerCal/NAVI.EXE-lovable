@@ -2259,6 +2259,84 @@ export type Database = {
           },
         ]
       }
+      net_run_hits: {
+        Row: {
+          day: string
+          quest_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          quest_id: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          quest_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "net_run_hits_quest_id_fkey"
+            columns: ["quest_id"]
+            isOneToOne: true
+            referencedRelation: "quests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "net_run_hits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "net_run_hits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      net_runs: {
+        Row: {
+          cleared_at: string | null
+          damage: number
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cleared_at?: string | null
+          damage?: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          cleared_at?: string | null
+          damage?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "net_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "net_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -4114,6 +4192,54 @@ export type Database = {
           },
         ]
       }
+      world_gifts: {
+        Row: {
+          day: string
+          from_user: string
+          to_user: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          from_user: string
+          to_user: string
+        }
+        Update: {
+          day?: string
+          from_user?: string
+          to_user?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_gifts_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_gifts_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_gifts_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "world_gifts_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       world_owners: {
         Row: {
           materials: number
@@ -4343,6 +4469,7 @@ export type Database = {
         }
         Returns: string
       }
+      admin_retention: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       another_plan_time: { Args: { p_plan: string }; Returns: string }
       answer_duo: {
@@ -4648,6 +4775,8 @@ export type Database = {
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
       navi_step_in: { Args: Record<PropertyKey, never>; Returns: undefined }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
+      net_run_program: { Args: { p_day: string }; Returns: string }
+      net_run_today: { Args: Record<PropertyKey, never>; Returns: Json }
       next_order_run: {
         Args: {
           p_after: string
@@ -4957,6 +5086,7 @@ export type Database = {
       world_blocker: { Args: { p_user: string }; Returns: string }
       world_build: { Args: { p_id: string }; Returns: undefined }
       world_discard: { Args: { p_id: string }; Returns: undefined }
+      world_gift: { Args: { p_user: string }; Returns: undefined }
       world_places: { Args: { p_user: string }; Returns: Json }
       world_rules: { Args: { p_user: string }; Returns: Json }
       world_save: {

@@ -3,14 +3,16 @@ import { motion, useReducedMotion } from "framer-motion";
 import { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import { onFormError, skinFormUrl } from "@/lib/skinArt";
 import { shownForm, type FormId } from "@/lib/evolution";
-import { GESTURES, personalityOf, type Emote } from "@/lib/naviEmotes";
+import { GESTURES, inVoice, personalityOf, type Emote } from "@/lib/naviEmotes";
+import { useNaviLines } from "@/hooks/useNaviLines";
+import type { Lines } from "@/lib/lines";
 import { useMyForm } from "@/hooks/useMyForm";
 import { useAppData } from "@/contexts/AppDataContext";
 import { supabase } from "@/integrations/supabase/client";
 
 /** A Navi who lives in a world: whose it is and what it's called. */
 export interface Resident { id: string; name: string }
-export interface Look { skin: string | null; form: FormId; personality: string | null }
+export interface Look { skin: string | null; form: FormId; personality: string | null; lines?: Lines }
 
 /** How each resident looks: your own as you set it, others from their public profile. */
 export function useLooks(residents: Resident[]): Record<string, Look> {
@@ -27,7 +29,12 @@ export function useLooks(residents: Resident[]): Record<string, Look> {
     });
     return () => { live = false; };
   }, [ids]);
-  return { ...others, ...(me ? { [me]: { skin: profile.equipped_skin, form: mine, personality: profile.navi_personality } } : {}) };
+  const looks: Record<string, Look> = { ...others, ...(me ? { [me]: { skin: profile.equipped_skin, form: mine, personality: profile.navi_personality } } : {}) };
+  const speech = useNaviLines(residents.map((r) => r.id), me);
+  for (const [id, s] of Object.entries(speech)) {
+    if (looks[id]) looks[id] = { ...looks[id], personality: looks[id].personality ?? s.personality, lines: s.lines };
+  }
+  return looks;
 }
 
 const SIZE = 64;
@@ -58,16 +65,31 @@ export default function NaviActor({ name, look, host }: { name: string; look?: L
     setBeat((b) => b + 1);
     timer.current = window.setTimeout(() => setAct(null), 3000);
   };
+  const lines = useRef<Lines>({});
+  lines.current = look?.lines ?? {};
   const habit = () => { const h = personalityOf(personality).habits; return h[Math.floor(Math.random() * h.length)]; };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // While standing about, it has something to say now and then.
+  useEffect(() => {
+    if (still) return;
+    let next: number;
+    const later = () => {
+      next = window.setTimeout(() => {
+        if (!document.hidden && host?.dataset.walking !== "1") play(inVoice(habit(), lines.current.idle));
+        later();
+      }, 5000 + Math.random() * 6000);
+    };
+    later();
+    return () => window.clearTimeout(next);
+  }, [still, host, personality]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let reply: number;
-    const arrive = () => play(Math.random() < 0.6 ? ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)] : habit());
+    const arrive = () => play(inVoice(Math.random() < 0.6 ? ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)] : habit(), lines.current.arrive));
     // The one who speaks first says hello; the other answers a moment later.
     const greet = (e: Event) => {
       const first = (e as CustomEvent<boolean>).detail;
-      reply = window.setTimeout(() => play({ gesture: "wave", bits: "", say: first ? "Hey!" : "Good to see you." }), first ? 0 : 1300);
+      reply = window.setTimeout(() => play(inVoice({ gesture: "wave", bits: "", say: first ? "Hey!" : "Good to see you." }, lines.current[first ? "greet" : "reply"])), first ? 0 : 1600);
     };
     host?.addEventListener("arrive", arrive);
     host?.addEventListener("greet", greet);
@@ -95,7 +117,7 @@ export default function NaviActor({ name, look, host }: { name: string; look?: L
   return (
     <div className="pointer-events-none flex flex-col items-center">
       <span className={`mb-1 max-w-[160px] rounded border border-border bg-black/85 px-2 py-1 text-[10px] font-body text-foreground ${act?.say ? "" : "invisible"}`}>{act?.say || "."}</span>
-      <motion.button key={beat} animate={still || !act ? {} : GESTURES[act.gesture]} onClick={() => play(habit())}
+      <motion.button key={beat} animate={still || !act ? {} : GESTURES[act.gesture]} onClick={() => play(inVoice(habit(), lines.current.poke))}
         aria-label={`${name}, a Navi`} className="pointer-events-auto relative block select-none">
         <span className="navi-shadow absolute bottom-0 left-1/2 h-2 w-10 -translate-x-1/2 rounded-[50%] bg-black/70" />
         <span className="navi-step relative block drop-shadow-[0_0_8px_hsl(var(--primary)/0.6)]" style={{ width: SIZE, height: SIZE }}>

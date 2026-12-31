@@ -2,10 +2,12 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, type TargetAndTransition } from "framer-motion";
 import { ROAM_SIZE, pickSpot, stepOut, type Spot } from "@/lib/naviRoam";
-import { GESTURES, WEIGHT, emoteFor, personalityOf, type BuddyMoment, type Emote } from "@/lib/naviEmotes";
+import { GESTURES, WEIGHT, emoteFor, inVoice, personalityOf, type BuddyMoment, type Emote } from "@/lib/naviEmotes";
 import { skinSprite, useSkinStyle } from "@/components/SkinArt";
 import { onFormError, skinFormUrl } from "@/lib/skinArt";
 import { useMyForm } from "@/hooks/useMyForm";
+import { useNaviLines } from "@/hooks/useNaviLines";
+import type { Kind } from "@/lib/lines";
 import { useAppData } from "@/contexts/AppDataContext";
 import { BUDDY_EVENT, TOGGLE_EVENT, buddyOn, buddyRoams } from "@/lib/naviBuddy";
 
@@ -36,6 +38,11 @@ export default function NaviCompanion() {
   const busy = useRef(-1);
   const pokes = useRef(0);
   const personality = profile.navi_personality;
+  const myId = (profile as any).id as string | undefined;
+  const speech = useNaviLines(myId ? [myId] : [], myId);
+  // Read through a ref so freshly written lines don't restart the timers.
+  const lines = useRef<Partial<Record<Kind, string[]>>>({});
+  lines.current = (myId && speech[myId]?.lines) || {};
   const [roams, setRoams] = useState(buddyRoams);
   const [scrolling, setScrolling] = useState(false);
   const [side, setSide] = useState<"left" | "right">("right");
@@ -61,7 +68,8 @@ export default function NaviCompanion() {
     setBeat((b) => b + 1);
     timer.current = window.setTimeout(() => { busy.current = -1; setAct(null); setPoked(false); }, 3500);
   }, []);
-  const notice = useCallback((moment: BuddyMoment) => play(emoteFor(personality, moment), WEIGHT[moment]), [play, personality]);
+  const notice = useCallback((moment: BuddyMoment) =>
+    play(inVoice(emoteFor(personality, moment), lines.current[moment as Kind]), WEIGHT[moment]), [play, personality]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -107,9 +115,11 @@ export default function NaviCompanion() {
     const later = () => {
       next = window.setTimeout(() => {
         const habits = personalityOf(personality).habits;
-        if (!isNight() && !document.hidden) play(habits[Math.floor(Math.random() * habits.length)]);
+        const habit = habits[Math.floor(Math.random() * habits.length)];
+        // Mostly talks as it moves; now and then it just moves.
+        if (!isNight() && !document.hidden) play(Math.random() < 0.75 ? inVoice(habit, lines.current.idle) : habit);
         later();
-      }, 25_000 + Math.random() * 20_000);
+      }, 14_000 + Math.random() * 14_000);
     };
     later();
     return () => window.clearTimeout(next);
@@ -120,7 +130,8 @@ export default function NaviCompanion() {
     if (dragged.current) return;
     const habits = personalityOf(personality).habits;
     const habit = habits[pokes.current++ % habits.length];
-    play({ ...habit, say: isNight() ? "Mm. Still here." : habit.say || greeting() }, 1, true);
+    const said = inVoice(habit, lines.current.poke);
+    play({ ...said, say: isNight() ? "Mm. Still here." : said.say || greeting() }, 1, true);
   };
 
   // It wanders from edge to edge on its own, unless it was just put somewhere.

@@ -90,3 +90,6 @@ verify_jwt = false
 
 [functions.navi-powers]
 verify_jwt = false
+
+[functions.navi-lines]
+verify_jwt = false

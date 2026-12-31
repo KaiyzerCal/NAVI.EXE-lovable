@@ -7,7 +7,8 @@ export type BuddyMoment =
 
 export type Gesture =
   | "nod" | "bow" | "hop" | "doubleHop" | "dance" | "spin" | "flip" | "shake" | "wiggle"
-  | "think" | "shy" | "puff" | "dash" | "vanish" | "droop" | "wave";
+  | "think" | "shy" | "puff" | "dash" | "vanish" | "droop" | "wave"
+  | "laugh" | "stretch" | "peek" | "salute" | "shrug" | "pump" | "moonwalk";
 
 /** Whole-body moves, so they work on every skin in either style. */
 export const GESTURES: Record<Gesture, TargetAndTransition> = {
@@ -27,6 +28,13 @@ export const GESTURES: Record<Gesture, TargetAndTransition> = {
   vanish: { opacity: [1, 0.05, 0.05, 1], scale: [1, 0.7, 0.7, 1], transition: { duration: 1.6 } },
   droop: { y: [0, 12, 12, 0], rotate: [0, 18, 18, 0], scaleY: [1, 0.86, 0.86, 1], opacity: [1, 0.75, 0.75, 1], transition: { duration: 2.4 } },
   wave: { rotate: [0, -18, 16, -12, 8, 0], y: 0, scale: 1, transition: { duration: 1.4 } },
+  laugh: { y: [0, -6, 0, -6, 0, -6, 0], rotate: [0, -6, 6, -6, 6, -3, 0], transition: { duration: 1.3 } },
+  stretch: { scaleY: [1, 1.25, 1.25, 0.95, 1], y: [0, -9, -9, 0, 0], transition: { duration: 1.8 } },
+  peek: { x: [0, 16, 16, -16, -16, 0], rotate: [0, 12, 12, -12, -12, 0], transition: { duration: 2.2 } },
+  salute: { rotate: [0, -10, -10, -10, 0], scaleY: [1, 1.08, 1.08, 1.08, 1], y: [0, -5, -5, -5, 0], transition: { duration: 1.3 } },
+  shrug: { y: [0, -9, -9, 0], scaleY: [1, 0.92, 0.92, 1], rotate: [0, 7, -7, 0], transition: { duration: 1.2 } },
+  pump: { y: [0, 6, -22, 0], scale: [1, 0.92, 1.22, 1], rotate: [0, 0, -12, 0], transition: { duration: 0.9 } },
+  moonwalk: { x: [0, 26, 26, -26, -26, 0], skewX: [0, -10, 0, 10, 0, 0], transition: { duration: 2.4 } },
 };
 
 export type Emote = { gesture: Gesture; bits: string; say: string };
@@ -100,6 +108,24 @@ export const PERSONALITIES: Record<string, Personality> = {
     },
   },
 };
+
+/** More of its own little moves, on top of the ones above. */
+const MORE: Record<string, Emote[]> = {
+  GUARDIAN: [e("salute", "", "On watch."), e("stretch", "", "Stay loose."), e("peek", "?", "All clear.")],
+  HYPE: [e("pump", "⚡", "YES!"), e("moonwalk", "♪", "Watch this."), e("laugh", "✦", "Ha! Love it.")],
+  COMPANION: [e("laugh", "♥", "Hehe."), e("peek", "", "Peekaboo."), e("stretch", "", "Cozy in here.")],
+  ROGUE: [e("shrug", "~", "Eh."), e("moonwalk", "", "Too smooth."), e("peek", "", "Didn't see that.")],
+  SHADOW: [e("peek", "◈", "Something stirs."), e("shrug", "", "It matters little."), e("salute", "", "")],
+  SAGE: [e("stretch", "", "Thinking time."), e("peek", "?", "Curious."), e("salute", "◈", "Noted.")],
+};
+for (const [id, extra] of Object.entries(MORE)) PERSONALITIES[id].habits.push(...extra);
+
+const pickOne = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+/** The same move, said in this Navi's own words when it has some for the occasion. */
+export function inVoice(emote: Emote, lines: string[] | undefined): Emote {
+  return lines?.length ? { ...emote, say: pickOne(lines) } : emote;
+}
 
 export const personalityOf = (id: string | null | undefined) => PERSONALITIES[String(id ?? "").toUpperCase()] ?? PERSONALITIES.GUARDIAN;
 

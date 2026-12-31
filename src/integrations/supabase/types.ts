@@ -1782,6 +1782,43 @@ export type Database = {
         }
         Relationships: []
       }
+      navi_lines: {
+        Row: {
+          lines: NonNullable<Json>
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          lines?: NonNullable<Json>
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          lines?: NonNullable<Json>
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "navi_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "navi_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       navi_message_threads: {
         Row: {
           created_at: string
@@ -4773,6 +4810,14 @@ export type Database = {
       navi_briefing: { Args: { p_user: string }; Returns: string }
       navi_circle: { Args: { _uid: string }; Returns: string[] }
       navi_level_from_xp: { Args: { _total_xp: number }; Returns: number }
+      navi_speech: {
+        Args: { p_ids: string[] }
+        Returns: {
+          lines: Json
+          personality: string
+          user_id: string
+        }[]
+      }
       navi_step_in: { Args: Record<PropertyKey, never>; Returns: undefined }
       navi_world: { Args: Record<PropertyKey, never>; Returns: Json }
       net_run_program: { Args: { p_day: string }; Returns: string }

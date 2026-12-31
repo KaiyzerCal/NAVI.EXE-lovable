@@ -253,6 +253,13 @@
       "when": 1798681777626,
       "tag": "0035_world_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798718091413,
+      "tag": "0036_navi_lines",
+      "breakpoints": true
     }
   ]
 }

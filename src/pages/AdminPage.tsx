@@ -6,6 +6,7 @@ import { Shield, Users, MessageSquare, Loader2, ToggleLeft, ToggleRight, Flag, C
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import AdminStats from "@/components/reliability/AdminStats";
+import Retention from "@/components/daily/Retention";
 
 const ADMIN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin`;
 
@@ -151,6 +152,7 @@ export default function AdminPage() {
       <PageHeader title="ADMIN TERMINAL" subtitle="// RESTRICTED ACCESS" />
 
       <AdminStats />
+      <Retention />
 
       {/* Stats */}
       <div className="grid grid-cols-4 gap-3 mb-6">

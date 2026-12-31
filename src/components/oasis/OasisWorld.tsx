@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, Minus, Plus } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Mountain, Plus, RotateCcw, RotateCw } from "lucide-react";
 
 export interface Landmark { id: string; n: number; design: Record<string, string>; picture: string }
 
@@ -13,9 +13,19 @@ export function place(i: number): [number, number] {
   return [x, y];
 }
 
-const W = 180, H = 90; // one ground tile, seen at a tilt
-const at = (x: number, y: number) => [(x - y) * (W / 2), (x + y) * (H / 2)] as const;
-const diamond = (cx: number, cy: number) => `${cx},${cy - H / 2} ${cx + W / 2},${cy} ${cx},${cy + H / 2} ${cx - W / 2},${cy}`;
+const W = 180; // one ground tile's width
+const TILTS = [90, 56, 140]; // tile height on screen: angled, low, from above
+
+/** Ground position to screen, with the world turned by `deg`. */
+export function project(x: number, y: number, deg: number, h: number): [number, number] {
+  const r = (deg * Math.PI) / 180, X = x * Math.cos(r) - y * Math.sin(r), Y = x * Math.sin(r) + y * Math.cos(r);
+  return [(X - Y) * (W / 2), (X + Y) * (h / 2)];
+}
+/** Screen back to ground. */
+export function unproject(sx: number, sy: number, deg: number, h: number): [number, number] {
+  const X = sx / W + sy / h, Y = sy / h - sx / W, r = (deg * Math.PI) / 180;
+  return [X * Math.cos(r) + Y * Math.sin(r), Y * Math.cos(r) - X * Math.sin(r)];
+}
 const FADE = "radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%)";
 
 /**
@@ -38,7 +48,12 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
 }) {
   const [zoom, setZoom] = useState(0.8);
   const [full, setFull] = useState(false);
+  const [angle, setAngle] = useState(0);
+  const [tilt, setTilt] = useState(0);
+  const H = TILTS[tilt];
   const view = useRef<HTMLDivElement>(null);
+  const spin = useRef(0); // the running turn animation
+  const twist = useRef<{ from: number; angle: number } | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   const spots = landmarks.map((l, i) => ({ l, cell: place(i) }));
@@ -51,13 +66,54 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
   const lit = (x: number, y: number) => !spots.length ? Math.abs(x) <= 1 && Math.abs(y) <= 1
     : spots.some(({ cell }) => Math.abs(cell[0] - x) <= 1 && Math.abs(cell[1] - y) <= 1);
 
+  const at = (x: number, y: number) => project(x, y, angle, H);
+  const tile = (x: number, y: number) => [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
+    .map(([dx, dy]) => { const [px, py] = at(x + dx, y + dy); return `${ox + px},${oy + py}`; }).join(" ");
+
+  /** Turn by a step, smoothly. */
+  const turn = (by: number) => {
+    cancelAnimationFrame(spin.current);
+    const from = angle, start = performance.now();
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const step = (now: number) => {
+      const p = still ? 1 : Math.min(1, (now - start) / 350);
+      setAngle(from + by * p);
+      if (p < 1) spin.current = requestAnimationFrame(step);
+    };
+    spin.current = requestAnimationFrame(step);
+  };
+  useEffect(() => () => cancelAnimationFrame(spin.current), []);
+
+  const fingers = (t: React.TouchList) => (Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180) / Math.PI;
+
   // Open looking at the middle of the world.
   useLayoutEffect(() => {
     const v = view.current;
     if (!v) return;
     v.scrollLeft = (width * zoom - v.clientWidth) / 2;
     v.scrollTop = (height * zoom - v.clientHeight) / 2;
-  }, [width, height, zoom, full]);
+  }, [width, zoom, full]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Turning or tilting keeps whatever is in the middle of the screen in the middle.
+  const last = useRef({ angle, H, ox, oy, height });
+  // The ground point being turned around, kept until the person scrolls away from it.
+  const pivot = useRef<{ g: [number, number]; left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const v = view.current, was = last.current;
+    last.current = { angle, H, ox, oy, height };
+    if (!v || (was.angle === angle && was.H === H)) return;
+    const margin = (size: number, box: number) => Math.max(0, (box - size * zoom) / 2); // a small canvas is centred
+    let p = pivot.current;
+    if (!p || Math.abs(p.left - v.scrollLeft) > 1 || Math.abs(p.top - v.scrollTop) > 1) {
+      const sx = (v.scrollLeft + v.clientWidth / 2 - margin(width, v.clientWidth)) / zoom - was.ox;
+      const sy = (v.scrollTop + v.clientHeight / 2 - margin(was.height, v.clientHeight)) / zoom - was.oy;
+      p = { g: unproject(sx, sy, was.angle, was.H), left: 0, top: 0 };
+    }
+    const [px, py] = project(...p.g, angle, H);
+    v.scrollLeft = (ox + px) * zoom + margin(width, v.clientWidth) - v.clientWidth / 2;
+    v.scrollTop = (oy + py) * zoom + margin(height, v.clientHeight) - v.clientHeight / 2;
+    pivot.current = { g: p.g, left: v.scrollLeft, top: v.scrollTop };
+  }, [angle, H, ox, oy, width, height, zoom]);
 
   useEffect(() => {
     const v = view.current;
@@ -88,15 +144,18 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
         className={`flex overflow-auto overscroll-contain rounded bg-black cursor-grab ${full ? "h-full w-full" : "h-[60vh] min-h-[320px]"}`}
         onPointerDown={(e) => { if (e.pointerType === "mouse") drag.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop }; }}
         onPointerMove={(e) => { const d = drag.current; if (d) { e.currentTarget.scrollLeft = d.left - (e.clientX - d.x); e.currentTarget.scrollTop = d.top - (e.clientY - d.y); } }}
-        onPointerUp={() => (drag.current = null)} onPointerLeave={() => (drag.current = null)}>
+        onPointerUp={() => (drag.current = null)} onPointerLeave={() => (drag.current = null)}
+        style={{ touchAction: "pan-x pan-y" }}
+        onTouchStart={(e) => { if (e.touches.length === 2) { cancelAnimationFrame(spin.current); twist.current = { from: fingers(e.touches), angle }; } }}
+        onTouchMove={(e) => { const t = twist.current; if (t && e.touches.length === 2) setAngle(t.angle + fingers(e.touches) - t.from); }}
+        onTouchEnd={() => (twist.current = null)}>
         <div className="m-auto shrink-0" style={{ width: width * zoom, height: height * zoom }}>
           <div className="relative origin-top-left" style={{ width, height, transform: `scale(${zoom})` }}>
             <svg width={width} height={height} className="absolute inset-0" aria-hidden>
               {cells.map(([x, y]) => {
-                const [cx, cy] = at(x, y);
                 return lit(x, y)
-                  ? <polygon key={`${x},${y}`} points={diamond(ox + cx, oy + cy)} className="fill-primary/10 stroke-primary/40" />
-                  : <polygon key={`${x},${y}`} points={diamond(ox + cx, oy + cy)} className="fill-transparent stroke-primary/5" />;
+                  ? <polygon key={`${x},${y}`} points={tile(x, y)} className="fill-primary/10 stroke-primary/40" />
+                  : <polygon key={`${x},${y}`} points={tile(x, y)} className="fill-transparent stroke-primary/5" />;
               })}
               {!spots.length && <ellipse cx={ox} cy={oy} rx={W * 0.7} ry={H * 0.7} className="oasis-live fill-primary/25" style={{ animation: "oasis-glow 4s ease-in-out infinite" }} />}
             </svg>
@@ -110,7 +169,7 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
               const src = pictures[l.picture];
               return (
                 <button key={l.id} onClick={() => onSelect(l.id)} aria-label={l.design.look}
-                  className="absolute flex flex-col items-center" style={{ left: ox + cx - W / 2, top: oy + cy + H / 2 - 156, width: W, zIndex: Math.round(oy + cy) }}>
+                  className="absolute flex flex-col items-center" style={{ left: ox + cx - W / 2, top: oy + cy + 45 - 156, width: W, zIndex: Math.round(oy + cy) }}>
                   {src
                     ? <img src={src} alt="" draggable={false} loading="lazy"
                         className={`h-[140px] w-[180px] object-cover transition-transform ${selected === l.id ? "scale-110" : ""}`}
@@ -136,6 +195,9 @@ export default function OasisWorld({ landmarks, pictures, navis, selected, onSel
       <div className="absolute right-2 top-2 flex flex-col gap-1">
         <button className={control} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.6, z + 0.2))}><Plus size={14} /></button>
         <button className={control} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.4, z - 0.2))}><Minus size={14} /></button>
+        <button className={control} aria-label="Turn left" onClick={() => turn(-45)}><RotateCcw size={14} /></button>
+        <button className={control} aria-label="Turn right" onClick={() => turn(45)}><RotateCw size={14} /></button>
+        <button className={control} aria-label="Change viewing angle" onClick={() => setTilt((t) => (t + 1) % TILTS.length)}><Mountain size={14} /></button>
         <button className={control} aria-label={full ? "Leave full screen" : "Full screen"} onClick={() => setFull((f) => !f)}>{full ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
       </div>
 

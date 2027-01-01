@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOwner } from "@/hooks/useOwner";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import { useNotificationCount } from "@/hooks/useNotificationCount";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -55,6 +56,8 @@ const navGroups = [
     { to: "/upgrade", icon: Zap, label: "Upgrade" },
   ] },
 ];
+// Shown only to the admin; the page checks again.
+const eraItem = { to: "/eras", icon: Sparkles, label: "Era Preview" };
 const settingsItem = { to: "/settings", icon: Settings, label: "Settings" };
 
 function NavItems({
@@ -69,6 +72,7 @@ function NavItems({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
+  const isOwner = useOwner();
   // Only the group you're in starts open.
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const unreadFor = (to: string) => (to === "/inbox" ? totalUnread : to === "/notifications" ? notifCount : 0);
@@ -142,6 +146,7 @@ function NavItems({
           </div>
         );
       })}
+      {isOwner && link(eraItem)}
       {link(settingsItem)}
     </nav>
   );

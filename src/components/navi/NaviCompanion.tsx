@@ -17,7 +17,7 @@ const REST: Record<"idle" | "sleepy", TargetAndTransition> = {
 };
 
 /** Pages with a text box along the bottom, where it would be in the way. */
-const HIDDEN = ["/mavis", "/inbox", "/hangout", "/party", "/guild"];
+const HIDDEN = ["/eras", "/mavis", "/inbox", "/hangout", "/party", "/guild"];
 
 const isNight = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
 const greeting = () => { const h = new Date().getHours(); return h < 6 ? "You're up late." : h < 12 ? "Morning. Ready when you are." : h < 18 ? "Good to see you." : "Evening. How did today go?"; };

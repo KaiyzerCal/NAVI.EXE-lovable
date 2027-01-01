@@ -15,13 +15,15 @@ const AGE = [
 ];
 
 const pts = (p: [number, number][]) => p.map((q) => q.join(",")).join(" ");
+/** The thick cartoon outline everything on the island shares. */
+const INK = { stroke: "#3a2416", strokeWidth: 1.2, strokeLinejoin: "round" as const };
 
 /** An isometric block standing on a tile centred at 0,0. */
 function Block({ w = 0.7, h, y = 0, left, right, top }: { w?: number; h: number; y?: number; left: string; right: string; top: string }) {
   const a = TW * w;
   const b = TH * w;
   return (
-    <g transform={`translate(0 ${-y})`}>
+    <g transform={`translate(0 ${-y})`} {...INK}>
       <polygon points={pts([[-a, 0], [0, b], [0, b - h], [-a, -h]])} fill={left} />
       <polygon points={pts([[a, 0], [0, b], [0, b - h], [a, -h]])} fill={right} />
       <polygon points={pts([[-a, -h], [0, b - h], [a, -h], [0, -b - h]])} fill={top} />
@@ -29,13 +31,14 @@ function Block({ w = 0.7, h, y = 0, left, right, top }: { w?: number; h: number;
   );
 }
 
+// Roofs bulge a little, like a storybook house.
 function Roof({ w = 0.75, y, h, color }: { w?: number; y: number; h: number; color: string }) {
-  const a = TW * w;
-  const b = TH * w;
+  const a = TW * w + 3;
+  const b = TH * w + 2;
   return (
-    <g>
-      <polygon points={pts([[-a, -y], [0, b - y], [0, -y - h]])} fill={color} />
-      <polygon points={pts([[a, -y], [0, b - y], [0, -y - h]])} fill={color} style={{ filter: "brightness(1.22)" }} />
+    <g {...INK}>
+      <path d={`M${-a} ${-y} Q${-a * 0.7} ${b * 0.4 - y - h * 0.2} 0 ${b - y} L0 ${-y - h - 4} Q${-a * 0.5} ${-y - h * 0.5} ${-a} ${-y} Z`} fill={color} />
+      <path d={`M${a} ${-y} Q${a * 0.7} ${b * 0.4 - y - h * 0.2} 0 ${b - y} L0 ${-y - h - 4} Q${a * 0.5} ${-y - h * 0.5} ${a} ${-y} Z`} fill={color} style={{ filter: "brightness(1.25)" }} />
     </g>
   );
 }

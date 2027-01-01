@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ageOf, Building, GRID, hallLevel, onLand, residents, size, Town } from "@/lib/town";
 import { BuildingArt, iso, TH, TW } from "./TownArt";
+import { Chibi } from "./Toon";
 
 const GRASS = [["#5b8c4a", "#639650"], ["#5fa052", "#68ab59"], ["#5aa86a", "#62b473"], ["#3f8f84", "#47998d"], ["#54508f", "#5c589c"]];
 const SHIRTS = ["#f43f5e", "#38bdf8", "#fbbf24", "#a78bfa", "#34d399", "#fb923c"];
 const W = GRID * TW * 2;
 const H = GRID * TH * 2 + 110;
 
-interface Walker { x: number; y: number; who: string | null; shirt: string }
+interface Walker { x: number; y: number; who: string | null; shirt: string; face?: number; moving?: boolean }
+const HAIR = ["#5a3420", "#1f2937", "#d97706", "#b91c1c", "#f1c453", "#6d28d9"];
 
 interface Props {
   town: Town;
@@ -52,9 +54,9 @@ export default function TownView({ town, partners, placing, selected, raiding, o
   useEffect(() => {
     const t = window.setInterval(() => {
       setWalkers((list) => list.map((w) => {
-        if (Math.random() < 0.35) return w;
+        if (Math.random() < 0.35) return w.moving ? { ...w, moving: false } : w;
         const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)];
-        return freeRef.current(w.x + dx, w.y + dy) ? { ...w, x: w.x + dx, y: w.y + dy } : w;
+        return freeRef.current(w.x + dx, w.y + dy) ? { ...w, x: w.x + dx, y: w.y + dy, face: dx - dy >= 0 ? 1 : -1, moving: true } : { ...w, moving: false };
       }));
     }, 1400);
     return () => window.clearInterval(t);
@@ -82,7 +84,8 @@ export default function TownView({ town, partners, placing, selected, raiding, o
         node: (
           <g key={b.id} transform={`translate(${p.sx} ${p.sy})`} onClick={() => (placing ? onTile(b.x, b.y) : onBuilding(b))} style={{ cursor: "pointer" }} role="button" aria-label={`${b.kind} level ${b.level}`}>
             {selected === b.id && <polygon points={`${-TW},0 0,${TH} ${TW},0 0,${-TH}`} fill="none" stroke="#fde047" strokeWidth={3} />}
-            <BuildingArt b={b} age={age} />
+            {/* Grows into place when it is built or levels up. */}
+            <g key={`${b.level}-${!!b.ready}`} className="toon-grow"><BuildingArt b={b} age={age} /></g>
           </g>
         ),
       };
@@ -96,9 +99,9 @@ export default function TownView({ town, partners, placing, selected, raiding, o
             <g className="fx-bob">
               <ellipse cx={0} cy={3} rx={6} ry={2.5} fill="rgba(0,0,0,0.3)" />
               {w.who ? (
-                <><circle cx={0} cy={-6} r={8} fill={w.shirt} stroke="#0f172a" /><circle cx={-3} cy={-8} r={2} fill="#fff" /><circle cx={3} cy={-8} r={2} fill="#fff" /><polygon points="-7,-11 -10,-19 -2,-13" fill={w.shirt} /><polygon points="7,-11 10,-19 2,-13" fill={w.shirt} /></>
+                <g stroke="#3a2416" strokeWidth={1.4}><ellipse cx={0} cy={-7} rx={9} ry={8} fill={w.shirt} /><polygon points="-7,-11 -11,-21 -2,-14" fill={w.shirt} /><polygon points="7,-11 11,-21 2,-14" fill={w.shirt} /><circle cx={-3} cy={-8} r={2.6} fill="#fff" /><circle cx={3} cy={-8} r={2.6} fill="#fff" /><circle cx={-2.6} cy={-7.6} r={1.2} fill="#3a2416" /><circle cx={3.4} cy={-7.6} r={1.2} fill="#3a2416" /></g>
               ) : (
-                <><rect x={-4} y={-10} width={8} height={11} rx={3} fill={w.shirt} /><circle cx={0} cy={-14} r={4.5} fill="#f1c9a5" /><path d="M-4.5 -15 q4.5 -7 9 0" fill="#3f2a1d" /></>
+                <g transform={`scale(${(w.face ?? 1) * 0.55} 0.55)`}><Chibi hair={HAIR[i % HAIR.length]} shirt={w.shirt} walking={w.moving} /></g>
               )}
             </g>
           </g>
@@ -113,8 +116,12 @@ export default function TownView({ town, partners, placing, selected, raiding, o
     <div className="relative overflow-hidden rounded-xl border-2 border-cyan-600/60 bg-gradient-to-b from-sky-500 via-sky-700 to-indigo-950">
       <div ref={box} className="h-[62vh] min-h-[340px] overflow-auto">
         <svg width={W * zoom} height={H * zoom} viewBox={`${-W / 2} -90 ${W} ${H}`} aria-label="Your town">
-          <polygon points={`${west} ${south} ${below(south)} ${below(west)}`} fill="#6b4a32" />
-          <polygon points={`${south} ${east} ${below(east)} ${below(south)}`} fill="#543723" />
+          {/* The sea around the island. */}
+          {Array.from({ length: 46 }, (_, i) => (
+            <path key={`sea${i}`} className="toon-wave" style={{ animationDelay: `${(i % 5) * -0.8}s` }} d={`M${((i * 173) % W) - W / 2} ${((i * 97) % H) - 80} q7 -6 14 0 q7 -6 14 0`} fill="none" stroke="#e0f7ff" strokeWidth={2} opacity={0.5} />
+          ))}
+          <polygon points={`${west} ${south} ${below(south)} ${below(west)}`} fill="#a8693c" stroke="#3a2416" strokeWidth={2.5} />
+          <polygon points={`${south} ${east} ${below(east)} ${below(south)}`} fill="#87502c" stroke="#3a2416" strokeWidth={2.5} />
           {tiles.map(({ x, y }) => {
             const p = iso(x, y);
             const open = placing && free(x, y);
@@ -128,6 +135,16 @@ export default function TownView({ town, partners, placing, selected, raiding, o
                 strokeDasharray={open ? "3 3" : undefined}
                 onClick={() => placing && onTile(x, y)}
               />
+            );
+          })}
+          {/* Tufts, flowers and pebbles so the ground is never flat. */}
+          {tiles.filter(({ x, y }) => (x * 7 + y * 13) % 5 === 0 && free(x, y)).map(({ x, y }) => {
+            const p = iso(x, y);
+            const k = (x * 3 + y) % 3;
+            return (
+              <g key={`d${x},${y}`} transform={`translate(${p.sx + ((x * 11) % 17) - 8} ${p.sy})`} style={{ pointerEvents: "none" }} stroke="#3a2416" strokeWidth={0.8}>
+                {k === 0 ? <path d="M-6 2 q1 -9 4 -1 q2 -12 4 0 q3 -8 4 1 Z" fill="#7fc45a" /> : k === 1 ? (<><circle cx={-3} cy={0} r={2.6} fill="#ff8ac0" /><circle cx={4} cy={3} r={2.2} fill="#fff" /><circle cx={-3} cy={0} r={0.9} fill="#ffd23f" /></>) : <path d="M-6 3 q1 -7 7 -6 q6 1 5 6 Z" fill="#b9c2cc" />}
+              </g>
             );
           })}
           {things.map((t) => t.node)}

@@ -14,12 +14,12 @@ interface Props {
   onEnd: (b: Battle) => void;
 }
 
-function Card({ m, side, art, retro, abilities, hit }: { m: Fighter; side: Side; art: Props["art"]; retro?: boolean; abilities: boolean; hit: number }) {
+function Card({ m, side, art, retro, abilities, hit, motion }: { m: Fighter; side: Side; art: Props["art"]; retro?: boolean; abilities: boolean; hit: number; motion?: string }) {
   const max = stats(m).hp;
   const part = m.hp / max;
   return (
     <div className="flex-1 space-y-1 text-center">
-      <div key={hit} className={`mx-auto flex h-24 items-end justify-center ${m.hp <= 0 ? "fight-gone" : hit ? "fight-hit" : "fight-idle"}`}>{art(m, side)}</div>
+      <div key={hit} className={`mx-auto flex h-24 items-end justify-center ${m.hp <= 0 ? "fight-gone" : motion ?? (hit ? "fight-hit" : "fight-idle")}`}>{art(m, side)}</div>
       <div className={retro ? "rounded border-2 border-slate-800 bg-slate-50 px-1 py-0.5 text-slate-900" : "rounded-lg border border-cyan-800 bg-slate-950/90 px-1 py-0.5 text-cyan-50"}>
         <p className="truncate font-mono text-[11px] font-bold">{m.name} Lv{m.level}{m.status ? ` ${m.status === "lag" ? "LAG" : "CRPT"}` : ""}</p>
         <div className="h-1.5 overflow-hidden rounded bg-slate-300/40">
@@ -30,6 +30,17 @@ function Card({ m, side, art, retro, abilities, hit }: { m: Fighter; side: Side;
       </div>
     </div>
   );
+}
+
+/** Text that types itself out, as on the old handhelds. */
+function Typed({ text, delay }: { text: string; delay: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let timer = 0;
+    const start = window.setTimeout(() => { timer = window.setInterval(() => setN((v) => { if (v >= text.length) window.clearInterval(timer); return v + 2; }), 30); }, delay);
+    return () => { window.clearTimeout(start); window.clearInterval(timer); };
+  }, [text, delay]);
+  return <><span>{text.slice(0, n)}</span><span className="opacity-0">{text.slice(n)}</span></>;
 }
 
 export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound, onSpend, onEnd }: Props) {
@@ -49,6 +60,17 @@ export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound
   const target = foes.includes(aim) ? aim : foes[0];
   const bench = b.mine.map((m, i) => ({ m, i })).filter(({ m, i }) => m.hp > 0 && !b.out.mine.includes(i) && !orders.some((o) => o?.kind === "switch" && o.to === i));
 
+  // Handheld style: whoever lost health blinks, whoever struck jumps forward.
+  const [was, setWas] = useState<{ mine: number[]; theirs: number[] } | null>(null);
+  const motionFor = (side: Side, i: number) => {
+    if (!retro) return undefined;
+    if (!was) return side === "mine" ? "gb-from-right" : "gb-from-left";
+    const other = side === "mine" ? "theirs" : "mine";
+    if (b[side][i].hp < was[side][i]) return "gb-blink";
+    if (b[other].some((m, j) => m.hp < was[other][j])) return side === "mine" ? "gb-lunge-up" : "gb-lunge-down";
+    return "";
+  };
+
   const give = (a: Action) => {
     const next = [...orders];
     next[slot] = a;
@@ -57,6 +79,7 @@ export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound
     if (waiting && a.kind !== "run") return setOrders(next);
     for (const o of next) if (o?.kind === "sync" || o?.kind === "tea") onSpend?.(o.kind);
     const after = turn(b, a.kind === "run" ? [a] : next);
+    setWas({ mine: b.mine.map((m) => m.hp), theirs: b.theirs.map((m) => m.hp) });
     setOrders([]);
     setTurns((n) => n + 1);
     setB(after);
@@ -69,15 +92,15 @@ export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound
       <div className="ml-auto flex w-4/5 gap-2">
         {b.out.theirs.map((i) => (
           <button key={i} type="button" className={`flex flex-1 rounded ${b.doubles && i === target ? "ring-2 ring-amber-300" : ""}`} onClick={() => setAim(i)} aria-label={`Aim at ${b.theirs[i].name}`}>
-            <Card m={b.theirs[i]} side="theirs" art={art} retro={retro} abilities={b.abilities} hit={turns} />
+            <Card m={b.theirs[i]} side="theirs" art={art} retro={retro} abilities={b.abilities} hit={turns} motion={motionFor("theirs", i)} />
           </button>
         ))}
       </div>
       <div className="flex w-4/5 gap-2">
-        {b.out.mine.map((i) => <Card key={i} m={b.mine[i]} side="mine" art={art} retro={retro} abilities={b.abilities} hit={turns} />)}
+        {b.out.mine.map((i) => <Card key={i} m={b.mine[i]} side="mine" art={art} retro={retro} abilities={b.abilities} hit={turns} motion={motionFor("mine", i)} />)}
       </div>
       <div className={`min-h-[4rem] max-h-28 overflow-y-auto rounded px-3 py-2 font-mono text-xs ${retro ? "border-4 border-double border-slate-300 bg-slate-50 text-slate-900" : "bg-slate-950/80 text-cyan-50"}`} aria-live="polite">
-        {b.log.map((line, i) => <p key={`${turns}-${i}`}>{line}</p>)}
+        {b.log.map((line, i) => <p key={`${turns}-${i}`}>{retro ? <Typed text={line} delay={i * 350} /> : line}</p>)}
       </div>
       {b.over ? (
         <button className="w-full rounded border border-cyan-400 py-3 text-sm text-cyan-100" onClick={() => onEnd(b)}>Continue</button>

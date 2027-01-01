@@ -1,20 +1,23 @@
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   chapterDone, chapterFor, arenaRank, arenaPay, arenaRival, arenaTeams, gateTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, craft, GEAR, GearId, gearCost, trophies, welcomeScout,
-  newest, newSave, nodeReady, syncQuests, winFight, Save, ensureTown, gatherTown, helpers, inTown, rushTown,
+  edge, newest, newSave, nodeReady, syncQuests, winFight, Save, ensureTown, gatherTown, helpers, inTown, rushTown,
 } from "@/lib/eraTwo";
 import * as Town from "@/lib/town";
 import TownView from "./TownView";
 import { BuildingArt } from "./TownArt";
 import QuestLog from "./QuestLog";
-import MonBattle from "./MonBattle";
+import Tactics from "./Tactics";
+import Wilds from "./Wilds";
+import { Chibi } from "./Toon";
+import { startField, Field } from "@/lib/tactics";
+import { ZONES } from "@/lib/wilds";
 import NaviFigure from "./NaviFigure";
 import SkinPicker from "./SkinPicker";
 import { useNavi } from "./useNavi";
 import { capture, lesson, questXp, train, wear } from "@/lib/oneNavi";
-import { Battle, startBattle } from "@/lib/monsters";
 import { skinSprite } from "@/components/SkinArt";
 import { Link } from "react-router-dom";
 import Trophies from "./Trophies";
@@ -31,8 +34,11 @@ export default function EraTwo() {
   const { urls } = useGameArt(["hero2.webp", "navi2.webp"]);
   const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
-  const [arena, setArena] = useState<Battle | null>(null);
-  const [gate, setGate] = useState<{ battle: Battle; tier: number } | null>(null);
+  const [arena, setArena] = useState<Field | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+  const [levelled, setLevelled] = useState(0);
+  const wasLevel = useRef(0);
+  const [gate, setGate] = useState<{ field: Field; tier: number } | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
   const { navi, updateNavi } = useNavi();
   const [placing, setPlacing] = useState<Town.Kind | null>(null);
@@ -74,9 +80,16 @@ export default function EraTwo() {
   }, [update]);
 
   useEffect(() => {
-    if (sound) playMusic(gate || arena ? "battle" : "island");
+    if (sound && !zone) playMusic(gate || arena ? "battle" : "island");
     return stopMusic;
-  }, [sound, !!gate, !!arena]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sound, !!gate, !!arena, !!zone]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A burst of light when your Navi grows.
+  useEffect(() => {
+    if (!navi) return;
+    if (wasLevel.current && navi.level > wasLevel.current) setLevelled(navi.level);
+    wasLevel.current = navi.level;
+  }, [navi?.level]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!save || !save.town || !navi) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
 
@@ -149,14 +162,34 @@ export default function EraTwo() {
 
   const story = save.told ? (done ? chapter.done : null) : chapter.intro[Math.min(line, chapter.intro.length - 1)];
   const art = urls?.["navi2.webp"];
-  const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={84} back={side === "mine"} />;
+  const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={46} back={side === "mine"} />;
+
+  if (zone) {
+    return (
+      <Wilds
+        zoneId={zone}
+        level={navi.level}
+        edge={edge(save, level)}
+        sound={sound}
+        navi={<NaviFigure skin={navi.skin} art={art} px={40} />}
+        onLeave={(r) => {
+          const z = ZONES.find((q) => q.id === zone)!;
+          setZone(null);
+          const fresh = r.boss && !navi.skins.includes(z.boss.skin);
+          updateNavi((n) => { const t = train(n, r.xp).navi; return r.boss ? capture(t, z.boss.skin) : t; });
+          update((s) => ({ ...s, crystals: s.crystals + r.crystals, wins: s.wins + (r.boss ? 1 : 0) }));
+          say(`Back from ${z.name}: ◆${r.crystals}, ${r.xp} xp, ${r.kills} beaten.${fresh ? ` Your Navi can now wear ${z.boss.skin}.` : ""}`);
+        }}
+      />
+    );
+  }
 
   if (gate) {
     return (
-      <MonBattle
-        start={gate.battle}
+      <Tactics
+        start={gate.field}
         sound={sound}
-        art={(m, side) => program(m.species, side)}
+        art={(u) => program(u.species, u.side)}
         onEnd={(b) => {
           setGate(null);
           if (b.over !== "won") return say("Back to the island. Switch skins or finish a real quest, then try again.");
@@ -173,18 +206,16 @@ export default function EraTwo() {
 
   if (arena) {
     const rival = arenaRival(save.arena);
-    const who = (side: "mine" | "theirs", species: string) => (
-      <span className="flex items-end gap-1">
-        {urls?.["hero2.webp"] && side === "mine" && <img src={urls["hero2.webp"]} alt="You" className="h-24 w-auto" />}
-        {program(species, side)}
-        {urls?.["hero2.webp"] && side === "theirs" && <img src={urls["hero2.webp"]} alt={rival.who} className="h-24 w-auto -scale-x-100" style={{ filter: "hue-rotate(150deg)" }} />}
-      </span>
-    );
     return (
-      <MonBattle
+      <Tactics
         start={arena}
         sound={sound}
-        art={(m, side) => who(side, m.species)}
+        art={(u) => (
+          <span className="flex items-end">
+            <svg viewBox="-16 -50 40 52" className="h-9 w-7" aria-hidden="true"><Chibi shirt={u.side === "mine" ? "#2e86de" : "#c0392b"} hair={u.side === "mine" ? "#5a3420" : "#1f2937"} /></svg>
+            {program(u.species, u.side)}
+          </span>
+        )}
         onEnd={(b) => {
           setArena(null);
           if (b.over !== "won") return say(`${rival.who} and ${rival.navi} take it. Train up and come back.`);
@@ -240,6 +271,12 @@ export default function EraTwo() {
         </div>
       )}
 
+      {levelled > 0 && (
+        <div key={levelled} className="toon-level pointer-events-none fixed inset-x-0 top-1/3 z-[70] text-center text-3xl font-black text-amber-300" style={{ textShadow: "0 0 8px #000, 0 3px 0 #7c2d12" }} onAnimationEnd={() => setLevelled(0)} role="status">
+          LEVEL UP! Lv{levelled}
+        </div>
+      )}
+
       <TownView
         town={town}
         partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
@@ -251,6 +288,20 @@ export default function EraTwo() {
         onTalk={talk}
         navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={52} /></button>}
       />
+
+      <div className="rounded-xl border-2 border-amber-700 bg-amber-950/40 p-2">
+        <b className="font-mono text-xs text-amber-100">ADVENTURE: RUN, JUMP AND FIGHT</b>
+        <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
+          {ZONES.map((z) => (
+            <button key={z.id} disabled={hall < z.hall} onClick={() => { setNote(""); setZone(z.id); }}
+              className="w-28 shrink-0 rounded-lg border-2 border-amber-900 p-2 text-left text-[11px] font-bold text-slate-900 disabled:opacity-40"
+              style={{ background: `linear-gradient(${z.sky[0]}, ${z.sky[1]} 70%, ${z.ground[0]} 70%)` }}>
+              <span className="block rounded bg-white/80 px-1">{z.name}</span>
+              <span className="mt-4 block rounded bg-white/70 px-1 font-normal">{hall < z.hall ? `Hall ${z.hall}` : z.boss.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="flex gap-2">
         <button className="flex-1 rounded border border-cyan-500 py-2 text-sm text-cyan-100" onClick={gather}>
@@ -286,7 +337,7 @@ export default function EraTwo() {
       {(
         <button
           className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100"
-          onClick={() => { const t = arenaTeams(save, navi, level); const r = arenaRival(save.arena); setArena(startBattle(t.mine, t.theirs, { abilities: true, opening: `${r.who} and ${r.navi} step into the ${arenaRank(save.arena)} ring.` })); }}
+          onClick={() => { const t = arenaTeams(save, navi, level); const r = arenaRival(save.arena); setArena(startField(t.mine, t.theirs, `${r.who} and ${r.navi} step into the ${arenaRank(save.arena)} ring.`)); }}
         >
           ⚔ Arena: you and your Navi vs {arenaRival(save.arena).who} and {arenaRival(save.arena).navi}
         </button>
@@ -342,7 +393,7 @@ export default function EraTwo() {
           {chosen.kind === "gate" && (
             <div className="flex flex-wrap gap-2">
               {Array.from({ length: Math.min(5, save.levels.gate) }, (_, i) => i + 1).map((tier) => (
-                <button key={tier} className="flex-1 rounded border border-fuchsia-500 py-2 text-sm text-fuchsia-100" onClick={() => { setNote(""); const t = gateTeams(save, navi, level, tier, Math.random()); setGate({ tier, battle: startBattle(t.mine, t.theirs, { abilities: true, opening: `${t.theirs[0].species} steps through the gate.` }) }); }}>
+                <button key={tier} className="flex-1 rounded border border-fuchsia-500 py-2 text-sm text-fuchsia-100" onClick={() => { setNote(""); const t = gateTeams(save, navi, level, tier, Math.random()); setGate({ tier, field: startField(t.mine, t.theirs, `${t.theirs[0].species} steps through the gate.`) }); }}>
                   Fight tier {tier}
                 </button>
               ))}

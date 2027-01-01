@@ -222,3 +222,34 @@ html[data-era="2"] body { background-image: linear-gradient(180deg, rgba(56, 189
 @keyframes fight-gone { to { transform: scale(0.2) rotate(40deg); opacity: 0; filter: blur(6px); } }
 @media (prefers-reduced-motion: reduce) { .fx, .damage-float, .fight-lunge, .fight-hit, .fight-idle, .fx-pop { animation: none; } }
 .retro-fight { background: repeating-linear-gradient(#0b1a24 0 3px, #0e2030 3px 4px); }
+
+/* Era 2 cartoon motion */
+.toon-squash { animation: toon-squash 0.9s ease-in-out infinite; transform-origin: 0 0; }
+.toon-legs { animation: toon-legs 0.28s steps(2) infinite; }
+@keyframes toon-squash { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.07, 0.92); } }
+@keyframes toon-legs { from { transform: skewX(-14deg); } to { transform: skewX(14deg); } }
+.toon-grow { animation: toon-grow 0.7s cubic-bezier(0.2, 1.6, 0.4, 1); transform-origin: 0 0; }
+.toon-lunge { animation: toon-lunge 0.35s ease-out; }
+.toon-spell { animation: toon-spell 0.6s ease-out forwards; }
+.toon-wave { animation: toon-wave 4s ease-in-out infinite; }
+.toon-level { animation: toon-level 1.8s ease-out forwards; }
+@keyframes toon-grow { from { transform: scale(0.4, 0.1); } to { transform: scale(1, 1); } }
+@keyframes toon-lunge { 40% { transform: translateY(-14px) scale(1.18); } }
+@keyframes toon-spell { 0% { transform: scale(0.2); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.5) rotate(40deg); opacity: 0; } }
+@keyframes toon-wave { 50% { transform: translateX(14px); } }
+@keyframes toon-level { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
+
+/* Era 1 handheld motion: stepped, never smooth. */
+.gb-wipe { animation: gb-wipe 0.9s steps(1) forwards; }
+.gb-from-left { animation: gb-from-left 0.6s steps(8); }
+.gb-from-right { animation: gb-from-right 0.6s steps(8); }
+.gb-blink { animation: gb-blink 0.6s steps(1); }
+.gb-lunge-up { animation: gb-lunge-up 0.3s steps(3); }
+.gb-lunge-down { animation: gb-lunge-down 0.3s steps(3); }
+@keyframes gb-wipe { 0%, 24%, 48% { background: #f8fafc; } 12%, 36% { background: #020617; } 60% { background: repeating-linear-gradient(0deg, #020617 0 12px, transparent 12px 24px); } 74% { background: repeating-linear-gradient(0deg, #020617 0 20px, transparent 20px 24px); } 86%, 100% { background: #020617; } }
+@keyframes gb-from-left { from { transform: translateX(-220px); } }
+@keyframes gb-from-right { from { transform: translateX(220px); } }
+@keyframes gb-blink { 0%, 30%, 60% { opacity: 0; } 15%, 45%, 75% { opacity: 1; } }
+@keyframes gb-lunge-up { 50% { transform: translate(18px, -14px); } }
+@keyframes gb-lunge-down { 50% { transform: translate(-18px, 14px); } }
+@media (prefers-reduced-motion: reduce) { .toon-squash, .toon-grow, .toon-lunge, .toon-wave, .gb-from-left, .gb-from-right, .gb-blink, .gb-lunge-up, .gb-lunge-down { animation: none; } .gb-wipe { display: none; } }

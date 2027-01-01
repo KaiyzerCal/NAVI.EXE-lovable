@@ -145,6 +145,7 @@ export default function Overworld({ explore, sparks, tea, sound, navi, naviArt, 
   const busy = useRef(false);
   const [say, setSay] = useState(`You are pulled through the glass and rebuilt in light. ${AREAS[explore.area].arrive}`);
   const [fighting, setFighting] = useState<Fighting | null>(null);
+  const [wipe, setWipe] = useState(false);
   const [panel, setPanel] = useState<"skins" | "log" | "shop" | "map" | null>(null);
   const night = isNight(new Date().getHours());
   busy.current = !!fighting;
@@ -156,6 +157,10 @@ export default function Overworld({ explore, sparks, tea, sound, navi, naviArt, 
   const begin = (kind: Fighting["kind"], theirs: Mon[], opening: string, id?: string) => {
     stopHold();
     setPanel(null);
+    // The screen flashes and closes before the fight, handheld style.
+    busy.current = true;
+    setWipe(true);
+    window.setTimeout(() => setWipe(false), 900);
     setFighting({ kind, id, battle: startBattle([naviMon(navi, state.current.hp)], theirs, { wild: kind === "wild" || kind === "legend", opening }) });
     if (sound) { sfx("hit"); playMusic("battle"); }
   };
@@ -288,6 +293,7 @@ export default function Overworld({ explore, sparks, tea, sound, navi, naviArt, 
   const pad: [string, string, number, number, string][] = [["Up", "▲", 0, -1, "col-start-2"], ["Left", "◀", -1, 0, "col-start-1 row-start-2"], ["Right", "▶", 1, 0, "col-start-3 row-start-2"], ["Down", "▼", 0, 1, "col-start-2 row-start-3"]];
   return (
     <div ref={top} className="scroll-mt-14 space-y-2">
+      {wipe && <div className="gb-wipe fixed inset-0 z-[70]" aria-hidden="true" />}
       <div className="flex justify-between font-mono text-xs text-cyan-100">
         <span>{AREAS[explore.area].name.toUpperCase()} {night ? "☾" : "☀"}</span>
         <span>Lv{navi.level} {explore.hp ?? maxHp(navi)}hp · ◉ {explore.chips} · ✦ {sparks} · badges {explore.relays.length}/{RELAYS}</span>

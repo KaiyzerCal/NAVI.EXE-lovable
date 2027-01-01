@@ -765,6 +765,28 @@ export type Database = {
           },
         ]
       }
+      era_saves: {
+        Row: {
+          era: number
+          state: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          era: number
+          state: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          era?: number
+          state?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       feed_replies: {
         Row: {
           content: string

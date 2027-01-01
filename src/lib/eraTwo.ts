@@ -238,14 +238,14 @@ const since = (s: Save, k: keyof Counters, need: number): [number, number] => [M
 const STORY: Chapter[] = [
   {
     title: "The island wakes",
-    intro: ["You kept your promise, so the island came up out of the static.", "It is ours. It is also mostly rubble. Crystals first: touch two of the glowing patches."],
-    goal: "Harvest 2 crystal patches", done: "Crystals. The mine remembers how to hum.",
+    intro: ["You kept your promise, so the island came up out of the static.", "It is ours. It is also mostly rubble. Crystals first: tap Gather twice."],
+    goal: "Gather crystals twice", done: "Crystals. The mine remembers how to hum.",
     count: (s) => since(s, "harvests", 2), reward: { crystals: 20, essence: 0 },
   },
   {
     title: "Stone on stone",
-    intro: ["Essence is the part I cannot dig. It only arrives when you do something real.", "You brought a little with you. Spend it: raise any building one level."],
-    goal: "Upgrade any building", done: "Look at that. It stands straighter, and so do I.",
+    intro: ["Essence is the part I cannot dig. It only arrives when you do something real.", "You brought a little with you. Spend what you have: put up a house, or raise a building."],
+    goal: "Build or upgrade anything", done: "Look at that. It stands straighter, and so do I.",
     count: (s) => since(s, "upgrades", 1), reward: { crystals: 20, essence: 15 },
   },
   {
@@ -285,7 +285,7 @@ export function chapterFor(index: number, level: number): Chapter {
   const kinds: [keyof Counters, number, string][] = [
     ["wins", 2 + size, "Win fights at the gate"],
     ["quests", 1 + size, "Finish real quests"],
-    ["harvests", 3 + size, "Harvest crystal patches"],
+    ["harvests", 3 + size, "Gather crystals"],
   ];
   const [key, need, label] = kinds[n % kinds.length];
   return {

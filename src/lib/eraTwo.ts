@@ -1,3 +1,4 @@
+import { makeMon } from "./monsters";
 // Era 2 game rules. Pure functions: the screen supplies the clock, dice and real-life counts.
 export type BuildingId = "mine" | "forge" | "dome" | "gate";
 export const MAX_LEVEL = 5;
@@ -46,6 +47,8 @@ export interface Save extends Counters {
   decor: Record<string, DecorId>;
   gear: Record<GearId, number>;
   jobs: Record<string, Job>;
+  /** Arena ranks won. */
+  arena: number;
   /** When each scouting partner gets back. */
   back: Record<string, number>;
   updatedAt: number;
@@ -57,7 +60,7 @@ export const newSave = (now: number): Save => ({
   partners: [], mineAt: now, nodes: {}, questsSeen: null,
   harvests: 0, upgrades: 0, wins: 0, quests: 0,
   chapter: 0, told: false, start: { harvests: 0, upgrades: 0, wins: 0, quests: 0 }, updatedAt: 0,
-  decor: {}, gear: { blade: 0, shell: 0, charm: 0 }, jobs: {}, back: {},
+  decor: {}, gear: { blade: 0, shell: 0, charm: 0 }, jobs: {}, back: {}, arena: 0,
 });
 
 /** Essence only comes from real quests finished since the island last looked. */
@@ -381,4 +384,26 @@ export function newest(a: Save | null, b: Save | null, now: number): Save {
   const best = ok.sort((x, y) => y.updatedAt - x.updatedAt)[0];
   // Older saves may be missing things added since.
   return best ? { ...newSave(now), ...best } : newSave(now);
+}
+
+// ---- The arena: two on two, with abilities ----
+export const ARENA_RANKS = ["Sandbox", "Loopback", "Relay", "Firewall", "Mainframe", "Backbone", "Deep Net", "Open Door"];
+export const arenaRank = (n: number) => ARENA_RANKS[n % ARENA_RANKS.length];
+
+/** Your side: your Navi and up to two partners who are not on a job. */
+export function arenaTeams(s: Save, level: number, roll: number) {
+  // Your gear, forge and real level all make the team stronger.
+  const edge = s.levels.forge - 1 + s.gear.blade + s.gear.shell + s.gear.charm + Math.floor(level / 3);
+  const mine = ["NAVI", ...fighters(s).slice(0, 2)].map((p) => makeMon(p, 10 + s.arena * 3 + edge, p === "NAVI" ? "Your Navi" : p));
+  const pool = ROGUES.flat();
+  const at = Math.floor(roll * pool.length);
+  const theirs = Array.from({ length: s.arena >= 1 ? 3 : 2 }, (_, i) => makeMon(pool[(at + i * 5) % pool.length], 8 + s.arena * 3));
+  return { mine, theirs };
+}
+
+export const arenaPay = (rank: number) => ({ crystals: 40 + rank * 15, essence: 10 + rank * 8 });
+
+export function winArena(s: Save): Save {
+  const pay = arenaPay(s.arena);
+  return { ...s, arena: s.arena + 1, wins: s.wins + 1, crystals: s.crystals + pay.crystals, essence: s.essence + pay.essence };
 }

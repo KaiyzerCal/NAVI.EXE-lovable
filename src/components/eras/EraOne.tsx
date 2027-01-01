@@ -6,6 +6,7 @@ import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import BotGame from "./BotGame";
 import Overworld from "./Overworld";
+import { explorer, rewardQuest } from "@/lib/eraOneMap";
 import Trophies from "./Trophies";
 import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
@@ -252,15 +253,15 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
       </div>)}
       {inside ? (
         <Overworld
-          explore={save.world.explore}
+          explore={explorer(save.world.explore)}
           sparks={save.world.sparks}
           tea={save.world.tea}
           sound={sound}
-          naviArt={urls?.["navi1.webp"]}
-          art={foes}
           onChange={(explore) => world((w) => ({ ...w, explore }))}
           onWin={(n) => { world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
           onTea={() => world(drink)}
+          onSpendSparks={(n) => world((w) => ({ ...w, sparks: Math.max(0, w.sparks - n) }))}
+          onBrew={() => { world(brew); play("gain"); }}
           onExit={() => setInside(false)}
         />
       ) : fight ? (
@@ -396,7 +397,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
               {save.world.dex.length > 0 && <p className="text-[11px] capitalize text-muted-foreground">Settled: {save.world.dex.join(", ").toLowerCase()}</p>}
             </div>
           )}
-          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: { ...w.explore, chips: w.explore.chips + 1 } })); }} />
+          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: rewardQuest(explorer(w.explore)) })); }} />
           {save.chapter === "done" && save.world.reset && (
             <button className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100" onClick={() => world((w) => ({ ...w, reset: false, static: 30, waiting: 1 }))}>
               Return to living in this universe

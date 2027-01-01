@@ -215,7 +215,7 @@ html[data-era="2"] body { background-image: linear-gradient(180deg, rgba(56, 189
 @keyframes fx-drift { from { transform: translateX(-120%); } to { transform: translateX(560%); } }
 @keyframes fx-flicker { 0%, 100% { opacity: 0.35; } 45% { opacity: 0.6; } 55% { opacity: 0.45; } }
 @keyframes fx-pop { from { transform: translate(-50%, -100%) scale(0.2); } 70% { transform: translate(-50%, -100%) scale(1.2); } to { transform: translate(-50%, -100%) scale(1); } }
-@keyframes fx-bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
+@keyframes fx-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 @keyframes fx-float { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -38px); opacity: 0; } }
 @keyframes fight-lunge { 40% { transform: translateX(26px) rotate(6deg); } }
 @keyframes fight-hit { 20% { transform: translateX(10px); filter: brightness(3); } 40% { transform: translateX(-8px); } 60% { transform: translateX(5px); } }

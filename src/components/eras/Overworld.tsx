@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { newSave, startFight, Fight } from "@/lib/eraTwo";
-import { Explore, HOME, MAP, program, PROGRAMS, step, sync, tileAt, TALK, WIDTH, zoneAt, key } from "@/lib/eraOneMap";
-import FightView from "./FightView";
+import { adopt, Explore, HOME, isNight, key, LEADERS, MAP, RELAYS, RIVALS, rivalTeam, step, TALK, tileAt, WARDEN, WIDTH, zoneAt } from "@/lib/eraOneMap";
+import { ABILITIES, Battle, DEX, heal, makeMon, Mon, movesOf, SPECIES, spoils, startBattle, STARTERS, stats, xpNeeded } from "@/lib/monsters";
+import MonBattle from "./MonBattle";
+import PixelMon from "./PixelMon";
 import { playMusic, sfx, stopMusic } from "./chiptune";
 
 const T = 16;
@@ -59,12 +60,17 @@ function tile(c: CanvasRenderingContext2D, t: string, px: number, py: number, s:
   } else if (TALK[t]) {
     if (TALK[t].startsWith("SIGN")) { r(2, 3, 12, 8, 3); r(3, 4, 10, 6, 1); r(5, 6, 6, 1, 3); r(7, 11, 2, 4, 3); }
     else sprite(c, "kid", px, py, 0);
+  } else if (t === "T") {
+    sprite(c, "kid", px, py, 0);
+    if (!e.beaten.includes(key(x, y)) && frame % 2) { r(7, 0, 2, 3, 3); r(7, 4, 2, 1, 3); }
+  } else if (t === "M") {
+    r(1, 2, 14, 13, 3); r(2, 3, 12, 4, 1); r(4, 4, 8, 2, 0); r(3, 8, 10, 6, 0); r(6, 9, 4, 5, 2);
   } else if (t === "R") {
     const lit = e.relays.includes(key(x, y));
     r(4, 12, 8, 3, 3); r(6, 5, 4, 8, 2); r(5, 2, 6, 5, 3); r(6, 3, 4, 3, lit ? 0 : 2);
     if (lit && frame % 2) { r(2, 1, 2, 2, 2); r(12, 1, 2, 2, 2); }
   } else if (t === "G") {
-    if (e.relays.length < 3) { r(0, 2, T, 12, 3); for (let gx = 2; gx < T; gx += 4) r(gx, 3, 2, 10, 1); }
+    if (e.relays.length < RELAYS) { r(0, 2, T, 12, 3); for (let gx = 2; gx < T; gx += 4) r(gx, 3, 2, 10, 1); }
   } else if (t === "C") {
     r(3, 3, 10, 10, 3); r(5, 1, 6, 14, 3); r(1, 5, 14, 6, 3);
     r(5, 5, 6, 6, e.core ? 0 : 1); r(7, 7, 2, 2, frame % 2 ? 0 : 2);
@@ -78,17 +84,17 @@ interface Props {
   sparks: number;
   tea: number;
   sound: boolean;
-  naviArt?: string;
-  art?: Record<string, string> | null;
   onChange: (e: Explore) => void;
   onWin: (sparks: number) => void;
   onTea: () => void;
+  onSpendSparks: (n: number) => void;
+  onBrew: () => void;
   onExit: () => void;
 }
 
-type Battle = { fight: Fight; kind: "wild" | "relay" | "core"; name: string; id?: string; synced?: boolean };
+type Fighting = { battle: Battle; kind: "wild" | "relay" | "rival" | "core"; id?: string };
 
-export default function Overworld({ explore, sparks, tea, sound, naviArt, art, onChange, onWin, onTea, onExit }: Props) {
+export default function Overworld({ explore, sparks, tea, sound, onChange, onWin, onTea, onSpendSparks, onBrew, onExit }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const top = useRef<HTMLDivElement>(null);
   // Bring the whole handheld on screen, arrows included.
@@ -100,43 +106,45 @@ export default function Overworld({ explore, sparks, tea, sound, naviArt, art, o
   const held = useRef<number | undefined>(undefined);
   const busy = useRef(false);
   const [say, setSay] = useState("You are inside. Walk with the arrows. Static grass hides programs.");
-  const [battle, setBattle] = useState<Battle | null>(null);
-  const [log, setLog] = useState(false);
-  busy.current = !!battle;
+  const [fighting, setFighting] = useState<Fighting | null>(null);
+  const [panel, setPanel] = useState<"team" | "log" | "shop" | null>(null);
+  const night = isNight(new Date().getHours());
+  const choosing = explore.team.length === 0;
+  busy.current = !!fighting || choosing;
+
+  const save = (next: Explore) => { state.current = next; onChange(next); };
 
   const stopHold = () => { window.clearInterval(held.current); held.current = undefined; };
 
-  const encounter = (kind: Battle["kind"], name: string, id?: string) => {
+  const begin = (kind: Fighting["kind"], theirs: Mon[], opening: string, id?: string) => {
     stopHold();
-    const p = program(name);
-    const strength = newSave(0);
-    const tier = kind === "core" ? 5 : kind === "relay" ? p.zone + 1 : p.zone;
-    strength.levels = { mine: 1, forge: kind === "core" ? 4 : 1 + state.current.relays.length, dome: 1 + state.current.relays.length, gate: 5 };
-    const level = 3 + state.current.caught.length;
-    const f = startFight(strength, level, tier, 0);
-    const line = kind === "wild" ? `A wild ${name} jumps out of the static!` : kind === "relay" ? `${name} is coiled around the relay!` : "THE WARDEN of this universe wakes.";
-    setBattle({ fight: { ...f, rogue: name, line }, kind, name, id });
+    setPanel(null);
+    const team = state.current.team;
+    // Anyone who is down waits at the back.
+    const ready = [...team].sort((a, b) => Number(b.hp > 0) - Number(a.hp > 0));
+    setFighting({ kind, id, battle: startBattle(ready, theirs, { wild: kind === "wild", opening }) });
     if (sound) { sfx("hit"); playMusic("battle"); }
   };
 
   const go = (dx: number, dy: number) => {
     if (busy.current) return;
     const e = state.current;
-    const result = step(e, dx, dy, Math.random(), Math.random());
+    const result = step(e, dx, dy, Math.random(), Math.random(), night);
     const ev = result.event;
     if (result.e !== e) {
       if (ev.kind === "home") trail.current = { x: HOME.x, y: HOME.y };
       else if (result.e.x !== e.x || result.e.y !== e.y) trail.current = { x: e.x, y: e.y };
       from.current = { x: e.x, y: e.y, nx: from.current.x, ny: from.current.y, at: performance.now() };
-      state.current = result.e;
-      onChange(result.e);
+      save(result.e);
     }
     if (ev.kind === "talk") { setSay(ev.text); stopHold(); }
     else if (ev.kind === "chips") { setSay("A cache! +2 sync chips."); if (sound) sfx("gain"); }
-    else if (ev.kind === "home") { setSay("Your address in here. Step out of the computer any time."); stopHold(); }
-    else if (ev.kind === "wild") encounter("wild", ev.name);
-    else if (ev.kind === "relay") encounter("relay", ev.name, ev.id);
-    else if (ev.kind === "core") encounter("core", "EMBERWISP");
+    else if (ev.kind === "home") { save({ ...state.current, team: heal(state.current.team) }); setSay("Home. Your whole team is mended."); stopHold(); }
+    else if (ev.kind === "shop") { setPanel("shop"); setSay("SHOPKEEP: Sparks in, goods out."); stopHold(); }
+    else if (ev.kind === "wild") begin("wild", [makeMon(ev.species, ev.level)], `A wild ${ev.species} jumps out of the static!`);
+    else if (ev.kind === "relay") begin("relay", rivalTeam(LEADERS[ev.id]), `${LEADERS[ev.id].title}: ${LEADERS[ev.id].line}`, ev.id);
+    else if (ev.kind === "rival") begin("rival", rivalTeam(RIVALS[ev.id]), `${RIVALS[ev.id].title}: ${RIVALS[ev.id].line}`, ev.id);
+    else if (ev.kind === "core") begin("core", rivalTeam(WARDEN), `${WARDEN.title}: ${WARDEN.line}`);
   };
   const goRef = useRef(go);
   goRef.current = go;
@@ -161,9 +169,9 @@ export default function Overworld({ explore, sparks, tea, sound, naviArt, art, o
   }, []);
 
   useEffect(() => {
-    if (sound && !battle) playMusic("island");
-    return () => { if (!battle) stopMusic(); };
-  }, [sound, battle]);
+    if (sound && !fighting) playMusic("island");
+    return () => { if (!fighting) stopMusic(); };
+  }, [sound, fighting]);
 
   useEffect(() => {
     let raf = 0;
@@ -190,6 +198,10 @@ export default function Overworld({ explore, sparks, tea, sound, naviArt, art, o
         const ny = jumped ? n.y : from.current.ny + (n.y - from.current.ny) * k;
         if (n.x !== e.x || n.y !== e.y) sprite(c, "navi", Math.round(nx * T) - camX, Math.round(ny * T) - camY - 2, frame % 2 ? -1 : 0);
         sprite(c, "hero", Math.round(mx * T) - camX, Math.round(my * T) - camY - 2, step2);
+        if (isNight(new Date().getHours())) {
+          c.fillStyle = "rgba(24, 16, 72, 0.38)";
+          c.fillRect(0, 0, COLS * T, ROWS * T);
+        }
       }
       raf = requestAnimationFrame(draw);
     };
@@ -197,68 +209,79 @@ export default function Overworld({ explore, sparks, tea, sound, naviArt, art, o
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const finish = (f: Fight) => {
-    const b = battle!;
-    setBattle(null);
-    const e = state.current;
-    if (f.over !== "won") {
-      // Losing sends you home, as it should.
+  const finish = (b: Battle) => {
+    const f = fighting!;
+    setFighting(null);
+    const got = spoils(b);
+    let next: Explore = { ...state.current, team: got.team };
+    const grew = got.notes.length ? ` ${got.notes.join(" ")}` : "";
+    if (b.over === "lost") {
       trail.current = { x: HOME.x, y: HOME.y };
-      state.current = { ...e, ...HOME };
-      onChange(state.current);
-      setSay("Your screen goes white. You wake up at your address. Nothing is lost.");
+      save({ ...next, ...HOME, team: heal(next.team) });
+      setSay("Your screen goes white. You wake at home with your team mended. Nothing is lost.");
       return;
     }
-    let next = e;
-    if (b.synced) {
-      next = { ...next, caught: next.caught.includes(b.name) ? next.caught : [...next.caught, b.name] };
-      setSay(`${b.name} joined you! It can help in fights now.`);
-    }
-    if (b.kind === "relay" && b.id) {
-      next = { ...next, relays: [...next.relays, b.id] };
-      setSay(`Relay lit. ${next.relays.length}/3.${next.relays.length >= 3 ? " Far north, the Core Gate opens." : ""}`);
-    }
-    if (b.kind === "core") {
+    if (b.over === "fled") { save(next); setSay("You slipped away."); return; }
+    if (b.over === "caught") {
+      const { atkDown: _a, guarding: _g, ...mon } = b.theirs[0];
+      const roomy = next.team.length < 6;
+      next = adopt(next, mon);
+      setSay(`${mon.name} joined ${roomy ? "your team" : "your box"}!${grew}`);
+    } else if (f.kind === "relay" && f.id) {
+      next = { ...next, relays: [...next.relays, f.id], chips: next.chips + 2 };
+      setSay(`${LEADERS[f.id].badge} badge! Relay ${next.relays.length}/${RELAYS} lit.${next.relays.length >= RELAYS ? " Far north, the Core Gate opens." : ""}${grew}`);
+    } else if (f.kind === "rival" && f.id) {
+      next = { ...next, beaten: [...next.beaten, f.id], chips: next.chips + 1 };
+      setSay(`You beat ${RIVALS[f.id].title}. +1 chip.${grew}`);
+    } else if (f.kind === "core") {
       next = { ...next, core: true };
-      setSay("The Core is yours. Far beyond it you see an island in clean light. That is where the next world begins.");
-    }
-    if (b.kind === "wild" && !b.synced) setSay(`${b.name} calms down. +1 spark.`);
-    if (next !== e) { state.current = next; onChange(next); }
-    onWin(b.kind === "core" ? 10 : b.kind === "relay" ? 4 : 1);
+      setSay(`The Core is yours. Far beyond it an island floats in clean light. That is where the next world begins.${grew}`);
+    } else setSay(`You won.${grew}`);
+    save(next);
+    onWin(f.kind === "core" ? 12 : f.kind === "relay" ? 5 : f.kind === "rival" ? 3 : 1);
   };
 
-  const trySync = (f: Fight): Fight => {
-    onChange({ ...state.current, chips: state.current.chips - 1 });
-    state.current = { ...state.current, chips: state.current.chips - 1 };
-    const next = sync(f, Math.random());
-    if (next.over === "won") setBattle((b) => (b ? { ...b, synced: true } : b));
-    return next;
+  const choose = (species: string) => {
+    save(adopt(state.current, makeMon(species, 5)));
+    setSay(`${species} is your first program. Walk up into the static grass.`);
+    if (sound) sfx("win");
+  };
+
+  const lead = (i: number) => {
+    const team = [...state.current.team];
+    const [m] = team.splice(i, 1);
+    save({ ...state.current, team: [m, ...team] });
   };
 
   const pad: [string, string, number, number, string][] = [["Up", "▲", 0, -1, "col-start-2"], ["Left", "◀", -1, 0, "col-start-1 row-start-2"], ["Right", "▶", 1, 0, "col-start-3 row-start-2"], ["Down", "▼", 0, 1, "col-start-2 row-start-3"]];
-  const foe = battle && program(battle.name);
-
   return (
     <div ref={top} className="scroll-mt-14 space-y-2">
       <div className="flex justify-between font-mono text-xs text-cyan-100">
-        <span>INSIDE THE COMPUTER</span>
-        <span>◉ {explore.chips} chips · ✦ {sparks} · relays {explore.relays.length}/3</span>
+        <span>INSIDE THE COMPUTER {night ? "☾" : "☀"}</span>
+        <span>◉ {explore.chips} · ✦ {sparks} · badges {explore.relays.length}/{RELAYS}</span>
       </div>
-      {battle && foe ? (
-        <FightView
-          key={battle.name + battle.kind}
+      {choosing ? (
+        <div className="retro-fight space-y-3 rounded-lg border-4 border-slate-600 p-3">
+          <p className="rounded border-4 border-double border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900">Three programs answered your Navi. Choose one to start with.</p>
+          <div className="grid grid-cols-3 gap-2">
+            {STARTERS.map((s) => (
+              <button key={s} onClick={() => choose(s)} className="rounded border-2 border-slate-400 bg-slate-100 p-1 font-mono text-[11px] text-slate-900">
+                <PixelMon species={s} px={80} />
+                <b className="block">{s}</b>
+                {SPECIES[s].kind}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : fighting ? (
+        <MonBattle
           retro
-          start={battle.fight}
-          partners={explore.caught}
-          naviArt={naviArt}
-          foeArt={art?.[`foe${foe.art}.webp`]}
-          foeHue={foe.hue}
-          sound={sound}
+          start={fighting.battle}
+          art={(m, side) => <PixelMon species={m.species} back={side === "mine"} />}
+          chips={explore.chips}
           tea={tea}
-          onTea={onTea}
-          chips={battle.kind === "wild" && !explore.caught.includes(battle.name) ? explore.chips : 0}
-          onSync={trySync}
-          winLabel={battle.kind === "relay" ? "Light the relay" : battle.kind === "core" ? "Take the Core" : "Continue"}
+          sound={sound}
+          onSpend={(what) => (what === "tea" ? onTea() : save({ ...state.current, chips: state.current.chips - 1 }))}
           onEnd={finish}
         />
       ) : (
@@ -284,26 +307,64 @@ export default function Overworld({ explore, sparks, tea, sound, naviArt, art, o
               ))}
             </div>
             <div className="flex flex-col gap-2">
-              <button className="rounded-full border border-cyan-600 px-4 py-3 text-xs text-cyan-100" aria-pressed={log} onClick={() => setLog((l) => !l)}>
-                Program log {explore.caught.length}/{PROGRAMS.length}
-              </button>
-              <button className="rounded-full border border-amber-500 px-4 py-3 text-xs text-amber-100" onClick={onExit}>Back to the room</button>
+              {(["team", "log"] as const).map((p) => (
+                <button key={p} className="rounded-full border border-cyan-600 px-4 py-2 text-xs text-cyan-100" aria-pressed={panel === p} onClick={() => setPanel((now) => (now === p ? null : p))}>
+                  {p === "team" ? `Team ${explore.team.length}/6` : `Log ${explore.met.length}/${DEX.length}`}
+                </button>
+              ))}
+              <button className="rounded-full border border-amber-500 px-4 py-2 text-xs text-amber-100" onClick={onExit}>Back to the room</button>
             </div>
           </div>
-          {log && (
+          {panel === "team" && (
+            <ul className="space-y-2 rounded-lg border border-border p-2">
+              {explore.team.map((m, i) => (
+                <li key={i} className="flex items-center gap-2 font-mono text-[11px]">
+                  <PixelMon species={m.species} px={48} />
+                  <div className="flex-1">
+                    <b>{m.name} Lv{m.level}</b> · {SPECIES[m.species].kind} · {m.hp}/{stats(m).hp}hp
+                    <p className="text-muted-foreground">{movesOf(m).join(", ")}</p>
+                    <p className="text-muted-foreground">XP {m.xp}/{xpNeeded(m.level)}{SPECIES[m.species].evolves ? ` · changes at Lv${SPECIES[m.species].evolves!.at}` : ""}</p>
+                  </div>
+                  {i === 0 ? <span className="text-amber-200">Lead</span> : <button className="rounded border border-border px-2 py-1" onClick={() => lead(i)}>Lead</button>}
+                </li>
+              ))}
+              {explore.box.map((m, i) => (
+                <li key={`box${i}`} className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                  <span>Boxed: {m.name} Lv{m.level}</span>
+                  <button
+                    className="rounded border border-border px-2 py-1"
+                    onClick={() => {
+                      const team = [...explore.team];
+                      const box = [...explore.box];
+                      [team[team.length - 1], box[i]] = [box[i], team[team.length - 1]];
+                      save({ ...explore, team, box });
+                    }}
+                  >
+                    Swap with last
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {panel === "log" && (
             <ul className="grid grid-cols-4 gap-2 rounded-lg border border-border p-2">
-              {PROGRAMS.map((p) => {
-                const got = explore.caught.includes(p.name);
-                const met = got || explore.met.includes(p.name);
-                const src = art?.[`foe${p.art}.webp`];
+              {DEX.map((name) => {
+                const got = [...explore.team, ...explore.box].some((m) => m.species === name);
+                const met = got || explore.met.includes(name);
                 return (
-                  <li key={p.name} className="text-center font-mono text-[10px]">
-                    {met && src ? <img src={src} alt="" className="mx-auto h-12 w-12 object-contain" style={{ filter: `hue-rotate(${p.hue}deg)${got ? "" : " brightness(0.35)"}` }} /> : <span className="mx-auto block h-12 w-12 text-2xl leading-[3rem] text-muted-foreground">?</span>}
-                    {met ? p.name : "???"}{got && " ★"}
+                  <li key={name} className="text-center font-mono text-[10px]" title={met ? ABILITIES[SPECIES[name].ability] : undefined}>
+                    {met ? <PixelMon species={name} px={48} dark={!got} /> : <span className="mx-auto block h-12 w-12 text-2xl leading-[3rem] text-muted-foreground">?</span>}
+                    <span className="block truncate">{met ? name : "???"}</span>
                   </li>
                 );
               })}
             </ul>
+          )}
+          {panel === "shop" && (
+            <div className="grid grid-cols-2 gap-2 rounded-lg border border-border p-2 text-xs">
+              <button className="rounded border border-amber-500 py-2 disabled:opacity-40" disabled={sparks < 3} onClick={() => { onSpendSparks(3); save({ ...explore, chips: explore.chips + 2 }); }}>2 sync chips (✦3)</button>
+              <button className="rounded border border-emerald-600 py-2 disabled:opacity-40" disabled={sparks < 2 || tea >= 3} onClick={onBrew}>Warm tea (✦2)</button>
+            </div>
           )}
         </>
       )}

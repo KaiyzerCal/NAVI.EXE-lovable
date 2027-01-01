@@ -1,14 +1,16 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { skinSprite } from "@/components/SkinArt";
 import {
-  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
+  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, arenaRank, arenaPay, arenaTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
   MAX_LEVEL, mineStock, newest, newSave, nodeReady, startFight, syncQuests, upgrade, upgradeCost, winFight, Save,
 } from "@/lib/eraTwo";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import QuestLog from "./QuestLog";
+import MonBattle from "./MonBattle";
+import { Battle, startBattle } from "@/lib/monsters";
+import { skinSprite } from "@/components/SkinArt";
 import { Link } from "react-router-dom";
 import Trophies from "./Trophies";
 import { DecorArt, IslandScenery, PLAZA } from "./Scenery";
@@ -32,6 +34,7 @@ export default function EraTwo() {
   const { urls } = useGameArt(["base.webp", "hero2.webp", "navi2.webp"]);
   const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
+  const [arena, setArena] = useState<Battle | null>(null);
   const [building, setBuilding] = useState<DecorId | "remove" | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [fight, setFight] = useState<Fight | null>(null);
@@ -131,6 +134,27 @@ export default function EraTwo() {
   const story = save.told ? (done ? chapter.done : null) : chapter.intro[Math.min(line, chapter.intro.length - 1)];
   const cost = open ? upgradeCost(save.levels[open]) : null;
 
+  if (arena) {
+    return (
+      <MonBattle
+        start={arena}
+        sound={sound}
+        art={(m, side) => {
+          if (m.species === "NAVI") return urls?.["navi2.webp"] ? <img src={urls["navi2.webp"]} alt="" className="h-24 w-auto" /> : null;
+          const Sprite = skinSprite(m.species);
+          return Sprite ? <Suspense fallback={null}><span className={side === "mine" ? "inline-block -scale-x-100" : "inline-block"}><Sprite size={88} animated /></span></Suspense> : null;
+        }}
+        onEnd={(b) => {
+          setArena(null);
+          if (b.over !== "won") return say("Regroup. Forge something, or finish a real quest, and come back.");
+          update(winArena);
+          play("win");
+          say(`${arenaRank(save.arena)} rank cleared. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -195,6 +219,15 @@ export default function EraTwo() {
       )}
 
       {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
+
+      {!fight && (
+        <button
+          className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100"
+          onClick={() => { const t = arenaTeams(save, level, Math.random()); setArena(startBattle(t.mine, t.theirs, { doubles: true, abilities: true, opening: `${arenaRank(save.arena)} rank. Two step into the ring.` })); }}
+        >
+          ⚔ Arena: rank {save.arena + 1}, {arenaRank(save.arena)}
+        </button>
+      )}
 
       {!fight && (
         <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">

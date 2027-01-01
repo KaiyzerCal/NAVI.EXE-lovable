@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useState } from "react";
 import { skinSprite } from "@/components/SkinArt";
-import { act, canMove, Fight, fightPay, Move } from "@/lib/eraTwo";
+import { act, canMove, Fight, Move } from "@/lib/eraTwo";
 import { sfx } from "./chiptune";
 
-interface Props { start: Fight; partners: string[]; naviArt?: string; sound: boolean; onEnd: (f: Fight) => void }
+interface Props { start: Fight; winLabel: string; partners: string[]; naviArt?: string; sound: boolean; onEnd: (f: Fight) => void }
 
 const title = (k: string) => k[0] + k.slice(1).toLowerCase();
 
@@ -15,7 +15,7 @@ function Bar({ value, max, tone }: { value: number; max: number; tone: string })
   );
 }
 
-export default function FightView({ start, partners, naviArt, sound, onEnd }: Props) {
+export default function FightView({ start, winLabel, partners, naviArt, sound, onEnd }: Props) {
   const [f, setF] = useState(start);
   const [shake, setShake] = useState(0);
   const Rogue = skinSprite(f.rogue);
@@ -51,11 +51,11 @@ export default function FightView({ start, partners, naviArt, sound, onEnd }: Pr
       <p className="min-h-[2.5rem] font-mono text-sm text-cyan-50" aria-live="polite">{f.line}</p>
       {f.over ? (
         <button className="w-full rounded border border-cyan-400 py-2 text-sm text-cyan-100" onClick={() => onEnd(f)}>
-          {f.over === "won" ? `Collect ${fightPay(f.tier)} crystals` : "Back to the island"}
+          {f.over === "won" ? winLabel : "Step back and try again"}
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          {buttons.map(([m, label]) => (
+          {buttons.filter(([m]) => m !== "assist" || partners.length > 0).map(([m, label]) => (
             <button
               key={m}
               disabled={!canMove(f, m, partners)}

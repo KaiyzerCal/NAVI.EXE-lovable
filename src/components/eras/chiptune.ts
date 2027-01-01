@@ -23,14 +23,17 @@ function audio() {
 const ISLAND = [523, 659, 784, 659, 587, 740, 880, 740, 523, 659, 784, 1047, 494, 587, 740, 587];
 const BATTLE = [220, 220, 330, 220, 262, 220, 392, 330, 196, 196, 294, 196, 247, 196, 370, 294];
 
-export function playMusic(track: "island" | "battle") {
+const ROOM = [392, 0, 494, 587, 0, 494, 440, 0, 349, 0, 440, 523, 0, 440, 392, 0];
+
+export function playMusic(track: "island" | "battle" | "room") {
   stopMusic();
   if (!audio()) return;
-  const notes = track === "island" ? ISLAND : BATTLE;
-  const beat = track === "island" ? 0.32 : 0.18;
+  const notes = { island: ISLAND, battle: BATTLE, room: ROOM }[track];
+  const beat = { island: 0.32, battle: 0.18, room: 0.45 }[track];
   const bar = () => {
     const start = ctx!.currentTime + 0.05;
     notes.forEach((f, i) => {
+      if (!f) return;
       tone(f, start + i * beat, beat * 0.9, 0.025, "triangle");
       if (i % 4 === 0) tone(f / 4, start + i * beat, beat * 3.5, 0.04, "sine");
     });

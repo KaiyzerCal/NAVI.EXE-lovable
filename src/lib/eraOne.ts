@@ -1,15 +1,29 @@
 // The era 1 opening, from the Navi roadmap. Pure helpers so they can be tested.
 export type Step = "signal" | "name" | "ask" | "wait" | "stand" | "room";
 
+/** What comes after the opening, in order. */
+export type Chapter = "tap" | "bot" | "promise" | "door" | "done";
+
 export interface EraOneSave {
+  v: 1;
   step: Step;
+  chapter: Chapter;
+  /** Letters of your name the voice has got back. */
+  letters: number;
+  streak: number;
+  /** Day (yyyy-mm-dd) the last daily promise was kept. */
+  lastKept: string;
+  updatedAt: number;
   name: string;
   promise: string;
   /** Times the promise was made smaller. */
   smaller: number;
 }
 
-export const NEW_SAVE: EraOneSave = { step: "signal", name: "", promise: "", smaller: 0 };
+export const NEW_SAVE: EraOneSave = {
+  v: 1, step: "signal", name: "", promise: "", smaller: 0,
+  chapter: "tap", letters: 0, streak: 0, lastKept: "", updatedAt: 0,
+};
 
 /** Positions in the name the voice cannot hold yet: up to three inner letters. */
 export function lostLetters(name: string): number[] {
@@ -41,7 +55,7 @@ export function lineFor(save: EraOneSave): string {
     case "stand":
       return "You said it, and then it was true. Do that again.";
     case "room":
-      return `${heldName(save.name, 1)}... something is tapping on the window.`;
+      return `${heldName(save.name, 1)}... something is tapping on the door.`;
   }
 }
 
@@ -55,4 +69,31 @@ export function loadSave(raw: string | null): EraOneSave {
     /* a broken save starts over */
   }
   return NEW_SAVE;
+}
+
+export const CHAPTERS: Record<Chapter, { todo: string; where: string }> = {
+  tap: { todo: "See what is at the door", where: "Door" },
+  bot: { todo: "Calibrate bot", where: "Computer" },
+  promise: { todo: "Light the lantern", where: "Lantern" },
+  door: { todo: "Open the door", where: "Door" },
+  done: { todo: "Tend the lantern", where: "Lantern" },
+};
+const ORDER: Chapter[] = ["tap", "bot", "promise", "door", "done"];
+
+/** Moves on one chapter; the first three each return a letter of your name. */
+export function advance(save: EraOneSave): EraOneSave {
+  const i = ORDER.indexOf(save.chapter);
+  if (i === ORDER.length - 1) return save;
+  return { ...save, chapter: ORDER[i + 1], letters: Math.min(3, save.letters + (i < 3 ? 1 : 0)) };
+}
+
+export const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** One kept promise a day; missing a day starts the count again, nothing else is lost. */
+export function keepDaily(save: EraOneSave, now: Date): EraOneSave {
+  const today = dayKey(now);
+  if (save.lastKept === today) return save;
+  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  return { ...save, streak: save.lastKept === yesterday ? save.streak + 1 : 1, lastKept: today, promise: "" };
 }

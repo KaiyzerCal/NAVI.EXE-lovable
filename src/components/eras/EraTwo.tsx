@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { skinSprite } from "@/components/SkinArt";
 import {
-  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, finishChapter, harvest,
-  MAX_LEVEL, mineStock, newSave, nodeReady, startFight, syncQuests, upgrade, upgradeCost, winFight,
+  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, fightPay, finishChapter, harvest,
+  MAX_LEVEL, mineStock, newest, newSave, nodeReady, startFight, syncQuests, upgrade, upgradeCost, winFight, Save,
 } from "@/lib/eraTwo";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
@@ -22,10 +22,12 @@ const NODES = [
   { id: "south", x: 45, y: 79 },
 ];
 
+const pick = (a: Save | null, b: Save | null) => newest(a, b, Date.now());
+
 export default function EraTwo() {
   const { user } = useAuth();
   const { urls } = useGameArt(["base.webp", "hero2.webp", "navi2.webp"]);
-  const { save, update, offline } = useEraSave();
+  const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
   const [quests, setQuests] = useState<string[]>([]);
   const [open, setOpen] = useState<BuildingId | null>(null);
@@ -125,7 +127,7 @@ export default function EraTwo() {
       </div>
 
       {fight ? (
-        <FightView start={fight} partners={save.partners} naviArt={urls?.["navi2.webp"]} sound={sound} onEnd={endFight} />
+        <FightView winLabel={`Collect ${fightPay(fight.tier)} crystals`} start={fight} partners={save.partners} naviArt={urls?.["navi2.webp"]} sound={sound} onEnd={endFight} />
       ) : urls ? (
         <>
           <PaintedScene

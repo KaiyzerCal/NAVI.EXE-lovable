@@ -124,7 +124,7 @@ export default function PaintedScene({ background, hero, navi, area, alt, hotspo
   }, []);
 
   return (
-    <div ref={frame} className={`relative overflow-hidden rounded-lg border border-cyan-900 bg-black ${className}`}>
+    <div ref={frame} className={`relative overflow-clip rounded-lg border border-cyan-900 bg-black ${className}`}>
       <div
         ref={world}
         className="absolute left-0 top-0 h-full aspect-video touch-manipulation select-none"

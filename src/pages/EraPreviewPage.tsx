@@ -57,7 +57,7 @@ export default function EraPreviewPage() {
         <h2 className="text-lg font-semibold">{current.name}</h2>
         <p className="text-sm text-muted-foreground">{current.feel}</p>
       </div>
-      {era === 1 && <EraOne />}
+      {era === 1 && <EraOne onIsland={() => setEra(2)} />}
       {era === 2 && <EraTwo />}
       {era <= 2 && <AddGameArt />}
       {era >= 3 && <p className="text-xs text-muted-foreground">Concept only. This era is not playable yet.</p>}

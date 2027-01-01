@@ -54,6 +54,7 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const UpgradePage = lazy(() => import("./pages/UpgradePage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const EraPreviewPage = lazy(() => import("./pages/EraPreviewPage"));
+const EraSlicePage = lazy(() => import("./pages/EraSlicePage"));
 const GamesPage = lazy(() => import("./pages/GamesPage"));
 const GuildPage = lazy(() => import("./pages/GuildPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
@@ -336,6 +337,7 @@ function AppShell() {
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/eras" element={<EraPreviewPage />} />
+          <Route path="/eras/slice" element={<EraSlicePage />} />
           <Route path="/agents" element={<AgentPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />

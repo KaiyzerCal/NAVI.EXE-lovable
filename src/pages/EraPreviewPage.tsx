@@ -70,6 +70,11 @@ export default function EraPreviewPage() {
         </button>
       )}
       {era === 1 && <EraOne onIsland={() => setEra(2)} />}
+      {era === 2 && (
+        <Link to="/eras/slice" className="block rounded border-2 border-amber-400 py-2 text-center text-sm text-amber-100">
+          Try the new island look (sample)
+        </Link>
+      )}
       {era === 2 && <EraTwo />}
       {era <= 2 && <AddGameArt />}
       {era >= 3 && <p className="text-xs text-muted-foreground">Concept only. This era is not playable yet.</p>}

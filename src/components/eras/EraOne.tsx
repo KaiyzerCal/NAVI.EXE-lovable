@@ -5,6 +5,7 @@ import PixelRoom from "./PixelRoom";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import BotGame from "./BotGame";
+import Overworld from "./Overworld";
 import Trophies from "./Trophies";
 import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
@@ -53,6 +54,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [remark, setRemark] = useState("");
   const [whole, setWhole] = useState(false);
   const [boss, setBoss] = useState(false);
+  const [inside, setInside] = useState(false);
   const [wiping, setWiping] = useState(false);
   const { quests, questsLoading } = useAppData();
   const soundRef = useRef(sound);
@@ -98,9 +100,10 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   }, [story]);
 
   useEffect(() => {
+    if (inside) return;
     if (sound) playMusic(fight ? "battle" : "room");
     return stopMusic;
-  }, [sound, !!fight]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sound, !!fight, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!save) return <p className="text-sm text-muted-foreground">Booting…</p>;
 
@@ -159,7 +162,9 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     if (place === "Door" && save.chapter === "tap") return door(false);
     if (place === "Door" && save.chapter === "door") return door(true);
     if (place === "Door" && save.chapter === "done" && save.world.waiting > 0 && !save.world.reset) return roam();
-    if (place === "Computer" && (save.chapter === "bot" || (save.chapter === "done" && save.world.tuned !== today))) return setBot(true);
+    if (place === "Computer" && save.chapter === "bot") return setBot(true);
+    // Once the bot is calibrated, the computer is the way out into the world.
+    if (place === "Computer" && save.chapter !== "tap") return setInside(true);
     setRemark(LOOK[place]);
   };
 
@@ -238,13 +243,27 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
 
   return (
     <div className="space-y-3">
+      {!inside && (
       <div className="rounded border-2 border-cyan-500/80 bg-slate-950/85 font-mono text-xs text-cyan-50">
         <p className="bg-cyan-700/80 px-2 py-0.5 font-bold">TO-DO</p>
         <ul className="grid grid-cols-2 gap-x-2 px-2 py-1">
           {todo.map(([label, ticked]) => <li key={label}>{ticked ? "[x]" : "[ ]"} {label}</li>)}
         </ul>
-      </div>
-      {fight ? (
+      </div>)}
+      {inside ? (
+        <Overworld
+          explore={save.world.explore}
+          sparks={save.world.sparks}
+          tea={save.world.tea}
+          sound={sound}
+          naviArt={urls?.["navi1.webp"]}
+          art={foes}
+          onChange={(explore) => world((w) => ({ ...w, explore }))}
+          onWin={(n) => { world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
+          onTea={() => world(drink)}
+          onExit={() => setInside(false)}
+        />
+      ) : fight ? (
         <FightView
           start={fight}
           partners={[]}
@@ -295,6 +314,11 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           area={{ minX: 20, maxX: 82, minY: 44, maxY: 84 }}
           hotspots={hotspots}
         />
+        {save.chapter !== "tap" && save.chapter !== "bot" && (
+          <button className="w-full rounded border-2 border-cyan-400 py-3 font-mono text-sm text-cyan-100" onClick={() => setInside(true)}>
+            ▶ Dive into the computer
+          </button>
+        )}
         <div className="flex justify-between gap-2 text-xs text-primary">
           <button className="sm:hidden" onClick={() => setWhole((w) => !w)}>{whole ? "Zoom in" : "See the whole room"}</button>
           {hotspots.filter((h) => h.ready).map((h) => (
@@ -312,10 +336,10 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           </div>
         </>
       )}
-      {!fight && !bot && dialog}
+      {!fight && !bot && !inside && dialog}
       {!fight && !bot && inRoom && (
         <>
-          {save.chapter === "done" && !save.world.reset && (
+          {!inside && save.chapter === "done" && !save.world.reset && (
             <div className="rounded-lg border border-fuchsia-500/50 bg-slate-950/90 p-3 font-mono space-y-2">
               <div className="flex justify-between text-xs text-fuchsia-100">
                 <span>STATIC {save.world.static}%</span>
@@ -372,13 +396,13 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
               {save.world.dex.length > 0 && <p className="text-[11px] capitalize text-muted-foreground">Settled: {save.world.dex.join(", ").toLowerCase()}</p>}
             </div>
           )}
-          <QuestLog onFinish={() => play("gain")} />
+          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: { ...w.explore, chips: w.explore.chips + 1 } })); }} />
           {save.chapter === "done" && save.world.reset && (
             <button className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100" onClick={() => world((w) => ({ ...w, reset: false, static: 30, waiting: 1 }))}>
               Return to living in this universe
             </button>
           )}
-          {save.chapter === "done" && <Trophies list={roomTrophies(save.world, save.streak)} />}
+          {!inside && save.chapter === "done" && <Trophies list={roomTrophies(save.world, save.streak)} />}
         </>
       )}
       {wiping && (

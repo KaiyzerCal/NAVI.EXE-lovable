@@ -9,6 +9,7 @@ import {
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import QuestLog from "./QuestLog";
+import { Link } from "react-router-dom";
 import Trophies from "./Trophies";
 import { DecorArt, IslandScenery, PLAZA } from "./Scenery";
 import { useGameArt } from "./art";
@@ -194,6 +195,12 @@ export default function EraTwo() {
       )}
 
       {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
+
+      {!fight && (
+        <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">
+          ▶ Dive from your island into the Oasis
+        </Link>
+      )}
 
       {!fight && (
         <div className="rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3 space-y-2">

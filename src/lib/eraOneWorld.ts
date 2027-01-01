@@ -1,3 +1,4 @@
+import { Explore, NEW_EXPLORE } from "./eraOneMap";
 // Era 1 after the opening: an endless loop fed by real quests, ended only when you call the reset.
 export interface World {
   /** 0 to 100: how much static is in the room. */
@@ -15,11 +16,13 @@ export interface World {
   tea: number;
   /** Day the bot was last tuned for a spark. */
   tuned: string;
+  /** Where you are in the digital world inside the computer. */
+  explore: Explore;
   /** True once the static has reset this universe. */
   reset: boolean;
 }
 
-export const NEW_WORLD: World = { static: 40, sparks: 0, restored: 0, wins: 0, waiting: 1, dex: [], seen: null, lastDay: "", tea: 0, tuned: "", reset: false };
+export const NEW_WORLD: World = { static: 40, sparks: 0, restored: 0, wins: 0, waiting: 1, dex: [], seen: null, lastDay: "", tea: 0, tuned: "", explore: NEW_EXPLORE, reset: false };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 const short = (id: string) => id.slice(0, 8);

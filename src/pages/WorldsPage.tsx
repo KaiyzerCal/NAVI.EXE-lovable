@@ -10,7 +10,7 @@ import CoinPacks from "@/components/shop/CoinPacks";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { useOwner } from "@/hooks/useOwner";
+import { useEraAccess } from "@/hooks/useEraAccess";
 
 interface Place extends Landmark { url: string; built_at: string }
 interface State {
@@ -37,7 +37,7 @@ export default function WorldsPage() {
   const [feed, setFeed] = useState(true);
   const [layers, setLayers] = useState({ numbers: true, glow: true, navi: true });
   const navigate = useNavigate();
-  const owner = useOwner(); // the eras are admin-only for now
+  const owner = useEraAccess().allowed === true; // the admin and era testers
   const asked = useRef<string | null>(null);
 
   const load = useCallback(async () => {

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useEraAccess } from "@/hooks/useEraAccess";
 import PageHeader from "@/components/PageHeader";
 import EraOne from "@/components/eras/EraOne";
 import EraArt from "@/components/eras/EraArt";
@@ -26,25 +26,22 @@ const ART: Record<number, [string, string][]> = {
 
 export default function EraPreviewPage() {
   const { user } = useAuth();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const { admin, allowed } = useEraAccess();
   const [era, setEra] = useState<number>(() => (user && eraMode(user.id)) || 1);
   const [mode, setMode] = useState(() => (user ? eraMode(user.id) : null));
-
-  useEffect(() => {
-    if (!user) return;
-    supabase.rpc("is_admin", { _user_id: user.id }).then(({ data }) => setAllowed(!!data));
-  }, [user]);
 
   if (allowed === null) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
   if (!allowed) return <Navigate to="/" replace />;
 
+  // Eras 3 to 5 are still being prepared: only the admin sees them or any concept art.
+  const shown = admin ? ERAS : ERAS.slice(0, 2);
   const current = ERAS[era - 1];
   return (
     <div className="mx-auto max-w-2xl p-4 space-y-4">
-      <PageHeader title="My World" subtitle="Only you can see the eras for now" />
+      <PageHeader title="My World" subtitle={admin ? "Only you and your testers can play the eras" : "You are testing the new eras"} />
       <Link to="/worlds" className="inline-block text-xs font-mono text-muted-foreground underline">Back to worlds</Link>
-      <div className="grid grid-cols-5 gap-1" role="tablist">
-        {ERAS.map((e) => (
+      <div className={`grid gap-1 ${admin ? "grid-cols-5" : "grid-cols-2"}`} role="tablist">
+        {shown.map((e) => (
           <button
             key={e.n}
             role="tab"
@@ -71,9 +68,9 @@ export default function EraPreviewPage() {
       )}
       {era === 1 && <EraOne onIsland={() => setEra(2)} />}
       {era === 2 && <EraTwo />}
-      {era <= 2 && <AddGameArt />}
+      {admin && era <= 2 && <AddGameArt />}
       {era >= 3 && <p className="text-xs text-muted-foreground">Concept only. This era is not playable yet.</p>}
-      {ART[era].map(([slot, label]) => <EraArt key={slot} slot={slot} label={label} />)}
+      {admin && ART[era].map(([slot, label]) => <EraArt key={slot} slot={slot} label={label} />)}
     </div>
   );
 }

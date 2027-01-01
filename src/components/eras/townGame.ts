@@ -5,6 +5,7 @@ import { ageOf, Building, GRID, hallLevel, onLand, residents, size, Town } from 
 import { findPath, Spot } from "@/lib/walk";
 import { BuildingArt, iso, TH, TW } from "./TownArt";
 import { drawCritter, drawPerson, FRAMES, Pose, SIZE } from "./sprites";
+import { drawPlant, Plant, PLANT } from "./scenery";
 
 /** The island, run by a 2D game engine: camera, walking, building and raids. */
 
@@ -22,6 +23,10 @@ const GRASS = [[0x5b8c4a, 0x639650], [0x5fa052, 0x68ab59], [0x5aa86a, 0x62b473],
 const SHIRTS = ["#f43f5e", "#38bdf8", "#fbbf24", "#a78bfa", "#34d399", "#fb923c"];
 const HAIR = ["#5a3420", "#1f2937", "#d97706", "#b91c1c", "#f1c453", "#6d28d9"];
 const ART = { x: -64, y: -130, w: 128, h: 170 };
+/** Buildings are drawn a little larger than their tile, so the town feels full. */
+const BIG = 1.18 / 3;
+/** Rings of wild shore around the land you can build on. */
+const WILD = 3;
 const HERO = { hair: "#5a3420", shirt: "#2e86de" };
 
 const artKey = (b: Building, age: number) => `b-${b.kind}-${b.level}-${age}-${b.ready ? 1 : 0}-${b.broken ? 1 : 0}`;
@@ -39,6 +44,8 @@ export class TownScene extends Phaser.Scene {
   private hooks: TownHooks;
   private ground!: Phaser.GameObjects.Graphics;
   private marks!: Phaser.GameObjects.Graphics;
+  private plants: Phaser.GameObjects.Image[] = [];
+  private glow!: Phaser.GameObjects.Ellipse;
   private buildings = new Map<number, Phaser.GameObjects.Image>();
   private seen = new Map<number, string>();
   private hero!: Actor;
@@ -142,13 +149,21 @@ export class TownScene extends Phaser.Scene {
     this.ground = this.add.graphics().setDepth(-2000);
     this.marks = this.add.graphics().setDepth(-1000);
 
+    for (const kind of ["oak", "pine", "bloom", "bush", "rock", "crystal"] as Plant[]) {
+      if (this.textures.exists(kind)) continue;
+      const tex = this.textures.createCanvas(kind, PLANT.w, PLANT.h)!;
+      drawPlant(tex.getContext(), kind);
+      tex.refresh();
+    }
+    this.glow = this.add.ellipse(0, 0, 30, 14, 0x67e8f9, 0.35).setStrokeStyle(2, 0x67e8f9, 0.9);
+    this.tweens.add({ targets: this.glow, scale: 1.25, alpha: 0.5, duration: 900, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     const start = this.nearest([GRID / 2 + 1, GRID / 2 + 1]);
-    this.hero = this.actor("hero", start, "you", 0.46);
+    this.hero = this.actor("hero", start, "you", 0.62);
     const heroAt = iso(...start);
     this.navi = { x: heroAt.sx - 30, y: heroAt.sy };
 
     const cam = this.cameras.main;
-    cam.setZoom(Math.max(0.9, this.scale.width / 420));
+    cam.setZoom(Phaser.Math.Clamp(this.scale.width / 250, 1.35, 2.2));
     cam.centerOn(heroAt.sx, heroAt.sy - 30);
 
     this.input.addPointer(1);
@@ -180,7 +195,7 @@ export class TownScene extends Phaser.Scene {
 
   zoomBy(f: number) {
     const cam = this.cameras.main;
-    cam.setZoom(Phaser.Math.Clamp(cam.zoom * f, 0.5, 2.8));
+    cam.setZoom(Phaser.Math.Clamp(cam.zoom * f, 0.6, 3));
   }
 
   private nearest(spot: Spot): Spot {
@@ -229,30 +244,63 @@ export class TownScene extends Phaser.Scene {
   private drawGround() {
     const hall = this.hall();
     const age = ageOf(hall);
-    const roads = this.state.town.built.filter((b) => b.kind === "road").length;
-    const land = `${hall}-${age}-${roads}-${this.state.town.built.length}`;
+    const taken = this.state.town.built.map((q) => `${q.kind}${q.x},${q.y}`).join();
+    const land = `${hall}-${taken}`;
     if (land === this.land) return;
     this.land = land;
     const g = this.ground.clear();
+    this.plants.forEach((p) => p.destroy());
+    this.plants = [];
+
     const tiles: Spot[] = [];
     for (let x = 0; x < GRID; x++) for (let y = 0; y < GRID; y++) if (onLand(hall, x, y)) tiles.push([x, y]);
     const lo = tiles[0][0];
     const n = Math.round(Math.sqrt(tiles.length));
+    const from = lo - WILD, to = lo + n + WILD;
+    // The same tile always grows the same thing.
+    const roll = (x: number, y: number) => Math.abs(Math.floor(Math.sin(x * 91.7 + y * 47.3) * 43758.5)) % 100;
     const corner = (x: number, y: number) => { const p = iso(x, y); return new Phaser.Math.Vector2(p.sx, p.sy - TH); };
-    const [west, south, east] = [corner(lo, lo + n), corner(lo + n, lo + n), corner(lo + n, lo)];
-    const below = (p: Phaser.Math.Vector2) => new Phaser.Math.Vector2(p.x, p.y + 40);
-    for (const [face, color] of [[[west, south, below(south), below(west)], 0xa8693c], [[south, east, below(east), below(south)], 0x87502c]] as const) {
-      g.fillStyle(color).fillPoints([...face], true).lineStyle(2.5, 0x3a2416).strokePoints([...face], true, true);
+    const [north, west, south, east] = [corner(from, from), corner(from, to), corner(to, to), corner(to, from)];
+    const down = (p: Phaser.Math.Vector2, by: number) => new Phaser.Math.Vector2(p.x, p.y + by);
+
+    // Foam on the water, then a cliff in two layers of earth.
+    g.lineStyle(14, 0xe0f7ff, 0.28).strokePoints([down(north, -14), down(west, 58), down(south, 74), down(east, 58)], true, true);
+    for (const [a, b, top, deep] of [[west, south, 0xb5733f, 0x7a4a2c], [south, east, 0x96592f, 0x633b22]] as const) {
+      for (const [color, from2, to2] of [[top, 0, 24], [deep, 24, 54]] as const) {
+        const face = [down(a, from2), down(b, from2), down(b, to2), down(a, to2)];
+        g.fillStyle(color).fillPoints(face, true).lineStyle(2.5, 0x3a2416).strokePoints(face, true, true);
+      }
     }
-    for (const [x, y] of tiles) {
+
+    const shade = (hex: number, by: number) => Phaser.Display.Color.ValueToColor(hex).lighten(by).color;
+    const path = new Set(this.state.town.built.filter((q) => q.kind === "road").map((q) => `${q.x},${q.y}`));
+    for (let x = from; x < to; x++) for (let y = from; y < to; y++) {
       const p = iso(x, y);
-      g.fillStyle(GRASS[age][(x + y) % 2]).fillPoints([{ x: p.sx - TW, y: p.sy }, { x: p.sx, y: p.sy + TH }, { x: p.sx + TW, y: p.sy }, { x: p.sx, y: p.sy - TH }] as Phaser.Math.Vector2[], true);
-      if ((x * 7 + y * 13) % 5 !== 0 || !this.free(x, y)) continue;
-      const dx = p.sx + ((x * 11) % 17) - 8;
-      const k = (x * 3 + y) % 3;
-      if (k === 0) g.fillStyle(0x8fd66a).fillTriangle(dx - 7, p.sy + 3, dx - 4, p.sy - 7, dx - 1, p.sy + 3).fillTriangle(dx - 2, p.sy + 3, dx + 2, p.sy - 10, dx + 6, p.sy + 3);
-      else if (k === 1) g.fillStyle(0xff8ac0).fillCircle(dx - 3, p.sy, 2.6).fillStyle(0xffffff).fillCircle(dx + 4, p.sy + 3, 2.2).fillStyle(0xffd23f).fillCircle(dx - 3, p.sy, 1);
-      else g.fillStyle(0xb9c2cc).fillEllipse(dx, p.sy + 1, 11, 7);
+      const mine = onLand(hall, x, y);
+      const rim = x === from || y === from || x === to - 1 || y === to - 1;
+      const r = roll(x, y);
+      const base = rim ? 0xe8d29a : mine ? GRASS[age][(x + y) % 2] : shade(GRASS[age][0], -9);
+      g.fillStyle(shade(base, (r % 7) - 3)).fillPoints([{ x: p.sx - TW, y: p.sy }, { x: p.sx, y: p.sy + TH }, { x: p.sx + TW, y: p.sy }, { x: p.sx, y: p.sy - TH }] as Phaser.Math.Vector2[], true);
+      if (path.has(`${x},${y}`)) continue;
+      // Blades, flowers and pebbles.
+      for (let i = 0; i < 3; i++) {
+        const dx = p.sx + ((r * (i + 3) * 7) % 36) - 18, dy = p.sy + ((r * (i + 5) * 3) % 14) - 7;
+        g.fillStyle(rim ? 0xc9b077 : shade(base, i === 1 ? 12 : -10)).fillTriangle(dx - 3, dy + 2, dx, dy - 5, dx + 3, dy + 2);
+      }
+      if (mine && r % 9 === 0 && this.free(x, y)) g.fillStyle(r % 2 ? 0xff8ac0 : 0xffffff).fillCircle(p.sx + 6, p.sy, 2.4).fillCircle(p.sx - 7, p.sy + 4, 1.8).fillStyle(0xffd23f).fillCircle(p.sx + 6, p.sy, 1);
+
+      // Forest on the wild shore; only a few small things where you build.
+      let plant: Plant | null = null;
+      if (!mine && !rim) plant = r < 26 ? "oak" : r < 46 ? "pine" : r < 54 ? "bloom" : r < 66 ? "bush" : r < 72 ? "rock" : r < 74 ? "crystal" : null;
+      else if (rim) plant = r < 7 ? "rock" : null;
+      else if (this.free(x, y)) plant = r > 95 ? "bush" : r > 92 ? "rock" : null;
+      if (!plant) continue;
+      // The near edges stay low so they never hide your town.
+      const near = x + y > lo * 2 + n * 1.5;
+      if (near && !mine && (plant === "oak" || plant === "pine" || plant === "bloom")) plant = "bush";
+      const img = this.add.image(p.sx, p.sy + 4, plant).setOrigin(0.5, 118 / PLANT.h).setScale((mine ? 0.34 : 0.6) * (0.85 + (r % 30) / 100)).setDepth(p.sy);
+      this.plants.push(img);
+      if (plant === "oak" || plant === "pine" || plant === "bloom") this.tweens.add({ targets: img, angle: { from: -1.4, to: 1.4 }, duration: 1900 + r * 12, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     }
   }
 
@@ -319,10 +367,10 @@ export class TownScene extends Phaser.Scene {
       const target = img;
       this.art(b, age, (ready) => {
         if (!target.active || this.seen.get(b.id) !== ready) return;
-        target.setTexture(ready).setAlpha(1).setScale(1 / 3);
+        target.setTexture(ready).setAlpha(1).setScale(BIG);
         if (first) return;
         // New or levelled up: your character hammers, dust flies, it drops into place.
-        this.tweens.add({ targets: target, scaleY: { from: 0.05, to: 1 / 3 }, duration: 550, ease: "Back.out" });
+        this.tweens.add({ targets: target, scaleY: { from: 0.05, to: BIG }, duration: 550, ease: "Back.out" });
         if (b.kind === "road") return;
         this.burst(p.sx, p.sy, 0xfde68a, 26);
         this.cameras.main.shake(160, 0.004);
@@ -333,7 +381,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private people() {
-    const want = [...this.state.partners.slice(0, 4), ...Array<string | null>(Math.min(14, 2 + residents(this.state.town))).fill(null)];
+    const want = [...this.state.partners.slice(0, 4), ...Array<string | null>(Math.min(8, 2 + residents(this.state.town))).fill(null)];
     const now = this.others.map((o) => o.who);
     if (want.join() === now.join()) return;
     this.others.forEach((o) => { o.tween?.stop(); o.sprite.destroy(); });
@@ -344,7 +392,7 @@ export class TownScene extends Phaser.Scene {
       const key = who
         ? this.sheet(`pal-${i % SHIRTS.length}`, (c, pose, f) => drawCritter(c, pose, f, SHIRTS[i % SHIRTS.length], false))
         : this.sheet(`folk-${i % SHIRTS.length}`, (c, pose, f) => drawPerson(c, pose, f, HAIR[i % HAIR.length], SHIRTS[i % SHIRTS.length]));
-      return this.actor(key, at, who, who ? 0.32 : 0.38);
+      return this.actor(key, at, who, who ? 0.4 : 0.46);
     });
   }
 
@@ -375,7 +423,7 @@ export class TownScene extends Phaser.Scene {
     this.hero.sprite.setPosition(home.sx, home.sy).play("hero-idle");
     for (let i = 0; i < 7; i++) {
       const side = i % 2 ? 1 : -1;
-      const r = this.add.sprite(home.sx + side * (190 + i * 16), home.sy - 90 + i * 28, key, "idle0").setOrigin(0.5, 104 / SIZE.h).setScale(0.42).setFlipX(side > 0);
+      const r = this.add.sprite(home.sx + side * (190 + i * 16), home.sy - 90 + i * 28, key, "idle0").setOrigin(0.5, 104 / SIZE.h).setScale(0.52).setFlipX(side > 0);
       r.play(`${key}-walk`);
       this.tweens.add({ targets: r, x: home.sx + side * (34 + i * 7), y: home.sy - 18 + (i % 3) * 16, duration: 1500 + i * 90, onUpdate: () => r.setDepth(r.y), onComplete: () => { if (r.active) r.play(`${key}-hurt`); } });
       this.rogues.push(r);
@@ -414,6 +462,7 @@ export class TownScene extends Phaser.Scene {
     const k = Math.min(1, dt / 220);
     this.navi.x += (behind - this.navi.x) * k;
     this.navi.y += (hero.y - this.navi.y) * k;
+    this.glow.setPosition(this.navi.x, this.navi.y).setDepth(this.navi.y - 1);
     const cam = this.cameras.main;
     if (this.following) {
       cam.scrollX += (hero.x - cam.width / 2 - cam.scrollX) * Math.min(1, dt / 350);

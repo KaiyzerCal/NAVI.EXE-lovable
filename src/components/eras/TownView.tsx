@@ -13,9 +13,11 @@ interface Props {
   onBuilding: (b: Building) => void;
   onTalk: (who: string | null) => void;
   navi: React.ReactNode;
+  /** Fill the whole play screen instead of sitting in the page. */
+  fill?: boolean;
 }
 
-export default function TownView({ town, partners, placing, selected, raiding, onTile, onBuilding, onTalk, navi }: Props) {
+export default function TownView({ town, partners, placing, selected, raiding, onTile, onBuilding, onTalk, navi, fill = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const pet = useRef<HTMLDivElement>(null);
   const scene = useRef<TownScene | null>(null);
@@ -37,7 +39,7 @@ export default function TownView({ town, partners, placing, selected, raiding, o
         building: (b) => hooks.current.onBuilding(b),
         talk: (who) => hooks.current.onTalk(who === "you" ? null : who),
         navi: (x, y, scale, facing) => {
-          if (pet.current) pet.current.style.transform = `translate(${x}px, ${y}px) scale(${(scale * facing) / 1.2}, ${scale / 1.2})`;
+          if (pet.current) pet.current.style.transform = `translate(${x}px, ${y}px) scale(${(scale * facing) / 1.35}, ${scale / 1.35})`;
         },
         ready: () => setStatus("ready"),
       });
@@ -59,8 +61,8 @@ export default function TownView({ town, partners, placing, selected, raiding, o
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border-2 border-cyan-600/60 bg-gradient-to-b from-sky-500 via-sky-700 to-indigo-950">
-      <div ref={box} className="h-[62vh] min-h-[340px] touch-none" aria-label="Your town" data-status={status} />
+    <div className={`overflow-hidden bg-gradient-to-b from-sky-500 via-sky-700 to-indigo-950 ${fill ? "absolute inset-0" : "relative rounded-xl border-2 border-cyan-600/60"}`}>
+      <div ref={box} className={`touch-none ${fill ? "h-full w-full" : "h-[62vh] min-h-[340px]"}`} aria-label="Your town" data-status={status} />
       <div ref={pet} className="pointer-events-none absolute left-0 top-0 h-0 w-0" style={{ visibility: status === "ready" ? "visible" : "hidden" }}>
         <div className="absolute -left-12 -top-24 h-24 w-24">
           <div className="fx-bob flex h-full w-full items-end justify-center">{navi}</div>
@@ -74,11 +76,11 @@ export default function TownView({ town, partners, placing, selected, raiding, o
         ))}
         {open.map(([x, y]) => <li key={`${x},${y}`}><button data-tile={`${x},${y}`} onClick={() => onTile(x, y)}>Tile {x}, {y}</button></li>)}
       </ul>
-      <div className="absolute right-2 top-2 flex flex-col gap-1">
+      <div className={`absolute right-2 flex flex-col gap-1 ${fill ? "top-28" : "top-2"}`}>
         <button className="h-8 w-8 rounded bg-slate-950/80 text-lg text-cyan-100" aria-label="Zoom in" onClick={() => scene.current?.zoomBy(1.2)}>+</button>
         <button className="h-8 w-8 rounded bg-slate-950/80 text-lg text-cyan-100" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(0.83)}>−</button>
       </div>
-      <p className="pointer-events-none absolute bottom-1 left-2 font-mono text-[10px] text-white/80">Tap to walk · drag to look · pinch to zoom</p>
+      {!fill && <p className="pointer-events-none absolute bottom-1 left-2 font-mono text-[10px] text-white/80">Tap to walk · drag to look · pinch to zoom</p>}
     </div>
   );
 }

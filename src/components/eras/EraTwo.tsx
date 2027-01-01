@@ -37,6 +37,8 @@ export default function EraTwo() {
   const [arena, setArena] = useState<Field | null>(null);
   const [zone, setZone] = useState<string | null>(null);
   const [levelled, setLevelled] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [sheet, setSheet] = useState<"build" | "adventure" | "quests" | "navi" | null>(null);
   const wasLevel = useRef(0);
   const [gate, setGate] = useState<{ field: Field; tier: number } | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
@@ -83,6 +85,12 @@ export default function EraTwo() {
     if (sound && !zone) playMusic(gate || arena ? "battle" : "island");
     return stopMusic;
   }, [sound, !!gate, !!arena, !!zone]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(""), 5000);
+    return () => window.clearTimeout(t);
+  }, [note]);
 
   // A burst of light when your Navi grows.
   useEffect(() => {
@@ -164,8 +172,20 @@ export default function EraTwo() {
   const art = urls?.["navi2.webp"];
   const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={46} back={side === "mine"} />;
 
+  const stage = (screen: React.ReactNode, island = false) => (
+    <div className="fixed inset-0 z-[60] !m-0 overflow-y-auto bg-slate-950">
+      {/* Battles are fought on your island, which stays in view behind the board. */}
+      {island && (
+        <div className="pointer-events-none fixed inset-0 opacity-60" aria-hidden="true">
+          <TownView town={town} partners={[]} placing={false} selected={null} raiding={false} onTile={() => {}} onBuilding={() => {}} onTalk={() => {}} navi={null} fill />
+        </div>
+      )}
+      <div className="relative mx-auto max-w-md p-3">{screen}</div>
+    </div>
+  );
+
   if (zone) {
-    return (
+    return stage(
       <Wilds
         zoneId={zone}
         level={navi.level}
@@ -180,12 +200,12 @@ export default function EraTwo() {
           update((s) => ({ ...s, crystals: s.crystals + r.crystals, wins: s.wins + (r.boss ? 1 : 0) }));
           say(`Back from ${z.name}: ◆${r.crystals}, ${r.xp} xp, ${r.kills} beaten.${fresh ? ` Your Navi can now wear ${z.boss.skin}.` : ""}`);
         }}
-      />
+      />,
     );
   }
 
   if (gate) {
-    return (
+    return stage(
       <Tactics
         start={gate.field}
         sound={sound}
@@ -200,13 +220,14 @@ export default function EraTwo() {
           play("win");
           say(`◆${fightPay(gate.tier, save)} crystals.${fresh ? ` Your Navi can now wear ${rogue}.` : ""}`);
         }}
-      />
+      />,
+      true,
     );
   }
 
   if (arena) {
     const rival = arenaRival(save.arena);
-    return (
+    return stage(
       <Tactics
         start={arena}
         sound={sound}
@@ -224,37 +245,62 @@ export default function EraTwo() {
           play("win");
           say(`You beat ${rival.who} and ${rival.navi}. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
         }}
-      />
+      />,
+      true,
     );
   }
 
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-        <span className="rounded-full border border-cyan-500/70 bg-slate-950 px-3 py-1 font-bold text-cyan-100">LV. {level}</span>
-        <span className="rounded-full border border-border bg-slate-950 px-3 py-1 text-cyan-100">◆ {save.crystals} crystals</span>
-        <span className="rounded-full border border-amber-500/60 bg-slate-950 px-3 py-1 text-amber-100">✧ {save.essence} essence</span>
-        <button className="ml-auto text-muted-foreground" aria-pressed={sound} onClick={() => setSound((s) => !s)}>
-          Music {sound ? "on" : "off"}
+  if (!playing) {
+    return (
+      <div className="space-y-2">
+        <button className="w-full rounded-xl border-b-4 border-amber-800 bg-amber-400 py-6 text-lg font-bold text-slate-950" onClick={() => setPlaying(true)}>
+          ▶ Play Era 2
         </button>
+        <p className="text-center text-xs text-muted-foreground">{offline ? "Saved on this device only." : "Progress saved."}</p>
       </div>
+    );
+  }
 
-      <div className="rounded-lg border-2 border-cyan-700/70 bg-slate-950/90 p-3 space-y-1">
-        <div className="flex justify-between gap-2 font-mono text-xs text-cyan-100">
-          <b>CH. {save.chapter + 1} · {chapter.title}</b>
-          <span>{have}/{need}</span>
+  const open = (name: NonNullable<typeof sheet>) => { setSheet((now) => (now === name ? null : name)); setSelected(null); setPlacing(null); setMoving(false); };
+  const panel = chosen && !moving ? "building" : sheet;
+  const tab = "flex flex-1 flex-col items-center rounded-xl border-b-4 py-1 text-[10px] font-bold";
+
+  return (
+    <div className="fixed inset-0 z-[60] !m-0 overflow-hidden bg-sky-700">
+      <TownView
+        town={town}
+        partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
+        placing={!!placing || moving}
+        selected={selected}
+        raiding={raid === "running"}
+        onTile={onTile}
+        onBuilding={(x) => { if (!moving) { setSelected(x.id); setPlacing(null); setNote(""); setSheet(null); } }}
+        onTalk={talk}
+        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={52} /></button>}
+        fill
+      />
+      {levelled > 0 && (
+        <div key={levelled} className="toon-level pointer-events-none fixed inset-x-0 top-1/3 z-[70] text-center text-3xl font-black text-amber-300" style={{ textShadow: "0 0 8px #000, 0 3px 0 #7c2d12" }} onAnimationEnd={() => setLevelled(0)} role="status">
+          LEVEL UP! Lv{levelled}
         </div>
-        <p className="text-sm">{chapter.goal}</p>
-      </div>
+      )}
 
-      <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-cyan-100/90">
-        <span>{Town.AGES[Town.ageOf(hall)]} age · Hall {hall}</span>
-        <span>👥 {Town.residents(town)} · ☺ {Town.happiness(town)}%</span>
-        <span>🔨 {Town.builders(town) - Town.busy(town)}/{Town.builders(town)} free</span>
-        <span>◆ {Town.income(town, helpers(save))}/hr</span>
-        {town.cycle > 0 && <span className="text-fuchsia-200">Cycle {town.cycle + 1}</span>}
-      </div>
-
+      {/* Top of the screen: what you have and what you are doing. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 space-y-1 p-2" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+        <div className="flex items-center gap-1 font-mono text-xs">
+          <button className="pointer-events-auto rounded-full border border-border bg-slate-950/90 px-3 py-1 text-cyan-100" aria-label="Leave the island" onClick={() => setPlaying(false)}>✕</button>
+          <span className="rounded-full border border-cyan-500/70 bg-slate-950/90 px-2 py-1 font-bold text-cyan-100">LV. {level}</span>
+          <span className="rounded-full border border-border bg-slate-950/90 px-2 py-1 text-cyan-100">◆ {save.crystals}</span>
+          <span className="rounded-full border border-amber-500/60 bg-slate-950/90 px-2 py-1 text-amber-100">✧ {save.essence}</span>
+          <button className="pointer-events-auto ml-auto rounded-full border border-border bg-slate-950/90 px-2 py-1 text-cyan-100" aria-pressed={sound} onClick={() => setSound((s) => !s)}>
+            {sound ? "♪ on" : "♪ off"}
+          </button>
+        </div>
+        <button className="pointer-events-auto flex w-full justify-between gap-2 rounded-lg border border-cyan-700/70 bg-slate-950/85 px-2 py-1 text-left font-mono text-[11px] text-cyan-100" onClick={() => open("quests")}>
+          <b className="truncate">CH. {save.chapter + 1} · {chapter.goal}</b>
+          <span>{have}/{need}</span>
+        </button>
+        <div className="pointer-events-auto">
       {now >= town.raidAt && !raid && (
         <div className="flex items-center gap-2 rounded-lg border-2 border-fuchsia-500 bg-fuchsia-950/60 p-2 text-xs text-fuchsia-100">
           <span className="flex-1">⚠ The Static is at the shore. Raid {Town.raidPower(town)} against your defence {Town.defense(town, navi.level, save.partners.length)}.</span>
@@ -270,54 +316,21 @@ export default function EraTwo() {
           <button className="mt-1 text-xs text-primary" onClick={() => setRaid(null)}>Close</button>
         </div>
       )}
-
-      {levelled > 0 && (
-        <div key={levelled} className="toon-level pointer-events-none fixed inset-x-0 top-1/3 z-[70] text-center text-3xl font-black text-amber-300" style={{ textShadow: "0 0 8px #000, 0 3px 0 #7c2d12" }} onAnimationEnd={() => setLevelled(0)} role="status">
-          LEVEL UP! Lv{levelled}
-        </div>
-      )}
-
-      <TownView
-        town={town}
-        partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
-        placing={!!placing || moving}
-        selected={selected}
-        raiding={raid === "running"}
-        onTile={onTile}
-        onBuilding={(x) => { if (!moving) { setSelected(x.id); setPlacing(null); setNote(""); } }}
-        onTalk={talk}
-        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={52} /></button>}
-      />
-
-      <div className="rounded-xl border-2 border-amber-700 bg-amber-950/40 p-2">
-        <b className="font-mono text-xs text-amber-100">ADVENTURE: RUN, JUMP AND FIGHT</b>
-        <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
-          {ZONES.map((z) => (
-            <button key={z.id} disabled={hall < z.hall} onClick={() => { setNote(""); setZone(z.id); }}
-              className="w-28 shrink-0 rounded-lg border-2 border-amber-900 p-2 text-left text-[11px] font-bold text-slate-900 disabled:opacity-40"
-              style={{ background: `linear-gradient(${z.sky[0]}, ${z.sky[1]} 70%, ${z.ground[0]} 70%)` }}>
-              <span className="block rounded bg-white/80 px-1">{z.name}</span>
-              <span className="mt-4 block rounded bg-white/70 px-1 font-normal">{hall < z.hall ? `Hall ${z.hall}` : z.boss.name}</span>
-            </button>
-          ))}
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <button className="flex-1 rounded border border-cyan-500 py-2 text-sm text-cyan-100" onClick={gather}>
-          Gather ◆ {Town.waiting(town, now, helpers(save))}
-        </button>
-        {now < town.raidAt && <span className="self-center text-[11px] text-muted-foreground">Next raid in {Math.ceil((town.raidAt - now) / 60000)}m</span>}
-      </div>
-      {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
+      {/* Bottom of the screen: messages, the panel you opened, and the buttons. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[72%] flex-col justify-end gap-1 p-2" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+      {note && <p className="pointer-events-none self-center rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs text-cyan-100" aria-live="polite">{note}</p>}
       {(placing || moving) && (
-        <div className="flex justify-between rounded border border-amber-400 p-2 text-xs text-amber-100">
+        <div className="flex justify-between pointer-events-auto rounded-lg border border-amber-400 bg-slate-950/95 p-2 text-xs text-amber-100">
           <span>{moving ? "Tap a free tile to move it there." : `Tap a glowing tile to build: ${Town.DEFS[placing!].name}.`}</span>
           <button className="underline" onClick={() => { setPlacing(null); setMoving(false); }}>Done</button>
         </div>
       )}
-      {story && (
-        <div className="rounded-lg border-2 border-cyan-400/80 bg-slate-950/90 p-3 font-mono shadow-[0_0_14px_rgba(34,211,238,0.35)] space-y-2">
+        {!panel && !placing && !moving && (
+      story && (
+        <div className="pointer-events-auto rounded-lg border-2 border-cyan-400/80 bg-slate-950/90 p-3 font-mono shadow-[0_0_14px_rgba(34,211,238,0.35)] space-y-2">
           <p className="text-sm leading-relaxed text-cyan-50" aria-live="polite">{story}</p>
           <button
             className="rounded border border-cyan-700 px-3 py-1 text-sm text-cyan-100"
@@ -331,24 +344,12 @@ export default function EraTwo() {
             {save.told ? `Claim ◆${chapter.reward.crystals}${chapter.reward.essence ? ` ✧${chapter.reward.essence}` : ""}` : "Next ▼"}
           </button>
         </div>
-      )}
-
-
-      {(
-        <button
-          className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100"
-          onClick={() => { const t = arenaTeams(save, navi, level); const r = arenaRival(save.arena); setArena(startField(t.mine, t.theirs, `${r.who} and ${r.navi} step into the ${arenaRank(save.arena)} ring.`)); }}
-        >
-          ⚔ Arena: you and your Navi vs {arenaRival(save.arena).who} and {arenaRival(save.arena).navi}
-        </button>
-      )}
-
-      {(
-        <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">
-          ▶ Dive from your island into the Oasis
-        </Link>
-      )}
-
+      )
+        )}
+        {panel && (
+          <div className="pointer-events-auto mx-auto w-full max-w-md space-y-2 overflow-y-auto rounded-2xl border-2 border-cyan-600 bg-slate-950/95 p-2">
+            {panel !== "building" && <button className="ml-auto block text-xs text-muted-foreground" onClick={() => setSheet(null)}>Close ✕</button>}
+            {panel === "building" && (<>
       {chosen && (
         <div className="space-y-2 rounded-lg border border-cyan-500/70 bg-slate-950 p-3">
           <div className="flex items-start gap-3">
@@ -442,7 +443,16 @@ export default function EraTwo() {
           </div>
         </div>
       )}
-
+            </>)}
+            {panel === "build" && (<>
+      <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-cyan-100/90">
+        <span>{Town.AGES[Town.ageOf(hall)]} age · Hall {hall}</span>
+        <span>👥 {Town.residents(town)} · ☺ {Town.happiness(town)}%</span>
+        <span>🔨 {Town.builders(town) - Town.busy(town)}/{Town.builders(town)} free</span>
+        <span>◆ {Town.income(town, helpers(save))}/hr</span>
+        {now < town.raidAt && <span>Next raid in {Math.ceil((town.raidAt - now) / 60000)}m</span>}
+        {town.cycle > 0 && <span className="text-fuchsia-200">Cycle {town.cycle + 1}</span>}
+      </div>
       <div className="space-y-2 rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3">
         <b className="font-mono text-xs text-cyan-100">BUILD</b>
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -452,7 +462,7 @@ export default function EraTwo() {
             const full = !locked && Town.owned(town, k) >= d.count(hall);
             const c = Town.cost(k, 1);
             return (
-              <button key={k} aria-pressed={placing === k} disabled={locked || full} onClick={() => { setPlacing(k); setSelected(null); setMoving(false); say(d.about); }}
+              <button key={k} aria-pressed={placing === k} disabled={locked || full} onClick={() => { setPlacing(k); setSelected(null); setMoving(false); setSheet(null); say(d.about); }}
                 className={`w-24 shrink-0 rounded border p-1 text-[10px] disabled:opacity-40 ${placing === k ? "border-amber-400" : "border-border"}`}>
                 <svg viewBox="-40 -60 80 78" className="mx-auto h-12 w-12"><BuildingArt b={{ kind: k, level: 1 }} age={Town.ageOf(hall)} /></svg>
                 <b className="block truncate">{d.name}</b>
@@ -462,19 +472,50 @@ export default function EraTwo() {
           })}
         </div>
       </div>
-
       {Town.canEndEra(town) && (
         <button className="w-full animate-pulse rounded border-2 border-fuchsia-400 py-3 text-sm text-fuchsia-100"
           onClick={() => { if (!window.confirm("Let the Static reset this island? Your Navi, skins, partners and gear stay. The town starts over, stronger.")) return; update((s) => inTown(s, (w, t) => [{ ...w, crystals: 60, essence: 90 }, Town.staticReset(t, Date.now())])); setSelected(null); say("The island falls into static... and rises again. Your Navi remembers all of it."); }}>
           The Static is gathering. End this cycle
         </button>
       )}
-
+            </>)}
+            {panel === "adventure" && (<>
+      <div className="rounded-xl border-2 border-amber-700 bg-amber-950/40 p-2">
+        <b className="font-mono text-xs text-amber-100">ADVENTURE: RUN, JUMP AND FIGHT</b>
+        <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
+          {ZONES.map((z) => (
+            <button key={z.id} disabled={hall < z.hall} onClick={() => { setNote(""); setZone(z.id); }}
+              className="w-28 shrink-0 rounded-lg border-2 border-amber-900 p-2 text-left text-[11px] font-bold text-slate-900 disabled:opacity-40"
+              style={{ background: `linear-gradient(${z.sky[0]}, ${z.sky[1]} 70%, ${z.ground[0]} 70%)` }}>
+              <span className="block rounded bg-white/80 px-1">{z.name}</span>
+              <span className="mt-4 block rounded bg-white/70 px-1 font-normal">{hall < z.hall ? `Hall ${z.hall}` : z.boss.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {(
+        <button
+          className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100"
+          onClick={() => { const t = arenaTeams(save, navi, level); const r = arenaRival(save.arena); setArena(startField(t.mine, t.theirs, `${r.who} and ${r.navi} step into the ${arenaRank(save.arena)} ring.`)); }}
+        >
+          ⚔ Arena: you and your Navi vs {arenaRival(save.arena).who} and {arenaRival(save.arena).navi}
+        </button>
+      )}
+      {(
+        <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">
+          ▶ Dive from your island into the Oasis
+        </Link>
+      )}
+            </>)}
+            {panel === "quests" && (<>
+      <div className="rounded-lg border-2 border-cyan-700/70 bg-slate-950/90 p-3 space-y-1">
+        <div className="flex justify-between gap-2 font-mono text-xs text-cyan-100">
+          <b>CH. {save.chapter + 1} · {chapter.title}</b>
+          <span>{have}/{need}</span>
+        </div>
+        <p className="text-sm">{chapter.goal}</p>
+      </div>
       <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); updateNavi((n) => train(n, questXp(n)).navi); void readLife(); }} />
-      <button className="w-full rounded border border-cyan-600 py-2 text-xs text-cyan-100" aria-pressed={wardrobe} onClick={() => setWardrobe((w) => !w)}>
-        Your Navi Lv{navi.level} · change skin ({navi.skins.length})
-      </button>
-      {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
       <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence and completes all building work. New land opens with each Town Hall level; the Static can end the cycle at Hall 7 after 5 raids won.</p>
       <Trophies list={trophies(save)} />
 
@@ -483,6 +524,26 @@ export default function EraTwo() {
         <button onClick={() => { if (window.confirm("Restart Era 2 from chapter 1?")) update((s) => ({ ...newSave(Date.now()), questsSeen: s.questsSeen })); }}>
           Start over
         </button>
+      </div>
+            </>)}
+            {panel === "navi" && (<>
+      <button className="w-full rounded border border-cyan-600 py-2 text-xs text-cyan-100" onClick={() => setWardrobe((w) => !w)}>
+        Your Navi Lv{navi.level} · change skin ({navi.skins.length})
+      </button>
+      {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
+            </>)}
+          </div>
+        )}
+        <div className="pointer-events-auto mx-auto flex w-full max-w-md gap-1">
+          {([["build", "🔨", "Build"], ["quests", "📜", "Quests"], ["adventure", "⚔", "Adventure"], ["navi", "🤖", "Navi"]] as const).map(([id, icon, label]) => (
+            <button key={id} aria-pressed={sheet === id} className={`${tab} ${sheet === id ? "border-amber-800 bg-amber-400 text-slate-950" : "border-slate-900 bg-slate-800 text-white"}`} onClick={() => open(id)}>
+              <span className="text-lg" aria-hidden="true">{icon}</span>{label}
+            </button>
+          ))}
+          <button className={`${tab} border-emerald-900 bg-emerald-600 text-white`} onClick={gather}>
+            <span className="text-lg" aria-hidden="true">◆</span>Gather {Town.waiting(town, now, helpers(save))}
+          </button>
+        </div>
       </div>
     </div>
   );

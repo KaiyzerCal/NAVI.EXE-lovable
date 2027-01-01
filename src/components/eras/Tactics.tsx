@@ -98,6 +98,25 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
     );
   }
 
+  // The board is a piece of your island: earth cliffs below, trees along the far shore.
+  const corner = (x: number, y: number) => { const p = iso(x, y); return [p.sx, p.sy - TH] as const; };
+  const [north, west, south, east] = [corner(0, 0), corner(0, ROWS), corner(COLS, ROWS), corner(COLS, 0)];
+  const face = (a: readonly [number, number], b: readonly [number, number]) => `${a[0]},${a[1]} ${b[0]},${b[1]} ${b[0]},${b[1] + 20} ${a[0]},${a[1] + 20}`;
+  const along = (a: readonly [number, number], b: readonly [number, number], n: number) =>
+    Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 0.5)) / n, a[1] + ((b[1] - a[1]) * (i + 0.5)) / n] as const);
+  const ground = (
+    <g stroke={INK} strokeWidth={1.5} style={{ pointerEvents: "none" }}>
+      <polygon points={face(west, south)} fill="#b5733f" />
+      <polygon points={face(south, east)} fill="#96592f" />
+      {[...along(west, north, 6), ...along(north, east, 5)].map(([x, y], i) => (
+        <g key={i} transform={`translate(${x} ${y - 4})`}>
+          <rect x={-2} y={-8} width={4} height={10} fill="#8a5a34" />
+          {i % 3 === 2 ? <path d="M-11 -8 L0 -34 L11 -8 Z" fill="#2f7a58" /> : (<><circle cy={-18} r={11} fill={i % 4 === 1 ? "#c2589a" : "#3f8f4a"} /><circle cx={-3} cy={-21} r={6} fill={i % 4 === 1 ? "#f08ac0" : "#6fc25c"} stroke="none" /></>)}
+        </g>
+      ))}
+    </g>
+  );
+
   return (
     <div ref={top} className="scroll-mt-14 space-y-2" role="dialog" aria-label="Battle">
       <div className="flex gap-1 overflow-x-auto" aria-label="Turn order">
@@ -105,8 +124,8 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
           <span key={u.id} className={`shrink-0 rounded-full border-2 px-2 py-0.5 text-[10px] ${u.id === me.id ? "border-amber-300 bg-amber-300 font-bold text-slate-950" : u.side === "mine" ? "border-cyan-500 text-cyan-100" : "border-rose-500 text-rose-100"}`}>{u.name}</span>
         ))}
       </div>
-      <div className="relative overflow-hidden rounded-xl border-4 border-amber-800 bg-gradient-to-b from-sky-400 to-emerald-900">
-        <svg viewBox={`${LEFT} ${TOP} ${WIDTH} ${HEIGHT}`} className="block w-full">{tiles}</svg>
+      <div className="relative overflow-hidden rounded-xl border-4 border-amber-800 bg-gradient-to-b from-sky-500/80 to-indigo-950/80">
+        <svg viewBox={`${LEFT} ${TOP} ${WIDTH} ${HEIGHT}`} className="block w-full">{ground}{tiles}</svg>
         {[...f.units].filter((u) => u.hp > 0).sort((a, b) => a.x + a.y - b.x - b.y).map((u) => {
           const p = iso(...(shown[u.id] ?? [u.x, u.y]));
           const max = stats(u).hp;
@@ -124,6 +143,7 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
         <div ref={board} className="pointer-events-none absolute inset-0 z-30" aria-hidden="true" />
       </div>
       <p className="min-h-[2.5rem] rounded border-2 border-amber-800 bg-amber-50 px-3 py-1 text-xs text-slate-900" aria-live="polite">{f.log}</p>
+      <div className="space-y-2 rounded-xl bg-slate-950/95 p-2">
       {f.over ? (
         <button className="w-full rounded-lg border-b-4 border-amber-800 bg-amber-400 py-3 font-bold text-slate-950" onClick={() => onEnd(asBattle(f))}>
           {f.over === "won" ? "Victory! Continue" : "Defeated. Go back"}
@@ -151,6 +171,7 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
           <p className="text-[10px] text-muted-foreground">Blue tiles: where you can walk. Pick an ability, then tap a red tile to strike.</p>
         </>
       )}
+      </div>
     </div>
   );
 }

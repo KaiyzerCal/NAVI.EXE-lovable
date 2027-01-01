@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import PageHeader from "@/components/PageHeader";
@@ -41,7 +41,8 @@ export default function EraPreviewPage() {
   const current = ERAS[era - 1];
   return (
     <div className="mx-auto max-w-2xl p-4 space-y-4">
-      <PageHeader title="Era Preview" subtitle="Only you can see this" />
+      <PageHeader title="My World" subtitle="Only you can see the eras for now" />
+      <Link to="/worlds" className="inline-block text-xs font-mono text-muted-foreground underline">Back to worlds</Link>
       <div className="grid grid-cols-5 gap-1" role="tablist">
         {ERAS.map((e) => (
           <button

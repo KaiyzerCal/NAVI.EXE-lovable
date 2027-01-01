@@ -10,6 +10,7 @@ import CoinPacks from "@/components/shop/CoinPacks";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { useOwner } from "@/hooks/useOwner";
 
 interface Place extends Landmark { url: string; built_at: string }
 interface State {
@@ -36,6 +37,7 @@ export default function WorldsPage() {
   const [feed, setFeed] = useState(true);
   const [layers, setLayers] = useState({ numbers: true, glow: true, navi: true });
   const navigate = useNavigate();
+  const owner = useOwner(); // the eras are admin-only for now
   const asked = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -58,6 +60,7 @@ export default function WorldsPage() {
 
   const enter = async (id: string) => {
     if (id === "oasis") return navigate("/oasis");
+    if (owner && id === s?.me) return navigate("/eras");
     asked.current = id;
     setSpot(null);
     setVisit([]);
@@ -86,9 +89,9 @@ export default function WorldsPage() {
   const shown = places.find((p) => p.id === spot) ?? places.at(-1);
   const fresh = places.filter((p) => Date.now() - new Date(p.built_at).getTime() < DAY).map((p) => p.id);
   const points: Point[] = s ? [
-    { id: s.me, label: "You", mine: true },
+    { id: s.me, label: owner ? "My World" : "You", mine: true },
     ...s.others.map((o) => ({ id: o.id, label: o.name })),
-    ...(s.oasis_places > 0 ? [{ id: "oasis", label: "The Oasis" }] : []),
+    ...(owner || s.oasis_places > 0 ? [{ id: "oasis", label: "The Oasis" }] : []),
   ] : [];
 
   return (
@@ -102,7 +105,8 @@ export default function WorldsPage() {
           <HudCard title="The multiverse" description="Drag to turn it. Tap a light to fly in.">
             <Globe points={points} onPick={enter} />
             <div className="mt-3 flex flex-wrap gap-2">
-              {points.map((p) => <Button key={p.id} size="sm" variant={p.mine ? "default" : "outline"} onClick={() => enter(p.id)}>{p.mine ? "Your world" : p.label}</Button>)}
+              {points.map((p) => <Button key={p.id} size="sm" variant={p.mine ? "default" : "outline"} onClick={() => enter(p.id)}>{p.mine && !owner ? "Your world" : p.label}</Button>)}
+              {owner && <Button size="sm" variant="outline" onClick={() => { setSpot(null); setInside(s.me); }}>What you've built</Button>}
             </div>
             {!s.others.length && <p className="mt-2 text-[10px] font-mono text-muted-foreground">Friends, party and guild members appear here once they share their world.</p>}
           </HudCard>

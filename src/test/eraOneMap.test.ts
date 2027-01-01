@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { adopt, LEADERS, MAP, NEW_EXPLORE, rewardQuest, RIVALS, step, tileAt, WIDTH } from "@/lib/eraOneMap";
-import { makeMon } from "@/lib/monsters";
+import { LEADERS, MAP, NEW_EXPLORE, RIVALS, step, tileAt, WIDTH } from "@/lib/eraOneMap";
 
 describe("the digital world", () => {
   it("is a square-edged map you start on open ground in", () => {
@@ -40,11 +39,5 @@ describe("the digital world", () => {
     expect(wild.e.met).toEqual(["PIXPUP"]);
     expect(step(e, 0, -1, 0, 0, true).event).toMatchObject({ species: "BLOT" });
     expect(step(NEW_EXPLORE, 1, 0, 0, 0).event.kind).toBe("none");
-  });
-  it("keeps six on the team, boxes the rest, and trains them on real quests", () => {
-    let e = NEW_EXPLORE;
-    for (let i = 0; i < 7; i++) e = adopt(e, makeMon("BLOT", 5));
-    expect([e.team.length, e.box.length]).toEqual([6, 1]);
-    expect(rewardQuest(e).team[0].level).toBeGreaterThan(5);
   });
 });

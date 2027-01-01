@@ -1,4 +1,5 @@
 import { makeMon } from "./monsters";
+import { Navi, naviMon } from "./oneNavi";
 // Era 2 game rules. Pure functions: the screen supplies the clock, dice and real-life counts.
 export type BuildingId = "mine" | "forge" | "dome" | "gate";
 export const MAX_LEVEL = 5;
@@ -390,15 +391,35 @@ export function newest(a: Save | null, b: Save | null, now: number): Save {
 export const ARENA_RANKS = ["Sandbox", "Loopback", "Relay", "Firewall", "Mainframe", "Backbone", "Deep Net", "Open Door"];
 export const arenaRank = (n: number) => ARENA_RANKS[n % ARENA_RANKS.length];
 
-/** Your side: your Navi and up to two partners who are not on a job. */
-export function arenaTeams(s: Save, level: number, roll: number) {
-  // Your gear, forge and real level all make the team stronger.
-  const edge = s.levels.forge - 1 + s.gear.blade + s.gear.shell + s.gear.charm + Math.floor(level / 3);
-  const mine = ["NAVI", ...fighters(s).slice(0, 2)].map((p) => makeMon(p, 10 + s.arena * 3 + edge, p === "NAVI" ? "Your Navi" : p));
-  const pool = ROGUES.flat();
-  const at = Math.floor(roll * pool.length);
-  const theirs = Array.from({ length: s.arena >= 1 ? 3 : 2 }, (_, i) => makeMon(pool[(at + i * 5) % pool.length], 8 + s.arena * 3));
+/** Gear, forge and your real level all lend strength for a fight. */
+export const edge = (s: Save, level: number) => s.levels.forge - 1 + s.gear.blade + s.gear.shell + s.gear.charm + Math.floor(level / 3);
+
+/** Your Navi and up to two partners who are not on a job, against the program at the gate and its friends. */
+export function gateTeams(s: Save, navi: Navi, level: number, tier: number, roll: number) {
+  const boost = edge(s, level);
+  const pool = ROGUES[tier - 1];
+  const first = pool[Math.floor(roll * pool.length) % pool.length];
+  const mine = [naviMon(navi, null, boost), ...fighters(s).slice(0, 2).map((p) => makeMon(p, navi.level + boost - 2))];
+  const theirs = [first, ...pool.filter((p) => p !== first)].slice(0, Math.min(3, tier)).map((p) => makeMon(p, Math.max(3, navi.level - 2 + tier)));
   return { mine, theirs };
+}
+
+// ---- The arena: you and your Navi against another Operator and theirs ----
+export const ARENA_RIVALS = [
+  { who: "Kestrel", navi: "Vex", skin: "DEERLING" }, { who: "Orin", navi: "Cobalt", skin: "AQUACAT" },
+  { who: "Mara", navi: "Ember", skin: "FLAMEBIRD" }, { who: "Juno", navi: "Bastion", skin: "IRONBEAR" },
+  { who: "Silas", navi: "Arc", skin: "TEMPEST" }, { who: "Nyx", navi: "Hollow", skin: "BANSHEE" },
+  { who: "Dex", navi: "Cipher", skin: "HEXCORE" }, { who: "Aria", navi: "Halcyon", skin: "FROSTGIANT" },
+];
+export const arenaRival = (rank: number) => ARENA_RIVALS[rank % ARENA_RIVALS.length];
+
+export function arenaTeams(s: Save, navi: Navi, level: number) {
+  const rival = arenaRival(s.arena);
+  return {
+    mine: [naviMon(navi, null, edge(s, level))],
+    // Rivals keep pace with your Navi and grow a little each rank.
+    theirs: [naviMon({ ...navi, skin: rival.skin, level: navi.level + Math.floor(s.arena / 4) }, null, 0)].map((m) => ({ ...m, name: rival.navi })),
+  };
 }
 
 export const arenaPay = (rank: number) => ({ crystals: 40 + rank * 15, essence: 10 + rank * 8 });

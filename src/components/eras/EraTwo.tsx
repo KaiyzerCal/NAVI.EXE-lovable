@@ -2,13 +2,16 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, arenaRank, arenaPay, arenaTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
-  MAX_LEVEL, mineStock, newest, newSave, nodeReady, startFight, syncQuests, upgrade, upgradeCost, winFight, Save,
+  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, arenaRank, arenaPay, arenaRival, arenaTeams, gateTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
+  MAX_LEVEL, mineStock, newest, newSave, nodeReady, syncQuests, upgrade, upgradeCost, winFight, Save,
 } from "@/lib/eraTwo";
 import PaintedScene from "./PaintedScene";
-import FightView from "./FightView";
 import QuestLog from "./QuestLog";
 import MonBattle from "./MonBattle";
+import NaviFigure from "./NaviFigure";
+import SkinPicker from "./SkinPicker";
+import { useNavi } from "./useNavi";
+import { capture, lesson, questXp, train, wear } from "@/lib/oneNavi";
 import { Battle, startBattle } from "@/lib/monsters";
 import { skinSprite } from "@/components/SkinArt";
 import { Link } from "react-router-dom";
@@ -35,9 +38,11 @@ export default function EraTwo() {
   const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
   const [arena, setArena] = useState<Battle | null>(null);
+  const [gate, setGate] = useState<{ battle: Battle; tier: number } | null>(null);
+  const [wardrobe, setWardrobe] = useState(false);
+  const { navi, updateNavi } = useNavi();
   const [building, setBuilding] = useState<DecorId | "remove" | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
-  const [fight, setFight] = useState<Fight | null>(null);
   const [line, setLine] = useState(0);
   const [note, setNote] = useState("");
   const [whole, setWhole] = useState(false);
@@ -69,11 +74,11 @@ export default function EraTwo() {
   }, []);
 
   useEffect(() => {
-    if (sound) playMusic(fight ? "battle" : "island");
+    if (sound) playMusic(gate || arena ? "battle" : "island");
     return stopMusic;
-  }, [sound, !!fight]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sound, !!gate, !!arena]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!save) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
+  if (!save || !navi) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
 
   const chapter = chapterFor(save.chapter, level);
   const done = chapterDone(save, level);
@@ -125,31 +130,54 @@ export default function EraTwo() {
     })),
   ];
 
-  const endFight = (f: Fight) => {
-    update((s) => winFight(s, f));
-    setFight(null);
-    say(f.over === "won" ? "The island is quiet again." : "No harm done. Upgrade, then try again.");
-  };
 
   const story = save.told ? (done ? chapter.done : null) : chapter.intro[Math.min(line, chapter.intro.length - 1)];
   const cost = open ? upgradeCost(save.levels[open]) : null;
 
+  const art = urls?.["navi2.webp"];
+  const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={84} back={side === "mine"} />;
+
+  if (gate) {
+    return (
+      <MonBattle
+        start={gate.battle}
+        sound={sound}
+        art={(m, side) => program(m.species, side)}
+        onEnd={(b) => {
+          setGate(null);
+          if (b.over !== "won") return say("Back to the island. Switch skins or finish a real quest, then try again.");
+          const rogue = b.theirs[0].species;
+          const fresh = !navi.skins.includes(rogue);
+          updateNavi((n) => capture(train(n, lesson(b)).navi, rogue));
+          update((s) => winFight(s, { over: "won", rogue, tier: gate.tier } as Parameters<typeof winFight>[1]));
+          play("win");
+          say(`◆${fightPay(gate.tier, save)} crystals.${fresh ? ` Your Navi can now wear ${rogue}.` : ""}`);
+        }}
+      />
+    );
+  }
+
   if (arena) {
+    const rival = arenaRival(save.arena);
+    const who = (side: "mine" | "theirs", species: string) => (
+      <span className="flex items-end gap-1">
+        {urls?.["hero2.webp"] && side === "mine" && <img src={urls["hero2.webp"]} alt="You" className="h-24 w-auto" />}
+        {program(species, side)}
+        {urls?.["hero2.webp"] && side === "theirs" && <img src={urls["hero2.webp"]} alt={rival.who} className="h-24 w-auto -scale-x-100" style={{ filter: "hue-rotate(150deg)" }} />}
+      </span>
+    );
     return (
       <MonBattle
         start={arena}
         sound={sound}
-        art={(m, side) => {
-          if (m.species === "NAVI") return urls?.["navi2.webp"] ? <img src={urls["navi2.webp"]} alt="" className="h-24 w-auto" /> : null;
-          const Sprite = skinSprite(m.species);
-          return Sprite ? <Suspense fallback={null}><span className={side === "mine" ? "inline-block -scale-x-100" : "inline-block"}><Sprite size={88} animated /></span></Suspense> : null;
-        }}
+        art={(m, side) => who(side, m.species)}
         onEnd={(b) => {
           setArena(null);
-          if (b.over !== "won") return say("Regroup. Forge something, or finish a real quest, and come back.");
+          if (b.over !== "won") return say(`${rival.who} and ${rival.navi} take it. Train up and come back.`);
+          updateNavi((n) => train(n, lesson(b)).navi);
           update(winArena);
           play("win");
-          say(`${arenaRank(save.arena)} rank cleared. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
+          say(`You beat ${rival.who} and ${rival.navi}. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
         }}
       />
     );
@@ -174,9 +202,7 @@ export default function EraTwo() {
         <p className="text-sm">{chapter.goal}</p>
       </div>
 
-      {fight ? (
-        <FightView winLabel={`Collect ${fightPay(fight.tier, save)} crystals`} start={fight} partners={fighters(save)} naviArt={urls?.["navi2.webp"]} sound={sound} onEnd={endFight} />
-      ) : urls ? (
+      {urls ? (
         <>
           <PaintedScene
             onNavi={talk}
@@ -201,7 +227,7 @@ export default function EraTwo() {
         </div>
       )}
 
-      {!fight && story && (
+      {story && (
         <div className="rounded-lg border-2 border-cyan-400/80 bg-slate-950/90 p-3 font-mono shadow-[0_0_14px_rgba(34,211,238,0.35)] space-y-2">
           <p className="text-sm leading-relaxed text-cyan-50" aria-live="polite">{story}</p>
           <button
@@ -220,22 +246,22 @@ export default function EraTwo() {
 
       {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
 
-      {!fight && (
+      {(
         <button
           className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100"
-          onClick={() => { const t = arenaTeams(save, level, Math.random()); setArena(startBattle(t.mine, t.theirs, { doubles: true, abilities: true, opening: `${arenaRank(save.arena)} rank. Two step into the ring.` })); }}
+          onClick={() => { const t = arenaTeams(save, navi, level); const r = arenaRival(save.arena); setArena(startBattle(t.mine, t.theirs, { abilities: true, opening: `${r.who} and ${r.navi} step into the ${arenaRank(save.arena)} ring.` })); }}
         >
-          ⚔ Arena: rank {save.arena + 1}, {arenaRank(save.arena)}
+          ⚔ Arena: you and your Navi vs {arenaRival(save.arena).who} and {arenaRival(save.arena).navi}
         </button>
       )}
 
-      {!fight && (
+      {(
         <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">
           ▶ Dive from your island into the Oasis
         </Link>
       )}
 
-      {!fight && (
+      {(
         <div className="rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3 space-y-2">
           <div className="flex items-center justify-between">
             <b className="font-mono text-xs text-cyan-100">BUILD YOUR PLAZA</b>
@@ -260,7 +286,7 @@ export default function EraTwo() {
         </div>
       )}
 
-      {!fight && open && cost && (
+      {open && cost && (
         <div className="rounded-lg border border-border bg-slate-950 p-3 space-y-2">
           <div className="flex justify-between">
             <b className="text-sm">{BUILDINGS[open].name} · level {save.levels[open]}</b>
@@ -296,7 +322,7 @@ export default function EraTwo() {
           {open === "gate" && (
             <div className="flex flex-wrap gap-2">
               {Array.from({ length: save.levels.gate }, (_, i) => i + 1).map((tier) => (
-                <button key={tier} className="flex-1 rounded border border-fuchsia-500 py-2 text-sm text-fuchsia-100" onClick={() => { setNote(""); setFight(startFight(save, level, tier, Math.random())); }}>
+                <button key={tier} className="flex-1 rounded border border-fuchsia-500 py-2 text-sm text-fuchsia-100" onClick={() => { setNote(""); const t = gateTeams(save, navi, level, tier, Math.random()); setGate({ tier, battle: startBattle(t.mine, t.theirs, { abilities: true, opening: `${t.theirs[0].species} steps through the gate.` }) }); }}>
                   Fight tier {tier}
                 </button>
               ))}
@@ -346,7 +372,11 @@ export default function EraTwo() {
         </div>
       )}
 
-      <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); void readLife(); }} />
+      <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); updateNavi((n) => train(n, questXp(n)).navi); void readLife(); }} />
+      <button className="w-full rounded border border-cyan-600 py-2 text-xs text-cyan-100" aria-pressed={wardrobe} onClick={() => setWardrobe((w) => !w)}>
+        Your Navi Lv{navi.level} · change skin ({navi.skins.length})
+      </button>
+      {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
       <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence.</p>
       <Trophies list={trophies(save)} />
 

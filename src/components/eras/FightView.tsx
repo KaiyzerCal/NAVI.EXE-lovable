@@ -3,7 +3,7 @@ import { skinSprite } from "@/components/SkinArt";
 import { act, canMove, Fight, Move } from "@/lib/eraTwo";
 import { sfx } from "./chiptune";
 
-interface Props { start: Fight; winLabel: string; tea?: number; onTea?: () => void; foeArt?: string; foeHue?: number; retro?: boolean; chips?: number; onSync?: (f: Fight) => Fight; partners: string[]; naviArt?: string; sound: boolean; onEnd: (f: Fight) => void }
+interface Props { start: Fight; winLabel: string; tea?: number; onTea?: () => void; foeArt?: string; foeHue?: number; retro?: boolean; chips?: number; onSync?: (f: Fight) => Fight; partners: string[]; naviArt?: string; naviNode?: React.ReactNode; sound: boolean; onEnd: (f: Fight) => void }
 
 const title = (k: string) => k[0] + k.slice(1).toLowerCase();
 
@@ -15,7 +15,7 @@ function Bar({ value, max, tone }: { value: number; max: number; tone: string })
   );
 }
 
-export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foeHue = 0, retro = false, chips = 0, onSync, partners, naviArt, sound, onEnd }: Props) {
+export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foeHue = 0, retro = false, chips = 0, onSync, partners, naviArt, naviNode, sound, onEnd }: Props) {
   const [f, setF] = useState(start);
   const [shake, setShake] = useState(0);
   const [floats, setFloats] = useState({ me: 0, foe: 0 });
@@ -50,7 +50,7 @@ export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foe
       <div className={retro ? "flex flex-col gap-1" : "flex items-end justify-between gap-3"}>
         <div className={retro ? "w-3/5 space-y-1 self-start text-center" : "flex-1 space-y-1 text-center"}>
           <div className="relative">
-            {naviArt && <img key={shake} src={naviArt} alt="Your Navi" className={`mx-auto h-28 ${shake ? "fight-lunge" : ""} ${floats.me < 0 ? "fight-hurt" : ""}`} />}
+            {naviNode ? <div key={shake} className={`mx-auto flex h-28 justify-center ${shake ? "fight-lunge" : ""}`}>{naviNode}</div> : naviArt && <img key={shake} src={naviArt} alt="Your Navi" className={`mx-auto h-28 ${shake ? "fight-lunge" : ""} ${floats.me < 0 ? "fight-hurt" : ""}`} />}
             {floats.me !== 0 && <span key={`me${shake}`} className={`damage-float ${floats.me < 0 ? "text-rose-300" : "text-emerald-300"}`}>{floats.me > 0 ? "+" : ""}{floats.me}</span>}
           </div>
           <p className="text-xs font-mono text-cyan-100">Your Navi {f.hp}/{f.maxHp}</p>

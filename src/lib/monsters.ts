@@ -93,10 +93,13 @@ export const SPECIES: Record<string, Species> = Object.fromEntries(
 export const STARTERS = ["CINDLET", "DRIPPET", "NODLING"];
 export const DEX = Object.keys(SPECIES);
 
-export interface Mon { name: string; species: string; level: number; xp: number; hp: number; status: Status }
+export interface Base { hp: number; atk: number; def: number; spd: number }
+/** `base` overrides the species' strength: your Navi keeps its own in any skin. */
+export interface Mon { name: string; species: string; level: number; xp: number; hp: number; status: Status; base?: Base }
 
-export function stats(m: Pick<Mon, "species" | "level">) {
-  const s = SPECIES[m.species];
+export function stats(m: Pick<Mon, "species" | "level" | "base">) {
+  const own = SPECIES[m.species];
+  const s = { ...own, ...m.base };
   const at = (base: number) => Math.floor((base * 2 * m.level) / 100) + 5;
   return { hp: Math.floor((s.hp * 2 * m.level) / 100) + m.level + 10, atk: at(s.atk), def: at(s.def), spd: at(s.spd) * (s.ability === "quick" ? 1.4 : 1) };
 }

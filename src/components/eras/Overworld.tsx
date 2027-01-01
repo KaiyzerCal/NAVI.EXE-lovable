@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { adopt, Explore, HOME, isNight, key, LEADERS, MAP, RELAYS, RIVALS, rivalTeam, step, TALK, tileAt, WARDEN, WIDTH, zoneAt } from "@/lib/eraOneMap";
-import { ABILITIES, Battle, DEX, heal, makeMon, Mon, movesOf, SPECIES, spoils, startBattle, STARTERS, stats, xpNeeded } from "@/lib/monsters";
+import { Explore, HOME, isNight, key, LEADERS, MAP, RELAYS, RIVALS, rivalTeam, step, TALK, tileAt, WARDEN, WIDTH, zoneAt } from "@/lib/eraOneMap";
+import { Battle, DEX, makeMon, Mon, SPECIES, startBattle } from "@/lib/monsters";
 import MonBattle from "./MonBattle";
 import PixelMon from "./PixelMon";
+import NaviFigure from "./NaviFigure";
+import SkinPicker from "./SkinPicker";
+import { capture, lesson, maxHp, Navi, naviMon, train, wear } from "@/lib/oneNavi";
 import { playMusic, sfx, stopMusic } from "./chiptune";
 
 const T = 16;
@@ -84,6 +87,9 @@ interface Props {
   sparks: number;
   tea: number;
   sound: boolean;
+  navi: Navi;
+  naviArt?: string;
+  onNavi: (change: (n: Navi) => Navi) => void;
   onChange: (e: Explore) => void;
   onWin: (sparks: number) => void;
   onTea: () => void;
@@ -94,7 +100,7 @@ interface Props {
 
 type Fighting = { battle: Battle; kind: "wild" | "relay" | "rival" | "core"; id?: string };
 
-export default function Overworld({ explore, sparks, tea, sound, onChange, onWin, onTea, onSpendSparks, onBrew, onExit }: Props) {
+export default function Overworld({ explore, sparks, tea, sound, navi, naviArt, onNavi, onChange, onWin, onTea, onSpendSparks, onBrew, onExit }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const top = useRef<HTMLDivElement>(null);
   // Bring the whole handheld on screen, arrows included.
@@ -107,10 +113,9 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
   const busy = useRef(false);
   const [say, setSay] = useState("You are inside. Walk with the arrows. Static grass hides programs.");
   const [fighting, setFighting] = useState<Fighting | null>(null);
-  const [panel, setPanel] = useState<"team" | "log" | "shop" | null>(null);
+  const [panel, setPanel] = useState<"skins" | "log" | "shop" | null>(null);
   const night = isNight(new Date().getHours());
-  const choosing = explore.team.length === 0;
-  busy.current = !!fighting || choosing;
+  busy.current = !!fighting;
 
   const save = (next: Explore) => { state.current = next; onChange(next); };
 
@@ -119,10 +124,7 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
   const begin = (kind: Fighting["kind"], theirs: Mon[], opening: string, id?: string) => {
     stopHold();
     setPanel(null);
-    const team = state.current.team;
-    // Anyone who is down waits at the back.
-    const ready = [...team].sort((a, b) => Number(b.hp > 0) - Number(a.hp > 0));
-    setFighting({ kind, id, battle: startBattle(ready, theirs, { wild: kind === "wild", opening }) });
+    setFighting({ kind, id, battle: startBattle([naviMon(navi, state.current.hp)], theirs, { wild: kind === "wild", opening }) });
     if (sound) { sfx("hit"); playMusic("battle"); }
   };
 
@@ -139,7 +141,7 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
     }
     if (ev.kind === "talk") { setSay(ev.text); stopHold(); }
     else if (ev.kind === "chips") { setSay("A cache! +2 sync chips."); if (sound) sfx("gain"); }
-    else if (ev.kind === "home") { save({ ...state.current, team: heal(state.current.team) }); setSay("Home. Your whole team is mended."); stopHold(); }
+    else if (ev.kind === "home") { save({ ...state.current, hp: null }); setSay("Home. Your Navi is mended."); stopHold(); }
     else if (ev.kind === "shop") { setPanel("shop"); setSay("SHOPKEEP: Sparks in, goods out."); stopHold(); }
     else if (ev.kind === "wild") begin("wild", [makeMon(ev.species, ev.level)], `A wild ${ev.species} jumps out of the static!`);
     else if (ev.kind === "relay") begin("relay", rivalTeam(LEADERS[ev.id]), `${LEADERS[ev.id].title}: ${LEADERS[ev.id].line}`, ev.id);
@@ -212,21 +214,20 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
   const finish = (b: Battle) => {
     const f = fighting!;
     setFighting(null);
-    const got = spoils(b);
-    let next: Explore = { ...state.current, team: got.team };
-    const grew = got.notes.length ? ` ${got.notes.join(" ")}` : "";
+    let next: Explore = { ...state.current, hp: b.mine[0].hp };
     if (b.over === "lost") {
       trail.current = { x: HOME.x, y: HOME.y };
-      save({ ...next, ...HOME, team: heal(next.team) });
-      setSay("Your screen goes white. You wake at home with your team mended. Nothing is lost.");
+      save({ ...next, ...HOME, hp: null });
+      setSay("Your screen goes white. You wake at home with your Navi mended. Nothing is lost.");
       return;
     }
     if (b.over === "fled") { save(next); setSay("You slipped away."); return; }
-    if (b.over === "caught") {
-      const { atkDown: _a, guarding: _g, ...mon } = b.theirs[0];
-      const roomy = next.team.length < 6;
-      next = adopt(next, mon);
-      setSay(`${mon.name} joined ${roomy ? "your team" : "your box"}!${grew}`);
+    const got = train(navi, lesson(b));
+    const grew = got.notes.length ? ` ${got.notes.join(" ")}` : "";
+    const taken = b.over === "caught" ? b.theirs[0].species : null;
+    onNavi((n) => { const t = train(n, lesson(b)).navi; return taken ? capture(t, taken) : t; });
+    if (taken) {
+      setSay(navi.skins.includes(taken) ? `You already have the ${taken} skin.${grew}` : `SYNCED. Your Navi can now wear ${taken}.${grew}`);
     } else if (f.kind === "relay" && f.id) {
       next = { ...next, relays: [...next.relays, f.id], chips: next.chips + 2 };
       setSay(`${LEADERS[f.id].badge} badge! Relay ${next.relays.length}/${RELAYS} lit.${next.relays.length >= RELAYS ? " Far north, the Core Gate opens." : ""}${grew}`);
@@ -241,43 +242,18 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
     onWin(f.kind === "core" ? 12 : f.kind === "relay" ? 5 : f.kind === "rival" ? 3 : 1);
   };
 
-  const choose = (species: string) => {
-    save(adopt(state.current, makeMon(species, 5)));
-    setSay(`${species} is your first program. Walk up into the static grass.`);
-    if (sound) sfx("win");
-  };
-
-  const lead = (i: number) => {
-    const team = [...state.current.team];
-    const [m] = team.splice(i, 1);
-    save({ ...state.current, team: [m, ...team] });
-  };
-
   const pad: [string, string, number, number, string][] = [["Up", "▲", 0, -1, "col-start-2"], ["Left", "◀", -1, 0, "col-start-1 row-start-2"], ["Right", "▶", 1, 0, "col-start-3 row-start-2"], ["Down", "▼", 0, 1, "col-start-2 row-start-3"]];
   return (
     <div ref={top} className="scroll-mt-14 space-y-2">
       <div className="flex justify-between font-mono text-xs text-cyan-100">
         <span>INSIDE THE COMPUTER {night ? "☾" : "☀"}</span>
-        <span>◉ {explore.chips} · ✦ {sparks} · badges {explore.relays.length}/{RELAYS}</span>
+        <span>Lv{navi.level} {explore.hp ?? maxHp(navi)}hp · ◉ {explore.chips} · ✦ {sparks} · badges {explore.relays.length}/{RELAYS}</span>
       </div>
-      {choosing ? (
-        <div className="retro-fight space-y-3 rounded-lg border-4 border-slate-600 p-3">
-          <p className="rounded border-4 border-double border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900">Three programs answered your Navi. Choose one to start with.</p>
-          <div className="grid grid-cols-3 gap-2">
-            {STARTERS.map((s) => (
-              <button key={s} onClick={() => choose(s)} className="rounded border-2 border-slate-400 bg-slate-100 p-1 font-mono text-[11px] text-slate-900">
-                <PixelMon species={s} px={80} />
-                <b className="block">{s}</b>
-                {SPECIES[s].kind}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : fighting ? (
+      {fighting ? (
         <MonBattle
           retro
           start={fighting.battle}
-          art={(m, side) => <PixelMon species={m.species} back={side === "mine"} />}
+          art={(m, side) => (side === "mine" ? <NaviFigure skin={m.species} art={naviArt} pixel back /> : <PixelMon species={m.species} />)}
           chips={explore.chips}
           tea={tea}
           sound={sound}
@@ -307,52 +283,22 @@ export default function Overworld({ explore, sparks, tea, sound, onChange, onWin
               ))}
             </div>
             <div className="flex flex-col gap-2">
-              {(["team", "log"] as const).map((p) => (
+              {(["skins", "log"] as const).map((p) => (
                 <button key={p} className="rounded-full border border-cyan-600 px-4 py-2 text-xs text-cyan-100" aria-pressed={panel === p} onClick={() => setPanel((now) => (now === p ? null : p))}>
-                  {p === "team" ? `Team ${explore.team.length}/6` : `Log ${explore.met.length}/${DEX.length}`}
+                  {p === "skins" ? `Skins ${navi.skins.length}` : `Log ${explore.met.length}/${DEX.length}`}
                 </button>
               ))}
               <button className="rounded-full border border-amber-500 px-4 py-2 text-xs text-amber-100" onClick={onExit}>Back to the room</button>
             </div>
           </div>
-          {panel === "team" && (
-            <ul className="space-y-2 rounded-lg border border-border p-2">
-              {explore.team.map((m, i) => (
-                <li key={i} className="flex items-center gap-2 font-mono text-[11px]">
-                  <PixelMon species={m.species} px={48} />
-                  <div className="flex-1">
-                    <b>{m.name} Lv{m.level}</b> · {SPECIES[m.species].kind} · {m.hp}/{stats(m).hp}hp
-                    <p className="text-muted-foreground">{movesOf(m).join(", ")}</p>
-                    <p className="text-muted-foreground">XP {m.xp}/{xpNeeded(m.level)}{SPECIES[m.species].evolves ? ` · changes at Lv${SPECIES[m.species].evolves!.at}` : ""}</p>
-                  </div>
-                  {i === 0 ? <span className="text-amber-200">Lead</span> : <button className="rounded border border-border px-2 py-1" onClick={() => lead(i)}>Lead</button>}
-                </li>
-              ))}
-              {explore.box.map((m, i) => (
-                <li key={`box${i}`} className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-                  <span>Boxed: {m.name} Lv{m.level}</span>
-                  <button
-                    className="rounded border border-border px-2 py-1"
-                    onClick={() => {
-                      const team = [...explore.team];
-                      const box = [...explore.box];
-                      [team[team.length - 1], box[i]] = [box[i], team[team.length - 1]];
-                      save({ ...explore, team, box });
-                    }}
-                  >
-                    Swap with last
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          {panel === "skins" && <SkinPicker navi={navi} art={naviArt} onWear={(skin) => { onNavi((n) => wear(n, skin)); save({ ...state.current, hp: null }); setSay(`Your Navi changes into ${skin === "NAVI" ? "its original skin" : skin}.`); }} />}
           {panel === "log" && (
             <ul className="grid grid-cols-4 gap-2 rounded-lg border border-border p-2">
               {DEX.map((name) => {
-                const got = [...explore.team, ...explore.box].some((m) => m.species === name);
+                const got = navi.skins.includes(name);
                 const met = got || explore.met.includes(name);
                 return (
-                  <li key={name} className="text-center font-mono text-[10px]" title={met ? ABILITIES[SPECIES[name].ability] : undefined}>
+                  <li key={name} className="text-center font-mono text-[10px]" title={met ? SPECIES[name].kind : undefined}>
                     {met ? <PixelMon species={name} px={48} dark={!got} /> : <span className="mx-auto block h-12 w-12 text-2xl leading-[3rem] text-muted-foreground">?</span>}
                     <span className="block truncate">{met ? name : "???"}</span>
                   </li>

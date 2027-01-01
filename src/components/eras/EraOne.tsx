@@ -6,7 +6,10 @@ import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import BotGame from "./BotGame";
 import Overworld from "./Overworld";
-import { explorer, rewardQuest } from "@/lib/eraOneMap";
+import { explorer } from "@/lib/eraOneMap";
+import { questXp, train } from "@/lib/oneNavi";
+import { useNavi } from "./useNavi";
+import NaviFigure from "./NaviFigure";
 import Trophies from "./Trophies";
 import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
@@ -56,6 +59,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [whole, setWhole] = useState(false);
   const [boss, setBoss] = useState(false);
   const [inside, setInside] = useState(false);
+  const { navi, updateNavi } = useNavi();
   const [wiping, setWiping] = useState(false);
   const { quests, questsLoading } = useAppData();
   const soundRef = useRef(sound);
@@ -251,12 +255,15 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           {todo.map(([label, ticked]) => <li key={label}>{ticked ? "[x]" : "[ ]"} {label}</li>)}
         </ul>
       </div>)}
-      {inside ? (
+      {inside && navi ? (
         <Overworld
           explore={explorer(save.world.explore)}
           sparks={save.world.sparks}
           tea={save.world.tea}
           sound={sound}
+          navi={navi}
+          naviArt={urls?.["navi1.webp"]}
+          onNavi={updateNavi}
           onChange={(explore) => world((w) => ({ ...w, explore }))}
           onWin={(n) => { world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
           onTea={() => world(drink)}
@@ -269,6 +276,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           start={fight}
           partners={[]}
           naviArt={urls?.["navi1.webp"]}
+          naviNode={navi && navi.skin !== "NAVI" ? <NaviFigure skin={navi.skin} pixel px={112} back /> : undefined}
           sound={sound}
           tea={save.world.tea}
           foeArt={foes?.[eraOneArt(fight.rogue)]}
@@ -397,7 +405,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
               {save.world.dex.length > 0 && <p className="text-[11px] capitalize text-muted-foreground">Settled: {save.world.dex.join(", ").toLowerCase()}</p>}
             </div>
           )}
-          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: rewardQuest(explorer(w.explore)) })); }} />
+          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: { ...explorer(w.explore), chips: explorer(w.explore).chips + 1 } })); updateNavi((n) => train(n, questXp(n)).navi); }} />
           {save.chapter === "done" && save.world.reset && (
             <button className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100" onClick={() => world((w) => ({ ...w, reset: false, static: 30, waiting: 1 }))}>
               Return to living in this universe

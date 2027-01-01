@@ -267,6 +267,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           onChange={(explore) => world((w) => ({ ...w, explore }))}
           onWin={(n) => { world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
           onTea={() => world(drink)}
+          onFindTea={() => world((w) => ({ ...w, tea: Math.min(3, w.tea + 1) }))}
           onSpendSparks={(n) => world((w) => ({ ...w, sparks: Math.max(0, w.sparks - n) }))}
           onBrew={() => { world(brew); play("gain"); }}
           onExit={() => setInside(false)}

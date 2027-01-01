@@ -75,6 +75,13 @@ const LINES: Line[] = [
   line("data", "shield", ["Query", "Delete"], [["BITCRAB", 0, { body: "wide", legs: 4 }], ["BYTEPINCER", 18, { body: "wide", head: "antenna", legs: 4, spikes: true }], ["KERNELOTH", 32, { body: "tall", head: "crest", legs: 4, wings: true, spikes: true }]], "Firewall"),
   line("static", "quick", ["Noise", "Whiteout"], [["HUSHWISP", 0, { body: "tall", tail: true }], ["DREADVEIL", 22, { body: "serpent", head: "antenna", eye: 2, spikes: true }], ["VOIDREGENT", 36, { body: "tall", head: "crest", wings: true, tail: true, spikes: true }]], "Patch"),
   line("plain", "mender", ["Jab", "Overload"], [["PIXPUP", 0, { body: "orb", head: "ears", legs: 4, tail: true }], ["HOUNDBYTE", 16, { body: "wide", head: "ears", legs: 4, tail: true }], ["WARDOG", 30, { body: "wide", head: "horns", legs: 4, tail: true, spikes: true }]], "Firewall"),
+  line("flame", "surge", ["Spark", "Burnout"], [["SOOTLING", 0, { body: "wide", head: "antenna", legs: 2 }], ["EMBERHOUND", 17, { body: "wide", head: "crest", legs: 4, tail: true }], ["FURNACOR", 33, { body: "tall", head: "horns", legs: 2, spikes: true, eye: 1 }]], "Firewall"),
+  line("flow", "mender", ["Stream", "Flood"], [["BUBBIT", 0, { body: "orb", head: "ears" }], ["SURGEEL", 18, { body: "serpent", tail: true, eye: 1 }], ["MAELSTRAX", 34, { body: "serpent", head: "crest", wings: true, tail: true, spikes: true }]], "Patch"),
+  line("growth", "thorns", ["Sprout", "Overgrow"], [["SEEDIX", 0, { body: "orb", head: "crest", tail: true }], ["THORNBACK", 15, { body: "wide", legs: 4, spikes: true }], ["CANOPLEX", 31, { body: "wide", head: "antenna", wings: true, legs: 4 }]], "Patch"),
+  line("signal", "quick", ["Pulse", "Broadcast"], [["CHIRPIT", 0, { body: "orb", wings: true, legs: 2 }], ["RELAYRA", 19, { body: "tall", head: "ears", wings: true, tail: true }], ["SKYWAVE", 33, { body: "serpent", head: "antenna", wings: true, eye: 1 }]], "Firewall"),
+  line("static", "daunt", ["Noise", "Whiteout"], [["FUZZLE", 0, { body: "orb", head: "horns" }], ["GLITCHAT", 20, { body: "wide", head: "ears", tail: true, eye: 1 }], ["HAVOCODE", 35, { body: "tall", head: "ears", wings: true, legs: 4, spikes: true }]], "Firewall"),
+  line("data", "shield", ["Query", "Delete"], [["BYTEMITE", 0, { body: "orb", legs: 4, eye: 1 }], ["STACKBUG", 16, { body: "tall", head: "antenna", legs: 4 }], ["ARCHIVORE", 32, { body: "wide", head: "crest", legs: 4, spikes: true, eye: 1 }]], "Firewall"),
+  line("plain", "mender", ["Jab", "Overload"], [["MUNCHUNK", 0, { body: "wide", head: "ears", tail: true }], ["CACHEBEAR", 20, { body: "tall", head: "ears", legs: 2 }], ["VAULTUSK", 34, { body: "wide", head: "horns", legs: 2, eye: 1 }]], "Firewall"),
 ];
 
 export const SPECIES: Record<string, Species> = Object.fromEntries(
@@ -90,6 +97,15 @@ export const SPECIES: Record<string, Species> = Object.fromEntries(
     }),
   ),
 );
+// Three that appear once each, deep in the digital world.
+export const LEGENDS = ["AURORUNE", "OBSIDRIX", "ORIGINODE"];
+for (const [name, kind, ability, learns, look] of [
+  ["AURORUNE", "signal", "quick", ["Pulse", "Broadcast"], { body: "serpent", head: "crest", wings: true, tail: true, eye: 2, spikes: true, legs: 2 }],
+  ["OBSIDRIX", "static", "daunt", ["Noise", "Whiteout"], { body: "wide", head: "horns", wings: true, legs: 4, eye: 2, spikes: true, tail: true }],
+  ["ORIGINODE", "data", "shield", ["Query", "Delete"], { body: "orb", head: "horns", wings: true, tail: true, eye: 2, spikes: true }],
+] as [string, Kind, Ability, [string, string], Look][]) {
+  SPECIES[name] = { name, kind, ability, look, hp: 105, atk: 100, def: 92, spd: 88, learns: [[1, learns[0]], [1, "Patch"], [1, "Firewall"], [20, learns[1]]] };
+}
 export const STARTERS = ["CINDLET", "DRIPPET", "NODLING"];
 export const DEX = Object.keys(SPECIES);
 

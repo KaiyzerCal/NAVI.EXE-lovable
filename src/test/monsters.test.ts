@@ -6,8 +6,8 @@ const calm = () => 0.5;
 const strike = (move: string, target = 0) => ({ kind: "move" as const, move, target });
 
 describe("the creature rules", () => {
-  it("has 24 species whose evolutions and moves all exist", () => {
-    expect(DEX.length).toBe(24);
+  it("has 48 species and three legends whose evolutions and moves all exist", () => {
+    expect(DEX.length).toBe(48);
     for (const n of DEX) {
       const s = SPECIES[n];
       if (s.evolves) expect(DEX).toContain(s.evolves.to);

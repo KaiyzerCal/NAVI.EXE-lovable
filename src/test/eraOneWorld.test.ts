@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReset, countQuests, NEW_WORLD, newDay, restore, settle } from "@/lib/eraOneWorld";
+import { brew, canReset, countQuests, drink, NEW_WORLD, newDay, restore, settle, tune } from "@/lib/eraOneWorld";
 
 describe("era 1 world", () => {
   it("counts each finished quest once", () => {
@@ -21,5 +21,11 @@ describe("era 1 world", () => {
     }
     expect(canReset(w)).toBe(true);
     expect(w.dex).toEqual(["GOLEM"]);
+  });
+  it("brews tea from sparks and gives one tune-up spark a day", () => {
+    const w = brew({ ...NEW_WORLD, sparks: 3 });
+    expect([w.tea, w.sparks, drink(w).tea]).toEqual([1, 1, 0]);
+    const t = tune(w, "2027-01-01");
+    expect(tune(t, "2027-01-01")).toBe(t);
   });
 });

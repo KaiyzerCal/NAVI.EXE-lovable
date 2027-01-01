@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 // The painted game art sits in the private era-art bucket, which only the admin can read.
-export const GAME_ART = ["room.webp", "hero1.webp", "navi1.webp", "base.webp", "hero2.webp", "navi2.webp"];
+export const GAME_ART = ["room.webp", "hero1.webp", "navi1.webp", "base.webp", "hero2.webp", "navi2.webp", "foe1.webp", "foe2.webp", "foe3.webp", "foe4.webp"];
 const BUCKET = "era-art";
 
 export function useGameArt(names: string[]) {

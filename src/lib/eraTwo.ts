@@ -12,6 +12,24 @@ export const BUILDINGS: Record<BuildingId, { name: string; does: (level: number)
 };
 
 export interface Counters { harvests: number; upgrades: number; wins: number; quests: number }
+export type DecorId = "lamp" | "tree" | "banner" | "fountain" | "statue";
+export type GearId = "blade" | "shell" | "charm";
+export type Job = "mine" | "scout";
+
+export const DECOR: Record<DecorId, { name: string; gives: string; crystals: number; essence: number }> = {
+  lamp: { name: "Glow lamp", gives: "+2 crystals an hour", crystals: 20, essence: 0 },
+  tree: { name: "Crystal tree", gives: "+3 per harvest", crystals: 40, essence: 10 },
+  banner: { name: "Banner", gives: "+2 attack", crystals: 30, essence: 15 },
+  fountain: { name: "Fountain", gives: "+12 health", crystals: 60, essence: 30 },
+  statue: { name: "Partner statue", gives: "+4 crystals per fight won", crystals: 100, essence: 60 },
+};
+export const GEAR: Record<GearId, { name: string; gives: (tier: number) => string }> = {
+  blade: { name: "Data blade", gives: (t) => `+${4 * t} attack` },
+  shell: { name: "Firewall shell", gives: (t) => `+${18 * t} health` },
+  charm: { name: "Overclock charm", gives: (t) => `Burst hits ${t * 20}% harder` },
+};
+export const SLOTS = 8;
+
 export interface Save extends Counters {
   v: 1;
   essence: number;
@@ -24,6 +42,12 @@ export interface Save extends Counters {
   chapter: number;
   told: boolean;
   start: Counters;
+  /** Decorations you have placed, by plaza slot number. */
+  decor: Record<string, DecorId>;
+  gear: Record<GearId, number>;
+  jobs: Record<string, Job>;
+  /** When each scouting partner gets back. */
+  back: Record<string, number>;
   updatedAt: number;
 }
 
@@ -33,6 +57,7 @@ export const newSave = (now: number): Save => ({
   partners: [], mineAt: now, nodes: {}, questsSeen: null,
   harvests: 0, upgrades: 0, wins: 0, quests: 0,
   chapter: 0, told: false, start: { harvests: 0, upgrades: 0, wins: 0, quests: 0 }, updatedAt: 0,
+  decor: {}, gear: { blade: 0, shell: 0, charm: 0 }, jobs: {}, back: {},
 });
 
 /** Essence only comes from real quests finished since the island last looked. */
@@ -65,9 +90,16 @@ export function upgrade(s: Save, b: BuildingId, now: number): Save {
   };
 }
 
+const placed = (s: Save, id: DecorId) => Object.values(s.decor).filter((d) => d === id).length;
+
+export function mineRate(s: Save) {
+  const miners = s.partners.filter((p) => s.jobs[p] === "mine").length;
+  return 6 * s.levels.mine + 2 * placed(s, "lamp") + 3 * miners;
+}
+
 export function mineStock(s: Save, now: number) {
-  const level = s.levels.mine;
-  return Math.max(0, Math.min(24 * level, Math.floor(((now - s.mineAt) / 3_600_000) * 6 * level)));
+  const rate = mineRate(s);
+  return Math.max(0, Math.min(rate * 4, Math.floor(((now - s.mineAt) / 3_600_000) * rate)));
 }
 
 export function collectMine(s: Save, now: number): Save {
@@ -79,7 +111,7 @@ export const nodeReady = (s: Save, id: string, now: number) => now >= (s.nodes[i
 
 export function harvest(s: Save, id: string, now: number): Save {
   if (!nodeReady(s, id, now)) return s;
-  return { ...s, crystals: s.crystals + 10, harvests: s.harvests + 1, nodes: { ...s.nodes, [id]: now + NODE_COOLDOWN } };
+  return { ...s, crystals: s.crystals + 10 + 3 * placed(s, "tree"), harvests: s.harvests + 1, nodes: { ...s.nodes, [id]: now + NODE_COOLDOWN } };
 }
 
 // ---- Fights ----
@@ -101,21 +133,23 @@ export interface Fight {
   braced: boolean;
   winding: boolean;
   assisted: boolean;
+  /** Extra burst damage from the charm, as a fraction. */
+  surge: number;
   line: string;
   over: "won" | "lost" | null;
 }
-export type Move = "strike" | "guard" | "burst" | "assist";
+export type Move = "strike" | "guard" | "burst" | "assist" | "item";
 
 export function startFight(s: Save, level: number, tier: number, roll: number): Fight {
   const t = Math.max(1, Math.min(tier, s.levels.gate));
-  const maxHp = 60 + level * 6 + 15 * (s.levels.dome - 1);
+  const maxHp = 60 + level * 6 + 15 * (s.levels.dome - 1) + 12 * placed(s, "fountain") + 18 * s.gear.shell;
   const maxFoe = 30 + t * 35;
   const pool = ROGUES[t - 1];
   return {
     tier: t, rogue: pool[Math.floor(roll * pool.length) % pool.length],
     hp: maxHp, maxHp, foe: maxFoe, maxFoe,
-    attack: 11 + level + 4 * (s.levels.forge - 1), foeAttack: 4 + t * 5,
-    charge: 0, braced: false, winding: false, assisted: false,
+    attack: 11 + level + 4 * (s.levels.forge - 1) + 4 * s.gear.blade + 2 * placed(s, "banner"), foeAttack: 4 + t * 5,
+    charge: 0, braced: false, winding: false, assisted: false, surge: 0.2 * s.gear.charm,
     line: "A rogue program steps through the gate.", over: null,
   };
 }
@@ -134,7 +168,7 @@ export function act(f: Fight, m: Move, partners: string[], roll: number): Fight 
     n.braced = false;
     n.line = `You strike for ${dealt}.`;
   } else if (m === "burst") {
-    dealt = Math.round(n.attack * swing * 2.6);
+    dealt = Math.round(n.attack * swing * 2.6 * (1 + n.surge));
     n.charge = 0;
     n.braced = false;
     n.line = `Burst! ${dealt} damage.`;
@@ -142,6 +176,10 @@ export function act(f: Fight, m: Move, partners: string[], roll: number): Fight 
     n.braced = true;
     n.charge = Math.min(3, n.charge + 1);
     n.line = "You brace.";
+  } else if (m === "item") {
+    const heal = Math.round(n.maxHp * 0.45);
+    n.hp = Math.min(n.maxHp, n.hp + heal);
+    n.line = `Warm tea: ${heal} health back.`;
   } else {
     n.assisted = true;
     const heal = Math.round(n.maxHp * 0.35);
@@ -169,13 +207,13 @@ export function act(f: Fight, m: Move, partners: string[], roll: number): Fight 
   return n;
 }
 
-export const fightPay = (tier: number) => 14 * tier;
+export const fightPay = (tier: number, s?: Save) => 14 * tier + (s ? 4 * placed(s, "statue") : 0);
 
 /** Winning pays crystals, and the program moves into the dome if there is room. */
 export function winFight(s: Save, f: Fight): Save {
   if (f.over !== "won") return s;
   const joins = s.partners.length < s.levels.dome && !s.partners.includes(f.rogue);
-  return { ...s, wins: s.wins + 1, crystals: s.crystals + fightPay(f.tier), partners: joins ? [...s.partners, f.rogue] : s.partners };
+  return { ...s, wins: s.wins + 1, crystals: s.crystals + fightPay(f.tier, s), partners: joins ? [...s.partners, f.rogue] : s.partners };
 }
 
 // ---- Story ----
@@ -269,8 +307,78 @@ export function finishChapter(s: Save, level: number): Save {
   };
 }
 
+// ---- Building, crafting, partners ----
+export function place(s: Save, slot: number, id: DecorId): Save {
+  const c = DECOR[id];
+  if (s.decor[slot] || slot < 0 || slot >= SLOTS || s.crystals < c.crystals || s.essence < c.essence) return s;
+  return { ...s, crystals: s.crystals - c.crystals, essence: s.essence - c.essence, decor: { ...s.decor, [slot]: id } };
+}
+
+/** Taking something down gives half of it back. */
+export function clearSlot(s: Save, slot: number): Save {
+  const id = s.decor[slot];
+  if (!id) return s;
+  const decor = { ...s.decor };
+  delete decor[slot];
+  return { ...s, decor, crystals: s.crystals + Math.floor(DECOR[id].crystals / 2), essence: s.essence + Math.floor(DECOR[id].essence / 2) };
+}
+
+export const gearCost = (tier: number) => ({ crystals: 40 * (tier + 1), essence: 20 * (tier + 1) });
+
+export function canCraft(s: Save, g: GearId) {
+  const tier = s.gear[g];
+  const c = gearCost(tier);
+  return tier < 3 && tier < s.levels.forge && s.crystals >= c.crystals && s.essence >= c.essence;
+}
+
+export function craft(s: Save, g: GearId): Save {
+  if (!canCraft(s, g)) return s;
+  const c = gearCost(s.gear[g]);
+  return { ...s, crystals: s.crystals - c.crystals, essence: s.essence - c.essence, gear: { ...s.gear, [g]: s.gear[g] + 1 } };
+}
+
+export const SCOUT_TIME = 30 * 60_000;
+
+/** Give a partner a job, or call them home with null. */
+export function assign(s: Save, partner: string, job: Job | null, now: number): Save {
+  if (!s.partners.includes(partner)) return s;
+  // Bank the mine before its speed changes.
+  const banked = collectMine(s, now);
+  const jobs = { ...banked.jobs };
+  const back = { ...banked.back };
+  delete jobs[partner];
+  delete back[partner];
+  if (job) jobs[partner] = job;
+  if (job === "scout") back[partner] = now + SCOUT_TIME;
+  return { ...banked, jobs, back };
+}
+
+export function welcomeScout(s: Save, partner: string, now: number): Save {
+  if (s.jobs[partner] !== "scout" || now < s.back[partner]) return s;
+  const home = assign(s, partner, null, now);
+  return { ...home, crystals: home.crystals + 25 };
+}
+
+export const fighters = (s: Save) => s.partners.filter((p) => !s.jobs[p]);
+
+export function trophies(s: Save): [name: string, earned: boolean][] {
+  return [
+    ["First harvest", s.harvests >= 1],
+    ["Green thumb: 25 harvests", s.harvests >= 25],
+    ["Gatekeeper: 10 wins", s.wins >= 10],
+    ["Open door: 3 partners", s.partners.length >= 3],
+    ["Decorator: 5 things placed", Object.keys(s.decor).length >= 5],
+    ["Master smith: any gear at 3", Object.values(s.gear).some((t) => t >= 3)],
+    ["City of light: every building at 5", Object.values(s.levels).every((l) => l >= MAX_LEVEL)],
+    ["Real life: 10 quests here", s.quests >= 10],
+    ["Story told: 6 chapters", s.chapter >= 6],
+  ];
+}
+
 /** The newer of the copy on this device and the copy on the account. */
 export function newest(a: Save | null, b: Save | null, now: number): Save {
   const ok = [a, b].filter((x): x is Save => !!x && x.v === 1);
-  return ok.sort((x, y) => y.updatedAt - x.updatedAt)[0] ?? newSave(now);
+  const best = ok.sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  // Older saves may be missing things added since.
+  return best ? { ...newSave(now), ...best } : newSave(now);
 }

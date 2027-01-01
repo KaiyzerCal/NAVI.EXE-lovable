@@ -5,11 +5,11 @@ import PixelRoom from "./PixelRoom";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import BotGame from "./BotGame";
+import Trophies from "./Trophies";
+import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
 import { useAppData } from "@/contexts/AppDataContext";
-import { useAuth } from "@/contexts/AuthContext";
-import { canReset, countQuests, newDay, restore, restoreCost, RESET_NEEDS, settle, World } from "@/lib/eraOneWorld";
-import { eraMode, setEraMode } from "@/lib/eraMode";
+import { brew, canReset, NEW_WORLD, eraOneArt, eraOneRogue, ERA_ONE_ROGUES, countQuests, drink, newDay, restore, ROOM_GIFTS, roomTrophies, TEA_COST, tune, restoreCost, RESET_NEEDS, settle, World } from "@/lib/eraOneWorld";
 import { useGameArt } from "./art";
 import { useEraSave } from "./useEraSave";
 import { playMusic, sfx, stopMusic } from "./chiptune";
@@ -18,7 +18,8 @@ const OLD_KEY = "navi-era-one-preview";
 
 const pick = (device: EraOneSave | null, account: EraOneSave | null): EraOneSave => {
   const best = [device, account].filter((x): x is EraOneSave => !!x).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  return best ? { ...NEW_SAVE, ...best } : loadSave(localStorage.getItem(OLD_KEY));
+  // Saves from before something was added to the room get its starting value.
+  return best ? { ...NEW_SAVE, ...best, world: { ...NEW_WORLD, ...best.world } } : loadSave(localStorage.getItem(OLD_KEY));
 };
 
 const PLACES = [
@@ -42,6 +43,8 @@ const LOOK: Record<string, string> = {
 export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const { save, update, offline } = useEraSave<EraOneSave>(1, "navi-era-one", pick);
   const { urls } = useGameArt(["room.webp", "hero1.webp", "navi1.webp"]);
+  // Loaded apart, so the room still shows if a creature picture is missing.
+  const { urls: foes } = useGameArt(ERA_ONE_ROGUES.map(eraOneArt));
   const [text, setText] = useState("");
   const [shown, setShown] = useState("");
   const [sound, setSound] = useState(false);
@@ -52,8 +55,6 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [boss, setBoss] = useState(false);
   const [wiping, setWiping] = useState(false);
   const { quests, questsLoading } = useAppData();
-  const { user } = useAuth();
-  const [mode, setMode] = useState(() => (user ? eraMode(user.id) : null));
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
@@ -132,19 +133,18 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     const hard = save.world.static >= 70;
     if (hard) strength.levels = { mine: 1, forge: 2, dome: 2, gate: 2 };
     const f = startFight(strength, hard ? 3 : 1, hard ? 2 : 1, Math.random());
-    setFight({ ...f, line: hard ? "The static is thick. Something big comes through." : "A rogue program noses in." });
+    setFight({ ...f, rogue: eraOneRogue(Math.random()), line: hard ? "The static is thick. Something big comes through." : "A rogue program noses in." });
   };
 
   const faceStatic = () => {
     const strength = newSave(0);
     strength.levels = { mine: 1, forge: 3, dome: 3, gate: 2 };
     setBoss(true);
-    setFight({ ...startFight(strength, 5, 2, Math.random()), line: "The static takes a shape. This is the last night of this universe." });
+    setFight({ ...startFight(strength, 5, 2, Math.random()), rogue: "HUSHWISP", line: "The static takes a shape. This is the last night of this universe." });
   };
 
   const afterReset = () => {
     setWiping(false);
-    if (user && mode === 1) { setEraMode(user.id, 2); setMode(2); }
     onIsland?.();
   };
 
@@ -152,14 +152,14 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     const strength = newSave(0);
     if (second) strength.levels = { mine: 1, forge: 2, dome: 2, gate: 2 };
     const f = startFight(strength, second ? 3 : 1, second ? 2 : 1, Math.random());
-    setFight({ ...f, line: second ? "Something bigger pushes the door in." : "A small glitch slips under the door." });
+    setFight({ ...f, rogue: second ? "BITCRAB" : "BLOT", line: second ? "Something bigger pushes the door in." : "A small glitch slips under the door." });
   };
 
   const visit = (place: string) => {
     if (place === "Door" && save.chapter === "tap") return door(false);
     if (place === "Door" && save.chapter === "door") return door(true);
     if (place === "Door" && save.chapter === "done" && save.world.waiting > 0 && !save.world.reset) return roam();
-    if (place === "Computer" && save.chapter === "bot") return setBot(true);
+    if (place === "Computer" && (save.chapter === "bot" || (save.chapter === "done" && save.world.tuned !== today))) return setBot(true);
     setRemark(LOOK[place]);
   };
 
@@ -250,6 +250,9 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           partners={[]}
           naviArt={urls?.["navi1.webp"]}
           sound={sound}
+          tea={save.world.tea}
+          foeArt={foes?.[eraOneArt(fight.rogue)]}
+          onTea={() => world(drink)}
           winLabel={save.chapter !== "done" ? "Take back a piece of yourself" : boss ? "Let it wash over us" : "Settle it"}
           onEnd={(f) => {
             setFight(null);
@@ -265,10 +268,25 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           }}
         />
       ) : bot ? (
-        <BotGame sound={sound} onDone={() => { setBot(false); progress(advance); }} />
+        <BotGame
+          sound={sound}
+          onDone={() => {
+            setBot(false);
+            if (save.chapter === "bot") return progress(advance);
+            world((w) => tune(w, dayKey(new Date())));
+            setRemark("Tuned. One spark for the trouble.");
+            play("win");
+          }}
+        />
       ) : urls ? (
         <>
         <PaintedScene
+          layer={<RoomScenery restored={save.world.restored} noise={save.chapter === "done" ? save.world.static : 0} />}
+          onNavi={() => {
+            const lines = [`I am here, ${held}.`, "Tell me what you are doing next.", "That lantern is our favourite thing.", save.world.static > 60 ? "The static is loud today. One small quest would help." : "It is quiet. Good quiet."];
+            setRemark(lines[Math.floor(Math.random() * lines.length)]);
+            play("gain");
+          }}
           className={`${whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"} transition-[filter] duration-1000 ${save.step === "stand" || save.world.restored > 2 ? "brightness-125" : ""}`}
           background={urls["room.webp"]}
           alt="A dim bedroom with a glowing computer"
@@ -322,6 +340,23 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
                   Restore room {save.world.restored} → {save.world.restored + 1} (✦{restoreCost(save.world.restored)})
                 </button>
               </div>
+              <div className="flex gap-2">
+                <button
+                  className="flex-1 rounded border border-emerald-600 py-2 text-xs text-emerald-100 disabled:opacity-40"
+                  disabled={save.world.sparks < TEA_COST || save.world.tea >= 3}
+                  onClick={() => { world(brew); play("gain"); }}
+                >
+                  Brew warm tea (✦{TEA_COST}) · {save.world.tea}/3
+                </button>
+                <button
+                  className="flex-1 rounded border border-cyan-700 py-2 text-xs text-cyan-100 disabled:opacity-40"
+                  disabled={save.world.tuned === today}
+                  onClick={() => setBot(true)}
+                >
+                  {save.world.tuned === today ? "Bot tuned today" : "Daily tune-up (+✦1)"}
+                </button>
+              </div>
+              {save.world.restored < ROOM_GIFTS.length && <p className="text-[11px] text-emerald-300">Next in the room: {ROOM_GIFTS[save.world.restored]}.</p>}
               {canReset(save.world) ? (
                 <button
                   className="w-full animate-pulse rounded border-2 border-fuchsia-400 py-2 text-sm text-fuchsia-100"
@@ -338,15 +373,12 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
             </div>
           )}
           <QuestLog onFinish={() => play("gain")} />
-          {user && (
-            <button
-              className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100"
-              aria-pressed={mode === 1}
-              onClick={() => { const next = mode === 1 ? null : 1; setEraMode(user.id, next); setMode(next); }}
-            >
-              {mode === 1 ? "Era 1 is your Navi. Tap to switch back." : "Play Era 1 as my Navi"}
+          {save.chapter === "done" && save.world.reset && (
+            <button className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100" onClick={() => world((w) => ({ ...w, reset: false, static: 30, waiting: 1 }))}>
+              Return to living in this universe
             </button>
           )}
+          {save.chapter === "done" && <Trophies list={roomTrophies(save.world, save.streak)} />}
         </>
       )}
       {wiping && (

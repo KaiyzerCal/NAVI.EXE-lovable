@@ -1,14 +1,16 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { skinSprite } from "@/components/SkinArt";
 import {
-  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, fightPay, finishChapter, harvest,
+  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, Fight, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
   MAX_LEVEL, mineStock, newest, newSave, nodeReady, startFight, syncQuests, upgrade, upgradeCost, winFight, Save,
 } from "@/lib/eraTwo";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
+import QuestLog from "./QuestLog";
+import Trophies from "./Trophies";
+import { DecorArt, IslandScenery, PLAZA } from "./Scenery";
 import { useGameArt } from "./art";
 import { useEraSave } from "./useEraSave";
 import { playMusic, sfx, stopMusic } from "./chiptune";
@@ -29,7 +31,7 @@ export default function EraTwo() {
   const { urls } = useGameArt(["base.webp", "hero2.webp", "navi2.webp"]);
   const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
-  const [quests, setQuests] = useState<string[]>([]);
+  const [building, setBuilding] = useState<DecorId | "remove" | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [fight, setFight] = useState<Fight | null>(null);
   const [line, setLine] = useState(0);
@@ -41,13 +43,11 @@ export default function EraTwo() {
 
   const readLife = useCallback(async () => {
     if (!user) return;
-    const [{ data: p }, { data: q }, { count }] = await Promise.all([
+    const [{ data: p }, { count }] = await Promise.all([
       supabase.from("profiles").select("operator_level").eq("id", user.id).maybeSingle(),
-      supabase.from("quests").select("name").eq("user_id", user.id).eq("completed", false).limit(3),
       supabase.from("quests").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("completed", true),
     ]);
     setLevel(p?.operator_level ?? 1);
-    setQuests((q ?? []).map((r) => r.name));
     if (typeof count === "number") update((s) => syncQuests(s, count));
   }, [user, update]);
 
@@ -86,7 +86,30 @@ export default function EraTwo() {
     say("+10 crystals.");
   };
 
-  const hotspots = [
+  const putAt = (slot: number) => {
+    if (!building) return;
+    const next = building === "remove" ? clearSlot(save, slot) : place(save, slot, building);
+    if (next === save) return say(building === "remove" ? "Nothing there." : "Not enough yet, or that spot is taken.");
+    update((s) => (building === "remove" ? clearSlot(s, slot) : place(s, slot, building)));
+    play("build");
+    say(building === "remove" ? "Taken down. Half of it is back." : `${DECOR[building].name} built: ${DECOR[building].gives}.`);
+  };
+
+  const CHATTER = [
+    "I like it here. Especially with you in it.",
+    save.decor && Object.keys(save.decor).length ? "You built that. I keep looking at it." : "The plaza is bare. Tap Build and put something down.",
+    "Finish something real and watch the essence land.",
+    save.partners.length ? `${save.partners[0].toLowerCase()} says hello. In static.` : "The dome is quiet. Maybe the gate has a friend for us.",
+  ];
+  const talk = () => { say(CHATTER[Math.floor(Math.random() * CHATTER.length)]); play("gain"); };
+
+  const hotspots = building ? PLAZA.slice(0, SLOTS).map((at, slot) => ({
+      label: building === "remove" ? (save.decor[slot] ? "✕" : "·") : save.decor[slot] ? "■" : `+${slot + 1}`,
+      ...at,
+      ready: building !== "remove" && !save.decor[slot],
+      instant: true,
+      onPick: () => putAt(slot),
+    })) : [
     ...(Object.keys(SPOTS) as BuildingId[]).map((b) => ({
       label: `${BUILDINGS[b].name} ${save.levels[b]}`,
       ...SPOTS[b],
@@ -127,10 +150,12 @@ export default function EraTwo() {
       </div>
 
       {fight ? (
-        <FightView winLabel={`Collect ${fightPay(fight.tier)} crystals`} start={fight} partners={save.partners} naviArt={urls?.["navi2.webp"]} sound={sound} onEnd={endFight} />
+        <FightView winLabel={`Collect ${fightPay(fight.tier, save)} crystals`} start={fight} partners={fighters(save)} naviArt={urls?.["navi2.webp"]} sound={sound} onEnd={endFight} />
       ) : urls ? (
         <>
           <PaintedScene
+            onNavi={talk}
+            layer={<IslandScenery levels={save.levels} spots={SPOTS} decor={save.decor} />}
             className={whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"}
             background={urls["base.webp"]}
             alt="Your base on a floating island"
@@ -170,6 +195,31 @@ export default function EraTwo() {
 
       {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
 
+      {!fight && (
+        <div className="rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <b className="font-mono text-xs text-cyan-100">BUILD YOUR PLAZA</b>
+            {building && <button className="text-xs text-primary" onClick={() => setBuilding(null)}>Done building</button>}
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {(Object.keys(DECOR) as DecorId[]).map((id) => (
+              <button
+                key={id}
+                aria-pressed={building === id}
+                onClick={() => { setBuilding(id); setWhole(true); say(`Tap a glowing spot to place the ${DECOR[id].name.toLowerCase()}.`); }}
+                className={`w-24 shrink-0 rounded border p-1 text-[10px] ${building === id ? "border-amber-400" : "border-border"}`}
+              >
+                <span className="mx-auto block w-8"><DecorArt id={id} /></span>
+                <b className="block">{DECOR[id].name}</b>
+                <span className="block text-muted-foreground">◆{DECOR[id].crystals}{DECOR[id].essence ? ` ✧${DECOR[id].essence}` : ""}</span>
+                <span className="block text-emerald-300">{DECOR[id].gives}</span>
+              </button>
+            ))}
+            <button aria-pressed={building === "remove"} onClick={() => { setBuilding("remove"); setWhole(true); }} className={`w-16 shrink-0 rounded border text-xs ${building === "remove" ? "border-amber-400" : "border-border"}`}>Remove</button>
+          </div>
+        </div>
+      )}
+
       {!fight && open && cost && (
         <div className="rounded-lg border border-border bg-slate-950 p-3 space-y-2">
           <div className="flex justify-between">
@@ -185,6 +235,23 @@ export default function EraTwo() {
             >
               Collect ◆ {mineStock(save, now)}
             </button>
+          )}
+          {open === "mine" && <p className="text-[11px] text-muted-foreground">Digging {mineRate(save)} an hour with lamps and helpers.</p>}
+          {open === "forge" && (
+            <div className="space-y-1">
+              {(Object.keys(GEAR) as GearId[]).map((g) => (
+                <button
+                  key={g}
+                  disabled={!canCraft(save, g)}
+                  onClick={() => { update((s) => craft(s, g)); play("build"); say(`${GEAR[g].name} forged.`); }}
+                  className="flex w-full justify-between rounded border border-border px-2 py-2 text-xs disabled:opacity-40"
+                >
+                  <span>{GEAR[g].name} {"●".repeat(save.gear[g])}{"○".repeat(3 - save.gear[g])}</span>
+                  <span>{save.gear[g] >= 3 ? "Mastered" : `${GEAR[g].gives(save.gear[g] + 1)} · ◆${gearCost(save.gear[g]).crystals} ✧${gearCost(save.gear[g]).essence}`}</span>
+                </button>
+              ))}
+              <p className="text-[11px] text-muted-foreground">Gear can go as high as the forge level.</p>
+            </div>
           )}
           {open === "gate" && (
             <div className="flex flex-wrap gap-2">
@@ -204,6 +271,19 @@ export default function EraTwo() {
                   <div key={p} className="text-center">
                     {Sprite && <Suspense fallback={<span className="block h-16 w-16" />}><Sprite size={64} animated /></Suspense>}
                     <p className="text-[11px] capitalize">{p.toLowerCase()}</p>
+                    {save.jobs[p] === "scout" ? (
+                      <button className="rounded border border-border px-1 text-[10px] disabled:opacity-50" disabled={now < save.back[p]} onClick={() => { update((s) => welcomeScout(s, p, Date.now())); play("gain"); }}>
+                        {now < save.back[p] ? `Back in ${Math.ceil((save.back[p] - now) / 60000)}m` : "Welcome home ◆25"}
+                      </button>
+                    ) : (
+                      <div className="flex justify-center gap-1">
+                        {([["mine", "Mine"], ["scout", "Scout"], [null, "Guard"]] as const).map(([job, label]) => (
+                          <button key={label} aria-pressed={(save.jobs[p] ?? null) === job} onClick={() => { const t = Date.now(); setNow(t); update((s) => assign(s, p, job, t)); }} className={`rounded border px-1 text-[10px] ${(save.jobs[p] ?? null) === job ? "border-primary text-primary" : "border-border"}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -226,14 +306,9 @@ export default function EraTwo() {
         </div>
       )}
 
-      <div className="rounded-lg border border-border p-3">
-        <p className="font-mono text-xs font-bold text-cyan-100">YOUR REAL QUESTS · ✧30 each</p>
-        <ul className="mt-1 space-y-1 text-sm">
-          {quests.length === 0 && <li className="text-muted-foreground">No open quests.</li>}
-          {quests.map((name, i) => <li key={`${name}-${i}`}>☐ {name}</li>)}
-        </ul>
-        <Link to="/quests" className="text-xs text-primary">Open quests</Link>
-      </div>
+      <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); void readLife(); }} />
+      <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence.</p>
+      <Trophies list={trophies(save)} />
 
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>{offline ? "Saved on this device only." : "Progress saved."}</span>

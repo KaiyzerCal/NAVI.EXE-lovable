@@ -191,3 +191,33 @@ html[data-era="1"] body::after {
   100% { background-position: 7px 11px, -13px 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .static-reset { animation: none; } }
+
+/* Era 2 look: softer shapes and brighter edges across the app. */
+html[data-era="2"] { --radius: 1rem; }
+html[data-era="2"] :is(.rounded, .rounded-md, .rounded-lg) { border-radius: 0.9rem; }
+html[data-era="2"] body { background-image: linear-gradient(180deg, rgba(56, 189, 248, 0.12), transparent 40%); }
+
+/* Era scenery and fight motion. */
+.fx { position: absolute; pointer-events: none; }
+.fx-mote { width: 3px; height: 3px; border-radius: 9999px; background: #a5f3fc; opacity: 0; animation: fx-rise 7s linear infinite; z-index: 1500; }
+.fx-firefly { width: 5px; height: 5px; border-radius: 9999px; background: #fde68a; box-shadow: 0 0 8px 3px #fbbf2488; animation: fx-wander 6s ease-in-out infinite; z-index: 1500; }
+.fx-cloud { height: 9%; width: 22%; border-radius: 9999px; background: rgba(255, 255, 255, 0.55); filter: blur(8px); animation: fx-drift 40s linear infinite; z-index: 1500; }
+.fx-glow { border-radius: 9999px; filter: blur(14px); mix-blend-mode: screen; animation: fx-flicker 2.6s ease-in-out infinite; }
+.fx-pop { animation: fx-pop 0.6s ease-out, fx-bob 3s ease-in-out 0.6s infinite; }
+.damage-float { position: absolute; left: 50%; top: 20%; font: 700 1.25rem monospace; text-shadow: 0 2px 0 #000; animation: fx-float 0.9s ease-out forwards; }
+.fight-lunge { animation: fight-lunge 0.35s ease-out; }
+.fight-hurt { filter: brightness(1.8) saturate(1.6); transition: filter 0.2s; }
+.fight-hit { animation: fight-hit 0.4s ease-out; }
+.fight-idle { animation: fx-bob 1.8s ease-in-out infinite; }
+.fight-gone { animation: fight-gone 1s ease-in forwards; }
+@keyframes fx-rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-90px); opacity: 0; } }
+@keyframes fx-wander { 0%, 100% { transform: translate(0, 0); opacity: 0.3; } 33% { transform: translate(18px, -12px); opacity: 1; } 66% { transform: translate(-14px, -20px); opacity: 0.6; } }
+@keyframes fx-drift { from { transform: translateX(-120%); } to { transform: translateX(560%); } }
+@keyframes fx-flicker { 0%, 100% { opacity: 0.35; } 45% { opacity: 0.6; } 55% { opacity: 0.45; } }
+@keyframes fx-pop { from { transform: translate(-50%, -100%) scale(0.2); } 70% { transform: translate(-50%, -100%) scale(1.2); } to { transform: translate(-50%, -100%) scale(1); } }
+@keyframes fx-bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
+@keyframes fx-float { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -38px); opacity: 0; } }
+@keyframes fight-lunge { 40% { transform: translateX(26px) rotate(6deg); } }
+@keyframes fight-hit { 20% { transform: translateX(10px); filter: brightness(3); } 40% { transform: translateX(-8px); } 60% { transform: translateX(5px); } }
+@keyframes fight-gone { to { transform: scale(0.2) rotate(40deg); opacity: 0; filter: blur(6px); } }
+@media (prefers-reduced-motion: reduce) { .fx, .damage-float, .fight-lunge, .fight-hit, .fight-idle, .fx-pop { animation: none; } }

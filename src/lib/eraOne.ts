@@ -66,7 +66,7 @@ export function loadSave(raw: string | null): EraOneSave {
   try {
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && ["signal", "name", "ask", "wait", "stand", "room"].includes(parsed.step)) {
-      return { ...NEW_SAVE, ...parsed };
+      return { ...NEW_SAVE, ...parsed, world: { ...NEW_WORLD, ...parsed.world } };
     }
   } catch {
     /* a broken save starts over */

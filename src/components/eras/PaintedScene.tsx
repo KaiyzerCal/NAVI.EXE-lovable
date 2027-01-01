@@ -3,7 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 // A painted room or base that the hero and Navi walk around in. Positions are
 // percentages of the picture; on a narrow screen the camera follows the hero.
 export interface Walker { src: string; x: number; y: number; height: number }
-export interface Hotspot { label: string; x: number; y: number; onPick: () => void; ready?: boolean }
+export interface Hotspot { label: string; x: number; y: number; onPick: () => void; ready?: boolean; instant?: boolean }
 export interface Area { minX: number; maxX: number; minY: number; maxY: number }
 
 interface Props {
@@ -15,15 +15,23 @@ interface Props {
   hotspots?: Hotspot[];
   className?: string;
   children?: ReactNode;
+  /** Scenery drawn on the picture itself, so it scrolls with it. */
+  layer?: ReactNode;
+  onNavi?: () => void;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const HIP = 64;
 
 // One painted figure cut into a body and two legs, so it can take steps.
-function Figure({ src, alt, height, refs }: { src: string; alt: string; height: number; refs: { root: (e: HTMLDivElement | null) => void } }) {
+function Figure({ src, alt, height, refs, onTap }: { src: string; alt: string; height: number; refs: { root: (e: HTMLDivElement | null) => void }; onTap?: () => void }) {
   return (
-    <div ref={refs.root} className="pointer-events-none absolute drop-shadow-lg" style={{ height: `${height}%` }}>
+    <div
+      ref={refs.root}
+      className={`absolute drop-shadow-lg ${onTap ? "cursor-pointer" : "pointer-events-none"}`}
+      style={{ height: `${height}%` }}
+      onPointerDown={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
+    >
       <img src={src} alt={alt} draggable={false} className="h-full w-auto max-w-none" style={{ clipPath: `inset(0 0 ${100 - HIP}% 0)` }} />
       {[[0, 50], [50, 0]].map(([l, r], i) => (
         <img
@@ -40,7 +48,7 @@ function Figure({ src, alt, height, refs }: { src: string; alt: string; height: 
   );
 }
 
-export default function PaintedScene({ background, hero, navi, area, alt, hotspots, className = "", children }: Props) {
+export default function PaintedScene({ background, hero, navi, area, alt, hotspots, className = "", children, layer, onNavi }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const heroEl = useRef<HTMLDivElement | null>(null);
@@ -136,13 +144,17 @@ export default function PaintedScene({ background, hero, navi, area, alt, hotspo
       >
         <img src={background} alt={alt} draggable={false} className="h-full w-full" />
         <Figure src={hero.src} alt="You" height={hero.height} refs={{ root: (e) => { heroEl.current = e; } }} />
-        <Figure src={navi.src} alt="Your Navi" height={navi.height} refs={{ root: (e) => { naviEl.current = e; } }} />
+        <Figure src={navi.src} alt="Your Navi" height={navi.height} refs={{ root: (e) => { naviEl.current = e; } }} onTap={onNavi} />
+        {layer}
         {hotspots?.map((h) => (
           <button
-            key={h.label}
+            key={`${h.label}-${h.x}-${h.y}`}
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => walkTo(h.x, h.y + 6, h.onPick)}
+            onClick={() => {
+              // Building goes down at once; everything else you walk to first.
+              if (h.instant) { h.onPick(); walkTo(h.x, h.y + 6); } else walkTo(h.x, h.y + 6, h.onPick);
+            }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded border bg-slate-950/80 px-2 py-1 font-mono text-[11px] ${h.ready ? "border-amber-300 text-amber-100 animate-pulse" : "border-cyan-300/70 text-cyan-100"}`}
             style={{ left: `${h.x}%`, top: `${h.y}%`, zIndex: 2000 }}
           >

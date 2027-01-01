@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   act, canMove, chapterDone, chapterFor, collectMine, finishChapter, harvest, mineStock, newest,
-  newSave, startFight, syncQuests, upgrade, winFight, Save, Fight,
+  newSave, startFight, syncQuests, upgrade, winFight, Save, Fight, place, clearSlot, craft, assign, welcomeScout, mineRate, fighters,
 } from "@/lib/eraTwo";
 
 const T = 1_000_000_000;
@@ -76,5 +76,27 @@ describe("era two rules", () => {
     const b = { ...newSave(T), updatedAt: 9, crystals: 2 };
     expect(newest(a, b, T).crystals).toBe(2);
     expect(newest(null, null, T).chapter).toBe(0);
+  });
+  it("builds, removes for half, and never stacks a slot", () => {
+    const s = { ...newSave(T), crystals: 100, essence: 100 };
+    const a = place(s, 0, "fountain");
+    expect(place(a, 0, "lamp")).toBe(a);
+    expect(startFight(a, 1, 1, 0).maxHp).toBe(startFight(s, 1, 1, 0).maxHp + 12);
+    expect(clearSlot(a, 0).crystals).toBe(70);
+  });
+  it("only crafts up to the forge level", () => {
+    const s = { ...newSave(T), crystals: 500, essence: 500 };
+    const one = craft(s, "blade");
+    expect(one.gear.blade).toBe(1);
+    expect(craft(one, "blade")).toBe(one);
+  });
+  it("sends partners to work and brings scouts home once", () => {
+    const s: Save = { ...newSave(T), partners: ["GOLEM", "AQUACAT"] };
+    const m = assign(s, "GOLEM", "mine", T);
+    expect([mineRate(m), fighters(m)]).toEqual([9, ["AQUACAT"]]);
+    const out = assign(m, "AQUACAT", "scout", T);
+    expect(welcomeScout(out, "AQUACAT", T + 1)).toBe(out);
+    const home = welcomeScout(out, "AQUACAT", T + 31 * 60_000);
+    expect(welcomeScout(home, "AQUACAT", T + 32 * 60_000)).toBe(home);
   });
 });

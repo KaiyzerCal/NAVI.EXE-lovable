@@ -7,7 +7,7 @@ import EraOne from "@/components/eras/EraOne";
 import EraArt from "@/components/eras/EraArt";
 import EraTwo from "@/components/eras/EraTwo";
 import AddGameArt from "@/components/eras/AddGameArt";
-import { eraMode } from "@/lib/eraMode";
+import { eraMode, setEraMode } from "@/lib/eraMode";
 
 const ERAS = [
   { n: 1, name: "Boot", feel: "A pixel RPG. One room, one promise, one voice." },
@@ -28,6 +28,7 @@ export default function EraPreviewPage() {
   const { user } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [era, setEra] = useState<number>(() => (user && eraMode(user.id)) || 1);
+  const [mode, setMode] = useState(() => (user ? eraMode(user.id) : null));
 
   useEffect(() => {
     if (!user) return;
@@ -58,6 +59,15 @@ export default function EraPreviewPage() {
         <h2 className="text-lg font-semibold">{current.name}</h2>
         <p className="text-sm text-muted-foreground">{current.feel}</p>
       </div>
+      {user && (era === 1 || era === 2) && (
+        <button
+          className={`w-full rounded border py-2 text-xs ${mode === era ? "border-amber-400 text-amber-100" : "border-cyan-500/60 text-cyan-100"}`}
+          aria-pressed={mode === era}
+          onClick={() => { const next = mode === era ? null : (era as 1 | 2); setEraMode(user.id, next); setMode(next); }}
+        >
+          {mode === era ? `Era ${era} is your Navi. Tap for the normal look.` : `Play Era ${era} as my Navi`}
+        </button>
+      )}
       {era === 1 && <EraOne onIsland={() => setEra(2)} />}
       {era === 2 && <EraTwo />}
       {era <= 2 && <AddGameArt />}

@@ -2,10 +2,12 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  BuildingId, BUILDINGS, canUpgrade, chapterDone, chapterFor, collectMine, arenaRank, arenaPay, arenaRival, arenaTeams, gateTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, clearSlot, craft, DECOR, DecorId, fighters, GEAR, GearId, gearCost, mineRate, place, SLOTS, trophies, welcomeScout,
-  MAX_LEVEL, mineStock, newest, newSave, nodeReady, syncQuests, upgrade, upgradeCost, winFight, Save,
+  chapterDone, chapterFor, arenaRank, arenaPay, arenaRival, arenaTeams, gateTeams, winArena, fightPay, finishChapter, harvest, assign, canCraft, craft, GEAR, GearId, gearCost, trophies, welcomeScout,
+  newest, newSave, nodeReady, syncQuests, winFight, Save, ensureTown, gatherTown, helpers, inTown, rushTown,
 } from "@/lib/eraTwo";
-import PaintedScene from "./PaintedScene";
+import * as Town from "@/lib/town";
+import TownView from "./TownView";
+import { BuildingArt } from "./TownArt";
 import QuestLog from "./QuestLog";
 import MonBattle from "./MonBattle";
 import NaviFigure from "./NaviFigure";
@@ -16,36 +18,29 @@ import { Battle, startBattle } from "@/lib/monsters";
 import { skinSprite } from "@/components/SkinArt";
 import { Link } from "react-router-dom";
 import Trophies from "./Trophies";
-import { DecorArt, IslandScenery, PLAZA } from "./Scenery";
 import { useGameArt } from "./art";
 import { useEraSave } from "./useEraSave";
 import { playMusic, sfx, stopMusic } from "./chiptune";
 
-const SPOTS: Record<BuildingId, { x: number; y: number }> = {
-  forge: { x: 29, y: 35 }, dome: { x: 65, y: 33 }, mine: { x: 23, y: 74 }, gate: { x: 72, y: 73 },
-};
-const NODES = [
-  { id: "north", x: 47, y: 37 },
-  { id: "east", x: 79, y: 52 },
-  { id: "south", x: 45, y: 79 },
-];
+const NODES = ["north", "east", "south"];
 
 const pick = (a: Save | null, b: Save | null) => newest(a, b, Date.now());
 
 export default function EraTwo() {
   const { user } = useAuth();
-  const { urls } = useGameArt(["base.webp", "hero2.webp", "navi2.webp"]);
+  const { urls } = useGameArt(["hero2.webp", "navi2.webp"]);
   const { save, update, offline } = useEraSave<Save>(2, "navi-era-two", pick);
   const [level, setLevel] = useState(1);
   const [arena, setArena] = useState<Battle | null>(null);
   const [gate, setGate] = useState<{ battle: Battle; tier: number } | null>(null);
   const [wardrobe, setWardrobe] = useState(false);
   const { navi, updateNavi } = useNavi();
-  const [building, setBuilding] = useState<DecorId | "remove" | null>(null);
-  const [open, setOpen] = useState<BuildingId | null>(null);
+  const [placing, setPlacing] = useState<Town.Kind | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [raid, setRaid] = useState<"running" | Town.Raid | null>(null);
   const [line, setLine] = useState(0);
   const [note, setNote] = useState("");
-  const [whole, setWhole] = useState(false);
   const [sound, setSound] = useState(false);
   const [now, setNow] = useState(Date.now);
   const ready = !!save;
@@ -57,7 +52,8 @@ export default function EraTwo() {
       supabase.from("quests").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("completed", true),
     ]);
     setLevel(p?.operator_level ?? 1);
-    if (typeof count === "number") update((s) => syncQuests(s, count));
+    // A real quest finishes whatever is being built.
+    if (typeof count === "number") update((s) => { const next = syncQuests(s, count); return next.quests > s.quests ? rushTown(next, Date.now(), true) : next; });
   }, [user, update]);
 
   useEffect(() => {
@@ -69,16 +65,20 @@ export default function EraTwo() {
   }, [ready, readLife]);
 
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 5000);
+    if (ready) update((s) => ensureTown(s, Date.now()));
+  }, [ready, update]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => { setNow(Date.now()); update((s) => rushTown(s, Date.now(), false)); }, 5000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [update]);
 
   useEffect(() => {
     if (sound) playMusic(gate || arena ? "battle" : "island");
     return stopMusic;
   }, [sound, !!gate, !!arena]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!save || !navi) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
+  if (!save || !save.town || !navi) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
 
   const chapter = chapterFor(save.chapter, level);
   const done = chapterDone(save, level);
@@ -86,54 +86,68 @@ export default function EraTwo() {
   const play = (kind: Parameters<typeof sfx>[0]) => { if (sound) sfx(kind); };
   const say = (text: string) => setNote(text);
 
-  const pickNode = (id: string) => {
+  const town = save.town;
+  const hall = Town.hallLevel(town);
+  const chosen = town.built.find((x) => x.id === selected);
+
+  const gather = () => {
     const t = Date.now();
-    if (!nodeReady(save, id, t)) return say("That patch is still growing back.");
-    update((s) => harvest(s, id, t));
+    const node = NODES.find((n) => nodeReady(save, n, t));
+    const got = Town.waiting(town, t, helpers(save));
+    if (!node && !got) return say("Nothing to gather yet. Give the mines a little time.");
+    update((s) => { const a = gatherTown(s, t); return node ? harvest(a, node, t) : a; });
     setNow(t);
     play("gain");
-    say("+10 crystals.");
+    say(`◆ ${got + (node ? 10 : 0)} crystals gathered.`);
   };
 
-  const putAt = (slot: number) => {
-    if (!building) return;
-    const next = building === "remove" ? clearSlot(save, slot) : place(save, slot, building);
-    if (next === save) return say(building === "remove" ? "Nothing there." : "Not enough yet, or that spot is taken.");
-    update((s) => (building === "remove" ? clearSlot(s, slot) : place(s, slot, building)));
+  const onTile = (x: number, y: number) => {
+    if (moving && selected !== null) {
+      const next = Town.move(town, selected, x, y);
+      if (next === town) return say("It will not fit there.");
+      update((s) => inTown(s, (w, t) => [w, Town.move(t, selected, x, y)]));
+      setMoving(false);
+      play("build");
+      return;
+    }
+    if (!placing) return;
+    const why = Town.whyNotBuild(town, save, placing, x, y);
+    if (why) return say(why);
+    update((s) => inTown(s, (w, t) => Town.build(w, t, placing, x, y), placing !== "road"));
     play("build");
-    say(building === "remove" ? "Taken down. Half of it is back." : `${DECOR[building].name} built: ${DECOR[building].gives}.`);
+    say(`${Town.DEFS[placing].name} built.`);
+    // Keep laying walls and paths; put other things down one at a time.
+    if (placing !== "road" && placing !== "wall") setPlacing(null);
   };
+
+  const defend = () => {
+    setRaid("running");
+    play("hit");
+    const roll = Math.random();
+    window.setTimeout(() => {
+      let result: Town.Raid | null = null;
+      update((s) => inTown(s, (w, t) => {
+        const [wallet, next, r] = Town.fightRaid(w, t, navi.level, s.partners.length, Date.now(), roll);
+        result = r;
+        return [wallet, next];
+      }));
+      window.setTimeout(() => { setRaid(result); play(result?.won ? "win" : "lose"); }, 0);
+    }, 2400);
+  };
+
+  // What you can build now comes first, then what is still locked, then what you have all of.
+  const rank = (k: Town.Kind) => (hall < Town.DEFS[k].hall ? 100 + Town.DEFS[k].hall : Town.owned(town, k) >= Town.DEFS[k].count(hall) ? 200 : Town.DEFS[k].hall);
 
   const CHATTER = [
     "I like it here. Especially with you in it.",
-    save.decor && Object.keys(save.decor).length ? "You built that. I keep looking at it." : "The plaza is bare. Tap Build and put something down.",
-    "Finish something real and watch the essence land.",
+    town.built.length > 8 ? "Look how big it is getting. You did that." : "There is room to grow. Pick something to build.",
+    "Finish something real and every builder finishes at once.",
     save.partners.length ? `${save.partners[0].toLowerCase()} says hello. In static.` : "The dome is quiet. Maybe the gate has a friend for us.",
   ];
-  const talk = () => { say(CHATTER[Math.floor(Math.random() * CHATTER.length)]); play("gain"); };
-
-  const hotspots = building ? PLAZA.slice(0, SLOTS).map((at, slot) => ({
-      label: building === "remove" ? (save.decor[slot] ? "✕" : "·") : save.decor[slot] ? "■" : `+${slot + 1}`,
-      ...at,
-      ready: building !== "remove" && !save.decor[slot],
-      instant: true,
-      onPick: () => putAt(slot),
-    })) : [
-    ...(Object.keys(SPOTS) as BuildingId[]).map((b) => ({
-      label: `${BUILDINGS[b].name} ${save.levels[b]}`,
-      ...SPOTS[b],
-      ready: canUpgrade(save, b),
-      onPick: () => { setOpen(b); setNote(""); },
-    })),
-    ...NODES.filter((n) => nodeReady(save, n.id, now)).map((n) => ({
-      label: "✦", x: n.x, y: n.y, ready: true, onPick: () => pickNode(n.id),
-    })),
-  ];
-
+  const RESIDENT = ["Nice day on the island.", "The mines are humming.", "I heard you finished something out there.", "Keep the walls up; the Static is restless.", "A park would be lovely."];
+  const talk = (who: string | null) => { const list = who === "navi" ? CHATTER : RESIDENT; say(who && who !== "navi" ? `${who.toLowerCase()}: brrzt. (It seems happy.)` : list[Math.floor(Math.random() * list.length)]); play("gain"); };
 
   const story = save.told ? (done ? chapter.done : null) : chapter.intro[Math.min(line, chapter.intro.length - 1)];
-  const cost = open ? upgradeCost(save.levels[open]) : null;
-
   const art = urls?.["navi2.webp"];
   const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={84} back={side === "mine"} />;
 
@@ -202,31 +216,55 @@ export default function EraTwo() {
         <p className="text-sm">{chapter.goal}</p>
       </div>
 
-      {urls ? (
-        <>
-          <PaintedScene
-            onNavi={talk}
-            layer={<IslandScenery levels={save.levels} spots={SPOTS} decor={save.decor} />}
-            className={whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"}
-            background={urls["base.webp"]}
-            alt="Your base on a floating island"
-            hero={{ src: urls["hero2.webp"], x: 46.5, y: 62.5, height: 22 }}
-            navi={{ src: urls["navi2.webp"], x: 52, y: 62, height: 16.2 }}
-            area={{ minX: 22, maxX: 78, minY: 42, maxY: 80 }}
-            hotspots={hotspots}
-          />
-          <button className="text-xs text-primary sm:hidden" onClick={() => setWhole((w) => !w)}>
-            {whole ? "Zoom in" : "See the whole base"}
-          </button>
-        </>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {hotspots.map((h, i) => (
-            <button key={`${h.label}-${i}`} className="rounded border border-border py-2 text-sm" onClick={h.onPick}>{h.label}</button>
-          ))}
+      <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-cyan-100/90">
+        <span>{Town.AGES[Town.ageOf(hall)]} age · Hall {hall}</span>
+        <span>👥 {Town.residents(town)} · ☺ {Town.happiness(town)}%</span>
+        <span>🔨 {Town.builders(town) - Town.busy(town)}/{Town.builders(town)} free</span>
+        <span>◆ {Town.income(town, helpers(save))}/hr</span>
+        {town.cycle > 0 && <span className="text-fuchsia-200">Cycle {town.cycle + 1}</span>}
+      </div>
+
+      {now >= town.raidAt && !raid && (
+        <div className="flex items-center gap-2 rounded-lg border-2 border-fuchsia-500 bg-fuchsia-950/60 p-2 text-xs text-fuchsia-100">
+          <span className="flex-1">⚠ The Static is at the shore. Raid {Town.raidPower(town)} against your defence {Town.defense(town, navi.level, save.partners.length)}.</span>
+          <button className="rounded border border-fuchsia-300 px-3 py-2 font-bold" onClick={defend}>Defend</button>
+        </div>
+      )}
+      {raid && raid !== "running" && (
+        <div className="rounded-lg border-2 border-cyan-400 bg-slate-950 p-3 text-sm" role="status">
+          <p className="font-bold">{raid.won ? "The island holds!" : "The Static broke through."}</p>
+          <p className="text-xs text-muted-foreground">
+            Your defence {raid.defense} against {raid.power}. {raid.won ? `You salvage ◆${raid.loot} ✧${raid.essence}.` : `You lose ◆${-raid.loot}.${raid.broke ? ` The ${raid.broke} needs repair.` : ""} Turrets, walls and your Navi's level raise your defence.`}
+          </p>
+          <button className="mt-1 text-xs text-primary" onClick={() => setRaid(null)}>Close</button>
         </div>
       )}
 
+      <TownView
+        town={town}
+        partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
+        placing={!!placing || moving}
+        selected={selected}
+        raiding={raid === "running"}
+        onTile={onTile}
+        onBuilding={(x) => { if (!moving) { setSelected(x.id); setPlacing(null); setNote(""); } }}
+        onTalk={talk}
+        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={52} /></button>}
+      />
+
+      <div className="flex gap-2">
+        <button className="flex-1 rounded border border-cyan-500 py-2 text-sm text-cyan-100" onClick={gather}>
+          Gather ◆ {Town.waiting(town, now, helpers(save))}
+        </button>
+        {now < town.raidAt && <span className="self-center text-[11px] text-muted-foreground">Next raid in {Math.ceil((town.raidAt - now) / 60000)}m</span>}
+      </div>
+      {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
+      {(placing || moving) && (
+        <div className="flex justify-between rounded border border-amber-400 p-2 text-xs text-amber-100">
+          <span>{moving ? "Tap a free tile to move it there." : `Tap a glowing tile to build: ${Town.DEFS[placing!].name}.`}</span>
+          <button className="underline" onClick={() => { setPlacing(null); setMoving(false); }}>Done</button>
+        </div>
+      )}
       {story && (
         <div className="rounded-lg border-2 border-cyan-400/80 bg-slate-950/90 p-3 font-mono shadow-[0_0_14px_rgba(34,211,238,0.35)] space-y-2">
           <p className="text-sm leading-relaxed text-cyan-50" aria-live="polite">{story}</p>
@@ -244,7 +282,6 @@ export default function EraTwo() {
         </div>
       )}
 
-      {note && <p className="text-xs text-cyan-200" aria-live="polite">{note}</p>}
 
       {(
         <button
@@ -261,74 +298,65 @@ export default function EraTwo() {
         </Link>
       )}
 
-      {(
-        <div className="rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <b className="font-mono text-xs text-cyan-100">BUILD YOUR PLAZA</b>
-            {building && <button className="text-xs text-primary" onClick={() => setBuilding(null)}>Done building</button>}
+      {chosen && (
+        <div className="space-y-2 rounded-lg border border-cyan-500/70 bg-slate-950 p-3">
+          <div className="flex items-start gap-3">
+            <svg viewBox="-55 -80 110 100" className="h-20 w-20 shrink-0"><BuildingArt b={chosen} age={Town.ageOf(hall)} /></svg>
+            <div className="min-w-0 flex-1">
+              <b className="text-sm">{Town.DEFS[chosen.kind].name}{Town.DEFS[chosen.kind].levels ? ` · level ${chosen.level}` : ""}</b>
+              <p className="text-xs text-muted-foreground">{Town.DEFS[chosen.kind].about}</p>
+              {chosen.ready && <p className="text-xs text-amber-200">Building: {Math.max(1, Math.ceil((chosen.ready - now) / 60000))}m left, or finish a real quest.</p>}
+            </div>
+            <button className="text-xs text-muted-foreground" onClick={() => { setSelected(null); setMoving(false); }}>Close</button>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {(Object.keys(DECOR) as DecorId[]).map((id) => (
-              <button
-                key={id}
-                aria-pressed={building === id}
-                onClick={() => { setBuilding(id); setWhole(true); say(`Tap a glowing spot to place the ${DECOR[id].name.toLowerCase()}.`); }}
-                className={`w-24 shrink-0 rounded border p-1 text-[10px] ${building === id ? "border-amber-400" : "border-border"}`}
-              >
-                <span className="mx-auto block w-8"><DecorArt id={id} /></span>
-                <b className="block">{DECOR[id].name}</b>
-                <span className="block text-muted-foreground">◆{DECOR[id].crystals}{DECOR[id].essence ? ` ✧${DECOR[id].essence}` : ""}</span>
-                <span className="block text-emerald-300">{DECOR[id].gives}</span>
-              </button>
-            ))}
-            <button aria-pressed={building === "remove"} onClick={() => { setBuilding("remove"); setWhole(true); }} className={`w-16 shrink-0 rounded border text-xs ${building === "remove" ? "border-amber-400" : "border-border"}`}>Remove</button>
-          </div>
-        </div>
-      )}
-
-      {open && cost && (
-        <div className="rounded-lg border border-border bg-slate-950 p-3 space-y-2">
-          <div className="flex justify-between">
-            <b className="text-sm">{BUILDINGS[open].name} · level {save.levels[open]}</b>
-            <button className="text-xs text-muted-foreground" onClick={() => setOpen(null)}>Close</button>
-          </div>
-          <p className="text-xs text-muted-foreground">{BUILDINGS[open].does(save.levels[open])}</p>
-          {open === "mine" && (
-            <button
-              className="w-full rounded border border-cyan-700 py-2 text-sm disabled:opacity-40"
-              disabled={!mineStock(save, now)}
-              onClick={() => { update((s) => collectMine(s, Date.now())); play("gain"); }}
-            >
-              Collect ◆ {mineStock(save, now)}
+          {chosen.broken && (
+            <button className="w-full rounded border border-rose-400 py-2 text-sm text-rose-100 disabled:opacity-40" disabled={save.crystals < Town.repairCost(chosen)}
+              onClick={() => { update((s) => inTown(s, (w, t) => Town.repair(w, t, chosen.id))); play("build"); }}>
+              Repair: ◆ {Town.repairCost(chosen)}
             </button>
           )}
-          {open === "mine" && <p className="text-[11px] text-muted-foreground">Digging {mineRate(save)} an hour with lamps and helpers.</p>}
-          {open === "forge" && (
+          {Town.DEFS[chosen.kind].levels && !chosen.broken && chosen.level < Town.MAX_HALL && !chosen.ready && (() => {
+            const why = Town.whyNotUpgrade(town, save, chosen.id);
+            const c = Town.cost(chosen.kind, chosen.level + 1);
+            return (
+              <>
+                <button className="w-full rounded border border-amber-400 py-2 text-sm text-amber-100 disabled:opacity-40" disabled={!!why}
+                  onClick={() => { const t = Date.now(); setNow(t); update((s) => inTown(s, (w, tw) => Town.upgradeBuilding(w, tw, chosen.id, t), true)); play("build"); }}>
+                  Upgrade to {chosen.level + 1}: ◆ {c.crystals}{c.essence ? ` ✧ ${c.essence}` : ""}
+                </button>
+                {why && <p className="text-[11px] text-muted-foreground">{why}</p>}
+              </>
+            );
+          })()}
+          {chosen.kind === "forge" && (
             <div className="space-y-1">
               {(Object.keys(GEAR) as GearId[]).map((g) => (
-                <button
-                  key={g}
-                  disabled={!canCraft(save, g)}
-                  onClick={() => { update((s) => craft(s, g)); play("build"); say(`${GEAR[g].name} forged.`); }}
-                  className="flex w-full justify-between rounded border border-border px-2 py-2 text-xs disabled:opacity-40"
-                >
+                <button key={g} disabled={!canCraft(save, g)} onClick={() => { update((s) => craft(s, g)); play("build"); say(`${GEAR[g].name} forged.`); }}
+                  className="flex w-full justify-between rounded border border-border px-2 py-2 text-xs disabled:opacity-40">
                   <span>{GEAR[g].name} {"●".repeat(save.gear[g])}{"○".repeat(3 - save.gear[g])}</span>
                   <span>{save.gear[g] >= 3 ? "Mastered" : `${GEAR[g].gives(save.gear[g] + 1)} · ◆${gearCost(save.gear[g]).crystals} ✧${gearCost(save.gear[g]).essence}`}</span>
                 </button>
               ))}
-              <p className="text-[11px] text-muted-foreground">Gear can go as high as the forge level.</p>
             </div>
           )}
-          {open === "gate" && (
+          {chosen.kind === "gate" && (
             <div className="flex flex-wrap gap-2">
-              {Array.from({ length: save.levels.gate }, (_, i) => i + 1).map((tier) => (
+              {Array.from({ length: Math.min(5, save.levels.gate) }, (_, i) => i + 1).map((tier) => (
                 <button key={tier} className="flex-1 rounded border border-fuchsia-500 py-2 text-sm text-fuchsia-100" onClick={() => { setNote(""); const t = gateTeams(save, navi, level, tier, Math.random()); setGate({ tier, battle: startBattle(t.mine, t.theirs, { abilities: true, opening: `${t.theirs[0].species} steps through the gate.` }) }); }}>
                   Fight tier {tier}
                 </button>
               ))}
             </div>
           )}
-          {open === "dome" && (
+          {chosen.kind === "harbor" && (town.voyageAt === 0 ? (
+            <button className="w-full rounded border border-sky-400 py-2 text-sm text-sky-100" onClick={() => { const t = Date.now(); update((s) => inTown(s, (w, tw) => [w, { ...tw, voyageAt: t + Town.VOYAGE_TIME }])); say("The ship sets sail. Back in two hours."); }}>Send a ship out</button>
+          ) : (
+            <button className="w-full rounded border border-sky-400 py-2 text-sm text-sky-100 disabled:opacity-40" disabled={now < town.voyageAt}
+              onClick={() => { const loot = Town.voyageLoot(chosen.level, Math.random()); update((s) => inTown(s, (w, tw) => [{ ...w, crystals: w.crystals + loot.crystals, essence: w.essence + loot.essence }, { ...tw, voyageAt: 0 }])); say(`Home from ${loot.isle} with ◆${loot.crystals} ✧${loot.essence}.`); play("win"); }}>
+              {now < town.voyageAt ? `Ship returns in ${Math.ceil((town.voyageAt - now) / 60000)}m` : "Unload the ship"}
+            </button>
+          ))}
+          {chosen.kind === "dome" && (
             <div className="flex flex-wrap gap-3">
               {save.partners.length === 0 && <p className="text-xs text-muted-foreground">Nobody yet. Win a fight and a program can move in.</p>}
               {save.partners.map((p) => {
@@ -355,21 +383,40 @@ export default function EraTwo() {
               })}
             </div>
           )}
-          {save.levels[open] < MAX_LEVEL ? (
-            <>
-              <button
-                className="w-full rounded border border-amber-400 py-2 text-sm text-amber-100 disabled:opacity-40"
-                disabled={!canUpgrade(save, open)}
-                onClick={() => { update((s) => upgrade(s, open, Date.now())); play("build"); }}
-              >
-                Upgrade: ◆ {cost.crystals} and ✧ {cost.essence}
-              </button>
-              <p className="text-[11px] text-muted-foreground">Next: {BUILDINGS[open].does(save.levels[open] + 1)}</p>
-            </>
-          ) : (
-            <p className="text-xs text-amber-200">Fully built.</p>
-          )}
+          <div className="flex gap-2 text-xs">
+            <button className="flex-1 rounded border border-border py-1" aria-pressed={moving} onClick={() => setMoving((m) => !m)}>Move</button>
+            {!["hall", "mine", "forge", "dome", "gate"].includes(chosen.kind) && (
+              <button className="flex-1 rounded border border-border py-1" onClick={() => { update((s) => inTown(s, (w, t) => Town.remove(w, t, chosen.id))); setSelected(null); }}>Remove (half back)</button>
+            )}
+          </div>
         </div>
+      )}
+
+      <div className="space-y-2 rounded-lg border border-cyan-700/60 bg-slate-950/90 p-3">
+        <b className="font-mono text-xs text-cyan-100">BUILD</b>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(Object.keys(Town.DEFS) as Town.Kind[]).filter((k) => k !== "hall").sort((a, b) => rank(a) - rank(b)).map((k) => {
+            const d = Town.DEFS[k];
+            const locked = hall < d.hall;
+            const full = !locked && Town.owned(town, k) >= d.count(hall);
+            const c = Town.cost(k, 1);
+            return (
+              <button key={k} aria-pressed={placing === k} disabled={locked || full} onClick={() => { setPlacing(k); setSelected(null); setMoving(false); say(d.about); }}
+                className={`w-24 shrink-0 rounded border p-1 text-[10px] disabled:opacity-40 ${placing === k ? "border-amber-400" : "border-border"}`}>
+                <svg viewBox="-40 -60 80 78" className="mx-auto h-12 w-12"><BuildingArt b={{ kind: k, level: 1 }} age={Town.ageOf(hall)} /></svg>
+                <b className="block truncate">{d.name}</b>
+                <span className="block text-muted-foreground">{locked ? `Hall ${d.hall}` : full ? "All built" : `◆${c.crystals}${c.essence ? ` ✧${c.essence}` : ""}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {Town.canEndEra(town) && (
+        <button className="w-full animate-pulse rounded border-2 border-fuchsia-400 py-3 text-sm text-fuchsia-100"
+          onClick={() => { if (!window.confirm("Let the Static reset this island? Your Navi, skins, partners and gear stay. The town starts over, stronger.")) return; update((s) => inTown(s, (w, t) => [{ ...w, crystals: 60, essence: 90 }, Town.staticReset(t, Date.now())])); setSelected(null); say("The island falls into static... and rises again. Your Navi remembers all of it."); }}>
+          The Static is gathering. End this cycle
+        </button>
       )}
 
       <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); updateNavi((n) => train(n, questXp(n)).navi); void readLife(); }} />
@@ -377,7 +424,7 @@ export default function EraTwo() {
         Your Navi Lv{navi.level} · change skin ({navi.skins.length})
       </button>
       {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
-      <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence.</p>
+      <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence and completes all building work. New land opens with each Town Hall level; the Static can end the cycle at Hall 7 after 5 raids won.</p>
       <Trophies list={trophies(save)} />
 
       <div className="flex justify-between text-xs text-muted-foreground">

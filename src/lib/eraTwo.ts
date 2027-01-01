@@ -1,5 +1,6 @@
 import { makeMon } from "./monsters";
 import { Navi, naviMon } from "./oneNavi";
+import { at, collect, DEFS, finishWork, GRID, Kind as TownKind, levelOf, newTown, onLand, Town, townEdge, Wallet } from "./town";
 // Era 2 game rules. Pure functions: the screen supplies the clock, dice and real-life counts.
 export type BuildingId = "mine" | "forge" | "dome" | "gate";
 export const MAX_LEVEL = 5;
@@ -52,6 +53,8 @@ export interface Save extends Counters {
   arena: number;
   /** When each scouting partner gets back. */
   back: Record<string, number>;
+  /** The town on the island. Missing on saves from before it. */
+  town?: Town;
   updatedAt: number;
 }
 
@@ -392,7 +395,7 @@ export const ARENA_RANKS = ["Sandbox", "Loopback", "Relay", "Firewall", "Mainfra
 export const arenaRank = (n: number) => ARENA_RANKS[n % ARENA_RANKS.length];
 
 /** Gear, forge and your real level all lend strength for a fight. */
-export const edge = (s: Save, level: number) => s.levels.forge - 1 + s.gear.blade + s.gear.shell + s.gear.charm + Math.floor(level / 3);
+export const edge = (s: Save, level: number) => s.levels.forge - 1 + s.gear.blade + s.gear.shell + s.gear.charm + Math.floor(level / 3) + (s.town ? townEdge(s.town) : 0);
 
 /** Your Navi and up to two partners who are not on a job, against the program at the gate and its friends. */
 export function gateTeams(s: Save, navi: Navi, level: number, tier: number, roll: number) {
@@ -428,3 +431,50 @@ export function winArena(s: Save): Save {
   const pay = arenaPay(s.arena);
   return { ...s, arena: s.arena + 1, wins: s.wins + 1, crystals: s.crystals + pay.crystals, essence: s.essence + pay.essence };
 }
+
+// ---- The town ----
+const DECOR_KINDS = Object.keys(DECOR) as DecorId[];
+
+/** The older rules read building levels and decorations off the save, so keep them in step with the town. */
+export function withTown<S extends Save>(s: S, town: Town): S {
+  const levels = { mine: levelOf(town, "mine"), forge: levelOf(town, "forge"), dome: levelOf(town, "dome"), gate: levelOf(town, "gate") };
+  for (const k of Object.keys(levels) as BuildingId[]) levels[k] = Math.max(1, levels[k]);
+  const decor = Object.fromEntries(town.built.filter((b) => (DECOR_KINDS as string[]).includes(b.kind)).map((b, i) => [i, b.kind as DecorId]));
+  return { ...s, town, levels, decor };
+}
+
+/** Give an older save its town, keeping its building levels and what was placed. */
+export function ensureTown(s: Save, now: number): Save {
+  if (s.town) return s;
+  let town = newTown(now, s.levels);
+  for (const id of Object.values(s.decor)) {
+    for (let i = 0; i < GRID * GRID; i++) {
+      const x = i % GRID, y = Math.floor(i / GRID);
+      if (!onLand(1, x, y) || at(town, x, y) || !DEFS[id as TownKind]) continue;
+      town = { ...town, built: [...town.built, { id: town.next, kind: id as TownKind, x, y, level: 1 }], next: town.next + 1 };
+      break;
+    }
+  }
+  return withTown(s, town);
+}
+
+export const helpers = (s: Save) => s.partners.filter((p) => s.jobs[p] === "mine").length;
+
+/** Run a town action that may spend from the wallet. Counts building work toward the story. */
+export function inTown(s: Save, change: (w: Wallet & Save, t: Town) => [Wallet & Save, Town], counts = false): Save {
+  if (!s.town) return s;
+  const [wallet, town] = change(s, s.town);
+  if (town === s.town && wallet === s) return s;
+  return withTown({ ...wallet, upgrades: wallet.upgrades + (counts ? 1 : 0) }, town);
+}
+
+export function gatherTown(s: Save, now: number): Save {
+  const next = inTown(s, (w, t) => collect(w, t, now, helpers(s)));
+  return next === s ? s : { ...next, harvests: next.harvests + 1 };
+}
+
+export const rushTown = (s: Save, now: number, rush: boolean): Save => {
+  if (!s.town) return s;
+  const town = finishWork(s.town, now, rush);
+  return town === s.town ? s : withTown(s, town);
+};

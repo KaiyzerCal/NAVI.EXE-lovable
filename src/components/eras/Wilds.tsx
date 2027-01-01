@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { BURST_CD, FLOOR, haul, IDLE, Input, Run, startRun, stepRun, VIEW, ZONES } from "@/lib/wilds";
-import { Chibi, Critter } from "./Toon";
+import { BURST_CD, haul, IDLE, Input, Run, startRun, stepRun, VIEW, ZONES } from "@/lib/wilds";
+import type { WildScene } from "./wildScene";
+import { useStage } from "./useStage";
 import { playMusic, sfx, stopMusic } from "./chiptune";
 
 const H = 240;
-const INK = "#2b1a12";
 
 interface Props {
   zoneId: string;
@@ -24,6 +24,13 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
   const top = useRef<HTMLDivElement>(null);
   const soundRef = useRef(sound);
   soundRef.current = sound;
+  const box = useRef<HTMLDivElement>(null);
+  const { scene, failed } = useStage<WildScene>(async () => {
+    const { WildScene, startWildGame } = await import("./wildScene");
+    if (!box.current) return null;
+    const made = new WildScene(zone, run.current);
+    return { scene: made, game: startWildGame(box.current, made) };
+  }, box);
 
   useEffect(() => {
     top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -42,13 +49,14 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
       }
       trail.current.push({ x: now.x, y: now.y });
       if (trail.current.length > 16) trail.current.shift();
+      scene.current?.draw(now);
       setFrame((f) => f + 1);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     if (soundRef.current) playMusic("island");
     return () => { cancelAnimationFrame(raf); stopMusic(); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const map: Record<string, keyof Input> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "jump", " ": "jump", z: "attack", x: "burst" };
@@ -80,67 +88,18 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
         <b>{zone.name}</b>
         <span>◆ {s.crystals} · ★ {s.xp} xp · {s.kills} beaten</span>
       </div>
-      <div className="overflow-hidden rounded-xl border-4 border-amber-800">
-        <svg viewBox={`0 0 ${VIEW} ${H}`} className="block w-full touch-none">
-          <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={zone.sky[0]} /><stop offset="1" stopColor={zone.sky[1]} /></linearGradient></defs>
-          <rect width={VIEW} height={H} fill="url(#sky)" />
-          {/* Far things drift past slower than near ones. */}
-          <g transform={`translate(${-cam * 0.15} 0)`} opacity={0.9}>
-            {Array.from({ length: 9 }, (_, i) => <g key={i} transform={`translate(${i * 130 + 30} ${34 + (i % 3) * 16})`}><ellipse rx={30} ry={11} fill="#fff" opacity={0.8} /><ellipse cx={14} cy={-7} rx={18} ry={11} fill="#fff" opacity={0.8} /></g>)}
-          </g>
-          {[0.35, 0.6].map((depth, k) => (
-            <g key={depth} transform={`translate(${-cam * depth} 0)`}>
-              {Array.from({ length: Math.ceil((zone.width * depth + VIEW) / 150) }, (_, i) => (
-                <path key={i} d={`M${i * 150 - 90} ${FLOOR} Q${i * 150} ${60 + k * 60 + (i % 3) * 14} ${i * 150 + 90} ${FLOOR} Z`} fill={zone.hills[k]} />
-              ))}
-            </g>
-          ))}
-          <g transform={`translate(${-cam} 0)`}>
-            <rect x={0} y={FLOOR} width={zone.width} height={H - FLOOR} fill={zone.ground[1]} stroke={INK} strokeWidth={2} />
-            <rect x={0} y={FLOOR} width={zone.width} height={9} fill={zone.ground[0]} stroke={INK} strokeWidth={1.5} />
-            {Array.from({ length: Math.floor(zone.width / 46) }, (_, i) => (
-              <g key={i} transform={`translate(${i * 46 + 20} ${FLOOR})`}>
-                <path d="M-5 0 q2 -8 4 0 q2 -11 4 0 q2 -6 3 0" fill={zone.ground[0]} />
-                {i % 3 === 0 && <circle cx={14} cy={-3} r={3} fill={["#ff7ab6", "#fff", "#ffd23f"][i % 9 / 3]} stroke={INK} />}
-                <circle cx={6} cy={18 + (i % 4) * 4} r={2.5} fill={INK} opacity={0.18} />
-              </g>
-            ))}
-            {zone.platforms.map((p) => (
-              <g key={p.x} stroke={INK} strokeWidth={1.8}>
-                <path d={`M${p.x} ${p.y} h${p.w} q4 8 -6 13 q-${p.w / 2 - 6} 10 -${p.w - 12} 0 q-10 -5 -6 -13 Z`} fill={zone.ground[1]} />
-                <rect x={p.x - 3} y={p.y - 2} width={p.w + 6} height={7} rx={3.5} fill={zone.ground[0]} />
-              </g>
-            ))}
-            {s.drops.map((d, i) => <polygon key={i} points={`${d.x},${d.y - 18} ${d.x + 7},${d.y - 10} ${d.x},${d.y - 2} ${d.x - 7},${d.y - 10}`} fill="#67e8f9" stroke={INK} strokeWidth={1.5} className="animate-pulse" />)}
-            {s.mobs.filter((m) => !m.dead).map((m) => (
-              <g key={m.id} transform={`translate(${m.x} ${m.y})`}>
-                <g transform={`scale(${(m.boss ? 2.3 : 1) * -m.dir} ${m.boss ? 2.3 : 1})`}><Critter beast={m.beast} hurt={m.hurt > 0} boss={m.boss} /></g>
-                {(m.hp < m.max || m.boss) && (
-                  <g transform={`translate(0 ${m.boss ? -84 : -40})`}>
-                    <rect x={-20} width={40} height={5} rx={2} fill={INK} />
-                    <rect x={-19} y={1} width={38 * (m.hp / m.max)} height={3} fill="#f43f5e" />
-                    {m.boss && <text y={-4} textAnchor="middle" fontSize={10} fontWeight="bold" fill="#fff" stroke={INK} strokeWidth={2.5} paintOrder="stroke">{m.name}</text>}
-                  </g>
-                )}
-              </g>
-            ))}
-            <foreignObject x={behind.x - 20 - s.face * 26} y={behind.y - 42} width={44} height={46} style={{ pointerEvents: "none" }}>
-              <div className="flex h-full w-full items-end justify-center">{navi}</div>
-            </foreignObject>
-            <g transform={`translate(${s.x} ${s.y}) scale(${s.face} 1)`} opacity={s.safe > 0 && Math.floor(s.safe * 10) % 2 ? 0.4 : 1}>
-              <Chibi swing={s.swing > 0.15} walking={s.vx !== 0 && s.grounded} />
-              {s.swing > 0.15 && <path d="M18 -40 Q44 -20 18 2" fill="none" stroke="#fff" strokeWidth={4} opacity={0.9} />}
-            </g>
-            {s.burst > 0 && <circle cx={s.x} cy={s.y - 20} r={(0.4 - s.burst) * 280} fill="none" stroke="#67e8f9" strokeWidth={6} opacity={s.burst * 2.2} />}
-            {s.pops.map((p, i) => <text key={i} x={p.x} y={p.y} textAnchor="middle" fontSize={13} fontWeight="bold" fill={p.bad ? "#ff5d73" : "#ffe45e"} stroke={INK} strokeWidth={3} paintOrder="stroke">{p.text}</text>)}
-          </g>
-          <g transform="translate(8 8)">
-            <rect width={104} height={12} rx={6} fill={INK} />
-            <rect x={2} y={2} width={100 * (s.hp / s.maxHp)} height={8} rx={4} fill="#ff5d73" />
-            <text x={52} y={9} textAnchor="middle" fontSize={8} fontWeight="bold" fill="#fff">{s.hp}/{s.maxHp}</text>
-          </g>
-          {!boss.dead && s.boss === false && <text x={VIEW - 8} y={17} textAnchor="end" fontSize={9} fontWeight="bold" fill="#fff" stroke={INK} strokeWidth={2.5} paintOrder="stroke">Boss {Math.max(0, Math.round((boss.x - s.x) / 20))}m ▶</text>}
-        </svg>
+      <div className="relative overflow-hidden rounded-xl border-4 border-amber-800" style={{ background: zone.sky[0] }}>
+        <div ref={box} className="aspect-[3/2] w-full" />
+        {/* Your Navi, in whatever skin it wears, drawn over the game. */}
+        <div className="pointer-events-none absolute flex h-0 w-0 items-end justify-center" style={{ left: `${((behind.x - s.face * 26 - cam) / VIEW) * 100}%`, top: `${(behind.y / H) * 100}%` }}>
+          <div className="absolute bottom-0 flex h-14 w-14 items-end justify-center">{navi}</div>
+        </div>
+        <div className="absolute left-2 top-2 h-3 w-28 overflow-hidden rounded-full border border-black bg-slate-900">
+          <div className="h-full bg-rose-500" style={{ width: `${(s.hp / s.maxHp) * 100}%` }} />
+          <span className="absolute inset-0 text-center text-[8px] font-bold leading-[10px] text-white">{s.hp}/{s.maxHp}</span>
+        </div>
+        {!boss.dead && !s.boss && <span className="absolute right-2 top-1 text-[10px] font-bold text-white" style={{ textShadow: "0 0 3px #000, 0 0 3px #000" }}>Boss {Math.max(0, Math.round((boss.x - s.x) / 20))}m ▶</span>}
+        {failed && <p className="absolute inset-0 flex items-center justify-center bg-slate-950/80 text-sm text-white" role="status">The zone did not load. Head home and try again.</p>}
       </div>
       {s.over && <p className="rounded border border-rose-400 p-2 text-center text-sm text-rose-100" role="status">You are knocked out. You keep half of what you carried.</p>}
       {s.boss && <p className="rounded border border-amber-300 p-2 text-center text-sm text-amber-100" role="status">{zone.boss.name} is beaten! Pick up the crystals, then head home.</p>}

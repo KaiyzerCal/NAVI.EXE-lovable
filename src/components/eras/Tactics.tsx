@@ -1,7 +1,10 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { active, asBattle, cast, COLS, cost, endTurn, Field, reach, reachable, ROWS, targets, think, tileKey, Unit, walk } from "@/lib/tactics";
-import { Battle, Kind, movesOf, stats } from "@/lib/monsters";
+import { Battle, movesOf, stats } from "@/lib/monsters";
 import { sfx } from "./chiptune";
+import type { BattleFx } from "./battleFx";
+import { useStage } from "./useStage";
+import { findPath } from "@/lib/walk";
 
 const TW = 26;
 const TH = 14;
@@ -11,22 +14,6 @@ const LEFT = -ROWS * TW - 6;
 const WIDTH = (COLS + ROWS) * TW + 12;
 const TOP = -70;
 const HEIGHT = (COLS + ROWS) * TH + 90;
-
-/** Each kind of ability lands with its own shapes. */
-const SPELL: Record<Kind, [string, string]> = {
-  flame: ["#ff7a1a", "▲"], flow: ["#38bdf8", "●"], growth: ["#4ade80", "✿"], signal: ["#fde047", "⚡"],
-  static: ["#c084fc", "▚"], data: ["#fb7185", "■"], plain: ["#ffffff", "✦"],
-};
-function Spell({ kind }: { kind: Kind }) {
-  const [color, glyph] = SPELL[kind];
-  return (
-    <span className="toon-spell absolute bottom-1 left-1/2 h-0 w-0" aria-hidden="true">
-      {Array.from({ length: 7 }, (_, i) => (
-        <span key={i} className="absolute text-xl font-black" style={{ color, textShadow: "0 0 4px #2b1a12", left: Math.cos((i * 6.28) / 7) * 24 - 8, top: Math.sin((i * 6.28) / 7) * 20 - 22 }}>{glyph}</span>
-      ))}
-    </span>
-  );
-}
 
 interface Props {
   start: Field;
@@ -41,6 +28,37 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, []);
   const me = active(f);
+
+  const board = useRef<HTMLDivElement>(null);
+  const { scene } = useStage<BattleFx>(async () => {
+    const { BattleFx, startBattleFx } = await import("./battleFx");
+    if (!board.current) return null;
+    const made = new BattleFx();
+    return { scene: made, game: startBattleFx(board.current, made) };
+  }, board);
+
+  // Fighters walk tile by tile instead of sliding straight there.
+  const [shown, setShown] = useState<Record<number, [number, number]>>(() => Object.fromEntries(start.units.map((u) => [u.id, [u.x, u.y]])));
+  const timers = useRef<number[]>([]);
+  const was = useRef(start);
+  useEffect(() => {
+    for (const u of f.units) {
+      const old = was.current.units.find((q) => q.id === u.id)!;
+      if (old.x === u.x && old.y === u.y) continue;
+      const open = (x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !f.rocks.includes(tileKey(x, y)) && !f.units.some((q) => q.hp > 0 && q.id !== u.id && q.x === x && q.y === y);
+      const path = findPath([old.x, old.y], [u.x, u.y], open);
+      path.forEach((spot, i) => timers.current.push(window.setTimeout(() => setShown((now) => ({ ...now, [u.id]: spot })), i * 150)));
+    }
+    was.current = f;
+  }, [f]);
+  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+
+  // The blow flies from the one who struck to the one it hit.
+  useEffect(() => {
+    if (!f.hit) return;
+    const at = (id: number) => { const u = f.units.find((q) => q.id === id)!; const p = iso(u.x, u.y); return { x: (p.sx - LEFT) / WIDTH, y: (p.sy - 16 - TOP) / HEIGHT }; };
+    scene.current?.strike(at(f.hit.by), at(f.hit.id), f.hit.kind);
+  }, [f.hit?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = me.side === "mine" && !f.over;
 
   // The other side plays one action at a time so you can follow it.
@@ -90,20 +108,20 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
       <div className="relative overflow-hidden rounded-xl border-4 border-amber-800 bg-gradient-to-b from-sky-400 to-emerald-900">
         <svg viewBox={`${LEFT} ${TOP} ${WIDTH} ${HEIGHT}`} className="block w-full">{tiles}</svg>
         {[...f.units].filter((u) => u.hp > 0).sort((a, b) => a.x + a.y - b.x - b.y).map((u) => {
-          const p = iso(u.x, u.y);
+          const p = iso(...(shown[u.id] ?? [u.x, u.y]));
           const max = stats(u).hp;
           return (
-            <div key={u.id} className="pointer-events-none absolute flex w-[16%] flex-col items-center justify-end transition-all duration-500" style={{ left: `${((p.sx - LEFT) / WIDTH) * 100}%`, top: `${((p.sy + 5 - TOP) / HEIGHT) * 100}%`, transform: "translate(-50%, -100%)", zIndex: 10 + u.x + u.y }}>
+            <div key={u.id} className="pointer-events-none absolute flex w-[16%] flex-col items-center justify-end transition-all duration-150 ease-linear" style={{ left: `${((p.sx - LEFT) / WIDTH) * 100}%`, top: `${((p.sy + 5 - TOP) / HEIGHT) * 100}%`, transform: "translate(-50%, -100%)", zIndex: 10 + u.x + u.y }}>
               {f.hit?.id === u.id && <span key={f.hit.n} className="fx-pop absolute -top-3 text-base font-black text-yellow-300" style={{ textShadow: "0 0 3px #000, 0 0 3px #000" }}>{f.hit.text}</span>}
               <span className="h-1.5 w-10 overflow-hidden rounded bg-slate-900"><span className={`block h-full ${u.side === "mine" ? "bg-emerald-400" : "bg-rose-500"}`} style={{ width: `${(u.hp / max) * 100}%` }} /></span>
               <span key={f.hit?.by === u.id ? `strike${f.hit.n}` : "idle"} className={f.hit?.by === u.id ? "toon-lunge" : undefined}>
                 <span className={`fx-bob block rounded-full drop-shadow-[0_3px_0_rgba(43,26,18,0.35)] ${u.id === me.id ? "ring-2 ring-amber-300" : ""}`}>{art(u)}</span>
               </span>
-              {f.hit?.id === u.id && <Spell key={`s${f.hit.n}`} kind={f.hit.kind} />}
             </div>
           );
         })}
         {f.hit && !f.units.find((u) => u.id === f.hit!.id && u.hp > 0) && <span key={f.hit.n} className="fx-pop absolute left-1/2 top-2 -translate-x-1/2 text-lg font-black text-yellow-300">{f.hit.text} KO!</span>}
+        <div ref={board} className="pointer-events-none absolute inset-0 z-30" aria-hidden="true" />
       </div>
       <p className="min-h-[2.5rem] rounded border-2 border-amber-800 bg-amber-50 px-3 py-1 text-xs text-slate-900" aria-live="polite">{f.log}</p>
       {f.over ? (

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import PageHeader from "@/components/PageHeader";
 import EraOne from "@/components/eras/EraOne";
 import EraArt from "@/components/eras/EraArt";
+import EraTwo from "@/components/eras/EraTwo";
+import AddGameArt from "@/components/eras/AddGameArt";
 
 const ERAS = [
   { n: 1, name: "Boot", feel: "A pixel RPG. One room, one promise, one voice." },
-  { n: 2, name: "Render", feel: "Base building with your partners. This is today's Navi." },
+  { n: 2, name: "Render", feel: "Base building with your partners. Your base, with your real level and quests." },
   { n: 3, name: "Living World", feel: "A city that lives, with residents who need you." },
   { n: 4, name: "Open Oasis", feel: "An open online world with parties and fast travel." },
   { n: 5, name: "Cinematic", feel: "Anime first, then live action and CGI." },
@@ -56,12 +58,8 @@ export default function EraPreviewPage() {
         <p className="text-sm text-muted-foreground">{current.feel}</p>
       </div>
       {era === 1 && <EraOne />}
-      {era === 2 && (
-        <div className="flex gap-2">
-          <Link to="/" className="flex-1 rounded border border-primary py-2 text-center text-sm text-primary">Open Navi</Link>
-          <Link to="/worlds" className="flex-1 rounded border border-border py-2 text-center text-sm">My World</Link>
-        </div>
-      )}
+      {era === 2 && <EraTwo />}
+      {era <= 2 && <AddGameArt />}
       {era >= 3 && <p className="text-xs text-muted-foreground">Concept only. This era is not playable yet.</p>}
       {ART[era].map(([slot, label]) => <EraArt key={slot} slot={slot} label={label} />)}
     </div>

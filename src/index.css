@@ -162,3 +162,32 @@
     );
   }
 }
+
+/* Era 1 look: pixel-game edges, monospace text and faint scanlines across the whole app. */
+html[data-era="1"] { --radius: 0px; }
+html[data-era="1"] body,
+html[data-era="1"] body :is(h1, h2, h3, h4, p, span, button, a, input, textarea, label, li) {
+  font-family: "Share Tech Mono", "Courier New", monospace;
+}
+html[data-era="1"] :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl) { border-radius: 0; }
+html[data-era="1"] img { image-rendering: pixelated; }
+html[data-era="1"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+}
+.static-reset {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(90deg, rgba(34, 211, 238, 0.25) 0 3px, transparent 3px 11px),
+    #05070f;
+  animation: static-shift 0.12s steps(2) infinite;
+}
+@keyframes static-shift {
+  0% { background-position: 0 0, 0 0; }
+  100% { background-position: 7px 11px, -13px 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .static-reset { animation: none; } }

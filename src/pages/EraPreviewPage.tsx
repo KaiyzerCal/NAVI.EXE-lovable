@@ -7,6 +7,7 @@ import EraOne from "@/components/eras/EraOne";
 import EraArt from "@/components/eras/EraArt";
 import EraTwo from "@/components/eras/EraTwo";
 import AddGameArt from "@/components/eras/AddGameArt";
+import { eraMode } from "@/lib/eraMode";
 
 const ERAS = [
   { n: 1, name: "Boot", feel: "A pixel RPG. One room, one promise, one voice." },
@@ -26,7 +27,7 @@ const ART: Record<number, [string, string][]> = {
 export default function EraPreviewPage() {
   const { user } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [era, setEra] = useState(1);
+  const [era, setEra] = useState<number>(() => (user && eraMode(user.id)) || 1);
 
   useEffect(() => {
     if (!user) return;

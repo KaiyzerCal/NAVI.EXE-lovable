@@ -5,6 +5,11 @@ import PixelRoom from "./PixelRoom";
 import PaintedScene from "./PaintedScene";
 import FightView from "./FightView";
 import BotGame from "./BotGame";
+import QuestLog from "./QuestLog";
+import { useAppData } from "@/contexts/AppDataContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { canReset, countQuests, newDay, restore, restoreCost, RESET_NEEDS, settle, World } from "@/lib/eraOneWorld";
+import { eraMode, setEraMode } from "@/lib/eraMode";
 import { useGameArt } from "./art";
 import { useEraSave } from "./useEraSave";
 import { playMusic, sfx, stopMusic } from "./chiptune";
@@ -44,6 +49,11 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [bot, setBot] = useState(false);
   const [remark, setRemark] = useState("");
   const [whole, setWhole] = useState(false);
+  const [boss, setBoss] = useState(false);
+  const [wiping, setWiping] = useState(false);
+  const { quests, questsLoading } = useAppData();
+  const { user } = useAuth();
+  const [mode, setMode] = useState(() => (user ? eraMode(user.id) : null));
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
@@ -54,8 +64,25 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     bot: `One letter back. I am still clumsy, ${held}. Calibrate me at the computer.`,
     promise: `Better. There is a lantern by the shelf. Say one more thing you will do, ${held}.`,
     door: `${held}. That is all of you. Whatever knocks now, we answer it together.`,
-    done: `The door is open, ${held}. The island is yours, and this room is still here.`,
+    done: save.world.reset
+      ? `The static took this room once, ${held}. We remember it. The island is where we are now.`
+      : canReset(save.world)
+        ? `${held}. Hear that? The static is gathering. Say when, and we go through it together.`
+        : save.world.waiting
+          ? `${save.world.waiting === 1 ? "Something is" : "Some things are"} at the door, ${held}. Finish what you meant to, and we push the static back.`
+          : `Quiet for now, ${held}. Log what you will do next.`,
   }[save.chapter];
+
+  const ready = !!save && save.step === "room";
+  const finished = quests.filter((q) => q.completed).map((q) => q.id).join(",");
+  // Feed the world from real life, and let a new day in.
+  useEffect(() => {
+    if (!ready || questsLoading) return;
+    update((s) => {
+      const world = countQuests(newDay(s.world, dayKey(new Date())), finished ? finished.split(",") : []);
+      return world === s.world ? s : { ...s, world };
+    });
+  }, [ready, questsLoading, finished, update]);
 
   // Type the line out one letter at a time.
   useEffect(() => {
@@ -98,6 +125,29 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     else { setRemark(""); setText(""); update((s) => ({ ...s, promise: value.slice(0, 120) })); }
   };
 
+  const world = (change: (w: World) => World) => update((s) => ({ ...s, world: change(s.world) }));
+
+  const roam = () => {
+    const strength = newSave(0);
+    const hard = save.world.static >= 70;
+    if (hard) strength.levels = { mine: 1, forge: 2, dome: 2, gate: 2 };
+    const f = startFight(strength, hard ? 3 : 1, hard ? 2 : 1, Math.random());
+    setFight({ ...f, line: hard ? "The static is thick. Something big comes through." : "A rogue program noses in." });
+  };
+
+  const faceStatic = () => {
+    const strength = newSave(0);
+    strength.levels = { mine: 1, forge: 3, dome: 3, gate: 2 };
+    setBoss(true);
+    setFight({ ...startFight(strength, 5, 2, Math.random()), line: "The static takes a shape. This is the last night of this universe." });
+  };
+
+  const afterReset = () => {
+    setWiping(false);
+    if (user && mode === 1) { setEraMode(user.id, 2); setMode(2); }
+    onIsland?.();
+  };
+
   const door = (second: boolean) => {
     const strength = newSave(0);
     if (second) strength.levels = { mine: 1, forge: 2, dome: 2, gate: 2 };
@@ -108,7 +158,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const visit = (place: string) => {
     if (place === "Door" && save.chapter === "tap") return door(false);
     if (place === "Door" && save.chapter === "door") return door(true);
-    if (place === "Door" && save.chapter === "done") return onIsland?.();
+    if (place === "Door" && save.chapter === "done" && save.world.waiting > 0 && !save.world.reset) return roam();
     if (place === "Computer" && save.chapter === "bot") return setBot(true);
     setRemark(LOOK[place]);
   };
@@ -169,12 +219,9 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           () => update((s) => ({ ...s, promise: "" })),
         )}
       {inRoom && save.chapter === "done" && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            Lantern streak: {save.streak} day{save.streak === 1 ? "" : "s"}.{save.lastKept === today ? " Lit for today. Come back tomorrow." : ""}
-          </p>
-          <button className="w-full rounded border border-amber-400 py-2 text-sm text-amber-100" onClick={() => onIsland?.()}>Step onto the island</button>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Lantern streak: {save.streak} day{save.streak === 1 ? "" : "s"}.{save.lastKept === today ? " Lit for today." : ""}
+        </p>
       )}
     </div>
   );
@@ -184,7 +231,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
         label: p.id,
         x: p.x,
         y: p.y,
-        ready: p.id === CHAPTERS[save.chapter].where && (save.chapter !== "done" || save.lastKept !== today),
+        ready: p.id === CHAPTERS[save.chapter].where && (save.chapter !== "done" || (!save.world.reset && save.world.waiting > 0)),
         onPick: () => visit(p.id),
       }))
     : [];
@@ -203,15 +250,26 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           partners={[]}
           naviArt={urls?.["navi1.webp"]}
           sound={sound}
-          winLabel="Take back a piece of yourself"
-          onEnd={(f) => { setFight(null); if (f.over === "won") progress(advance); }}
+          winLabel={save.chapter !== "done" ? "Take back a piece of yourself" : boss ? "Let it wash over us" : "Settle it"}
+          onEnd={(f) => {
+            setFight(null);
+            setBoss(false);
+            if (f.over !== "won") {
+              if (save.chapter === "done" && !boss) world((w) => ({ ...w, static: Math.min(100, w.static + 5) }));
+              return;
+            }
+            if (save.chapter !== "done") return progress(advance);
+            if (boss) { world((w) => ({ ...w, reset: true, waiting: 0, static: 0 })); setWiping(true); window.setTimeout(afterReset, 3200); return; }
+            world((w) => settle(w, f.rogue));
+            play("win");
+          }}
         />
       ) : bot ? (
         <BotGame sound={sound} onDone={() => { setBot(false); progress(advance); }} />
       ) : urls ? (
         <>
         <PaintedScene
-          className={`${whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"} transition-[filter] duration-1000 ${save.step === "stand" || save.letters > 1 ? "brightness-125" : ""}`}
+          className={`${whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"} transition-[filter] duration-1000 ${save.step === "stand" || save.world.restored > 2 ? "brightness-125" : ""}`}
           background={urls["room.webp"]}
           alt="A dim bedroom with a glowing computer"
           hero={{ src: urls["hero1.webp"], x: 45.5, y: 62.5, height: 20.3 }}
@@ -237,13 +295,72 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
         </>
       )}
       {!fight && !bot && dialog}
+      {!fight && !bot && inRoom && (
+        <>
+          {save.chapter === "done" && !save.world.reset && (
+            <div className="rounded-lg border border-fuchsia-500/50 bg-slate-950/90 p-3 font-mono space-y-2">
+              <div className="flex justify-between text-xs text-fuchsia-100">
+                <span>STATIC {save.world.static}%</span>
+                <span>✦ {save.world.sparks} sparks · {save.world.wins} settled</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded bg-slate-800">
+                <div className="h-full bg-fuchsia-500 transition-all duration-700" style={{ width: `${save.world.static}%` }} />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  className="flex-1 rounded border border-cyan-700 py-2 text-xs text-cyan-100 disabled:opacity-40"
+                  disabled={!save.world.waiting}
+                  onClick={roam}
+                >
+                  Rogue programs: {save.world.waiting}
+                </button>
+                <button
+                  className="flex-1 rounded border border-amber-400 py-2 text-xs text-amber-100 disabled:opacity-40"
+                  disabled={save.world.sparks < restoreCost(save.world.restored)}
+                  onClick={() => { world(restore); play("build"); }}
+                >
+                  Restore room {save.world.restored} → {save.world.restored + 1} (✦{restoreCost(save.world.restored)})
+                </button>
+              </div>
+              {canReset(save.world) ? (
+                <button
+                  className="w-full animate-pulse rounded border-2 border-fuchsia-400 py-2 text-sm text-fuchsia-100"
+                  onClick={() => { if (window.confirm("Face the static? Win and this universe resets into Era 2. Your real quests, level and Navi stay.")) faceStatic(); }}
+                >
+                  Face the static
+                </button>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  The reset unlocks at room {RESET_NEEDS.restored} and {RESET_NEEDS.wins} programs settled. Stay as long as you like.
+                </p>
+              )}
+              {save.world.dex.length > 0 && <p className="text-[11px] capitalize text-muted-foreground">Settled: {save.world.dex.join(", ").toLowerCase()}</p>}
+            </div>
+          )}
+          <QuestLog onFinish={() => play("gain")} />
+          {user && (
+            <button
+              className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100"
+              aria-pressed={mode === 1}
+              onClick={() => { const next = mode === 1 ? null : 1; setEraMode(user.id, next); setMode(next); }}
+            >
+              {mode === 1 ? "Era 1 is your Navi. Tap to switch back." : "Play Era 1 as my Navi"}
+            </button>
+          )}
+        </>
+      )}
+      {wiping && (
+        <div className="static-reset fixed inset-0 z-[70] flex items-center justify-center p-6 text-center" role="status">
+          <p className="bg-black/80 px-4 py-3 font-mono text-cyan-100">The static resets the universe. Hold on to me.</p>
+        </div>
+      )}
       <div className="flex justify-between text-xs text-muted-foreground">
         <button
           onClick={() => {
             if (!window.confirm("Restart Era 1 from the beginning?")) return;
             localStorage.removeItem(OLD_KEY);
-            setFight(null); setBot(false); setRemark(""); setText("");
-            update(() => ({ ...NEW_SAVE }));
+            setFight(null); setBoss(false); setBot(false); setRemark(""); setText("");
+            update((old) => ({ ...NEW_SAVE, world: { ...NEW_SAVE.world, seen: old.world.seen } }));
           }}
         >
           Start over

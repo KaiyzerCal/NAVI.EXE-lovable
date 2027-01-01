@@ -15,6 +15,7 @@ import { FeedProvider } from "@/contexts/FeedContext";
 import { UnreadMessagesProvider } from "@/contexts/UnreadMessagesContext";
 import AppSidebar from "@/components/AppSidebar";
 import NaviCompanion from "@/components/navi/NaviCompanion";
+import EraSkin from "@/components/eras/EraSkin";
 import { naviReact } from "@/lib/naviBuddy";
 import { momentFor } from "@/lib/naviEmotes";
 import Onboarding from "@/components/Onboarding";
@@ -295,6 +296,7 @@ function AppShell() {
       <div className="flex min-h-screen">
         <AppSidebar />
         <NaviCompanion />
+        <EraSkin />
         {/* AppSidebar renders only a fixed-position hamburger + overlay Sheet
             on mobile (no docked column), so extra top clearance keeps that
             button from sitting on top of page content. */}

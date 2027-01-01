@@ -4,7 +4,10 @@ export type Step = "signal" | "name" | "ask" | "wait" | "stand" | "room";
 /** What comes after the opening, in order. */
 export type Chapter = "tap" | "bot" | "promise" | "door" | "done";
 
+import { NEW_WORLD, World } from "./eraOneWorld";
+
 export interface EraOneSave {
+  world: World;
   v: 1;
   step: Step;
   chapter: Chapter;
@@ -21,7 +24,7 @@ export interface EraOneSave {
 }
 
 export const NEW_SAVE: EraOneSave = {
-  v: 1, step: "signal", name: "", promise: "", smaller: 0,
+  world: NEW_WORLD, v: 1, step: "signal", name: "", promise: "", smaller: 0,
   chapter: "tap", letters: 0, streak: 0, lastKept: "", updatedAt: 0,
 };
 
@@ -76,7 +79,7 @@ export const CHAPTERS: Record<Chapter, { todo: string; where: string }> = {
   bot: { todo: "Calibrate bot", where: "Computer" },
   promise: { todo: "Light the lantern", where: "Lantern" },
   door: { todo: "Open the door", where: "Door" },
-  done: { todo: "Tend the lantern", where: "Lantern" },
+  done: { todo: "Settle what is at the door", where: "Door" },
 };
 const ORDER: Chapter[] = ["tap", "bot", "promise", "door", "done"];
 

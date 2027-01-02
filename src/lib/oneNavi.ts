@@ -15,6 +15,8 @@ export interface Navi {
   bond?: Bond;
   /** Dungeons finished at least once. */
   cleared?: string[];
+  /** Pairs of programs already merged. */
+  fused?: string[];
 }
 export const NEW_NAVI: Navi = { v: 1, level: 5, xp: 0, skin: "NAVI", skins: ["NAVI"], updatedAt: 0 };
 

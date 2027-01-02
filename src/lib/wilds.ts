@@ -57,10 +57,13 @@ export interface Run {
   swing: number; burst: number; burstCd: number; safe: number;
   mobs: Mob[]; drops: Drop[]; pops: Pop[];
   crystals: number; xp: number; kills: number; boss: boolean; over: boolean;
+  /** Energy for spells, and the count of the current attack chain. */
+  mp: number; combo: number; chain: number; zap: number;
 }
-export interface Input { left: boolean; right: boolean; jump: boolean; attack: boolean; burst: boolean }
-export const IDLE: Input = { left: false, right: false, jump: false, attack: false, burst: false };
+export interface Input { left: boolean; right: boolean; jump: boolean; attack: boolean; burst: boolean; cast: boolean; mend: boolean }
+export const IDLE: Input = { left: false, right: false, jump: false, attack: false, burst: false, cast: false, mend: false };
 export const BURST_CD = 5;
+export const MAX_MP = 3;
 
 export function startRun(zoneId: string, level: number, edge: number): Run {
   const z = ZONES.find((q) => q.id === zoneId)!;
@@ -74,7 +77,7 @@ export function startRun(zoneId: string, level: number, edge: number): Run {
   const maxHp = 90 + level * 8 + edge * 10;
   return {
     zone: zoneId, x: 60, y: FLOOR, vx: 0, vy: 0, face: 1, grounded: true, hp: maxHp, maxHp, power: 12 + level * 2 + edge * 3,
-    swing: 0, burst: 0, burstCd: 0, safe: 1, mobs, drops: [], pops: [], crystals: 0, xp: 0, kills: 0, boss: false, over: false,
+    swing: 0, burst: 0, burstCd: 0, safe: 1, mobs, drops: [], pops: [], crystals: 0, xp: 0, kills: 0, boss: false, over: false, mp: MAX_MP, combo: 0, chain: 0, zap: 0,
   };
 }
 
@@ -83,7 +86,8 @@ export function stepRun(s: Run, input: Input, dt: number, rng: () => number = Ma
   const z = ZONES.find((q) => q.id === s.zone)!;
   const n: Run = { ...s, mobs: s.mobs.map((m) => ({ ...m })), drops: [...s.drops], pops: s.pops.map((p) => ({ ...p, t: p.t - dt, y: p.y - 30 * dt })).filter((p) => p.t > 0) };
   const tick = (v: number) => Math.max(0, v - dt);
-  n.swing = tick(n.swing); n.burst = tick(n.burst); n.burstCd = tick(n.burstCd); n.safe = tick(n.safe);
+  n.swing = tick(n.swing); n.burst = tick(n.burst); n.burstCd = tick(n.burstCd); n.safe = tick(n.safe); n.zap = tick(n.zap); n.chain = tick(n.chain);
+  if (n.chain === 0) n.combo = 0;
 
   // Walking, jumping, landing on ledges from above.
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -101,7 +105,18 @@ export function stepRun(s: Run, input: Input, dt: number, rng: () => number = Ma
   // Attacks reach a short way in front; the burst hits all around.
   const swinging = input.attack && n.swing === 0;
   const bursting = input.burst && n.burstCd === 0;
-  if (swinging) n.swing = 0.35;
+  // Swings in quick succession chain; the third one is a finisher.
+  if (swinging) { n.swing = 0.35; n.combo = (n.combo % 3) + 1; n.chain = 0.9; }
+  const finisher = swinging && n.combo === 3;
+  // A spell strikes everything in front; mending heals. Both spend energy.
+  const casting = input.cast && n.zap === 0 && n.mp >= 1;
+  if (casting) { n.mp -= 1; n.zap = 0.5; }
+  if (input.mend && n.zap === 0 && n.mp >= 2 && n.hp < n.maxHp) {
+    const heal = Math.round(n.maxHp * 0.35);
+    n.mp -= 2; n.zap = 0.5;
+    n.pops.push({ x: n.x, y: n.y - 60, text: `+${Math.min(heal, n.maxHp - n.hp)}`, t: 0.9 });
+    n.hp = Math.min(n.maxHp, n.hp + heal);
+  }
   if (bursting) { n.burstCd = BURST_CD; n.burst = 0.4; }
 
   for (const m of n.mobs) {
@@ -120,8 +135,9 @@ export function stepRun(s: Run, input: Input, dt: number, rng: () => number = Ma
     const size = m.boss ? 34 : 16;
     const reached = swinging && ahead > -10 && ahead < 46 + size && Math.abs(m.y - n.y) < 30 + size;
     const caught = bursting && Math.abs(m.x - n.x) < 110 && Math.abs(m.y - n.y) < 90;
-    if (reached || caught) {
-      const dmg = Math.max(1, Math.round(n.power * (caught ? 2.2 : 1) * (0.85 + rng() * 0.3)));
+    const zapped = casting && ahead > -10 && ahead < 210 && Math.abs(m.y - n.y) < 50 + size;
+    if (reached || caught || zapped) {
+      const dmg = Math.max(1, Math.round(n.power * (caught ? 2.2 : zapped ? 1.6 : finisher ? 1.8 : 1) * (0.85 + rng() * 0.3)));
       m.hp -= dmg;
       m.hurt = 0.25;
       m.x += (m.boss ? 4 : 14) * (m.x >= n.x ? 1 : -1);
@@ -130,6 +146,7 @@ export function stepRun(s: Run, input: Input, dt: number, rng: () => number = Ma
         m.hp = 0;
         m.dead = m.boss ? 1 : 7;
         n.kills += 1;
+        n.mp = Math.min(MAX_MP, n.mp + 1);
         n.xp += m.boss ? b.xp * 12 : b.xp;
         if (m.boss) n.boss = true;
         n.drops.push({ x: m.x, y: m.y, crystals: m.boss ? b.crystals * 20 : b.crystals });

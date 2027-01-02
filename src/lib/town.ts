@@ -61,6 +61,8 @@ export interface Town {
   /** Trained troops, and how many Static camps have fallen. */
   army?: { guard: number; ranger: number; breaker: number };
   camps?: number;
+  /** Friendship with each resident. */
+  folk?: Record<number, { level: number; chatted?: string; gifted?: string }>;
 }
 export interface Wallet { crystals: number; essence: number }
 

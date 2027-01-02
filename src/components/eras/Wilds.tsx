@@ -59,7 +59,7 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const map: Record<string, keyof Input> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "jump", " ": "jump", z: "attack", x: "burst" };
+    const map: Record<string, keyof Input> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "jump", " ": "jump", z: "attack", x: "burst", c: "cast", v: "mend" };
     const set = (on: boolean) => (e: KeyboardEvent) => { const k = map[e.key]; if (k) { e.preventDefault(); input.current[k] = on; } };
     const down = set(true), up = set(false);
     const drop = () => { input.current = { ...IDLE }; };
@@ -110,10 +110,16 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
         <button aria-label="Attack" className={`${pad} border-amber-800 bg-amber-500 text-slate-950`} {...hold("attack")}>⚔</button>
         <button aria-label="Burst" className={`${pad} border-cyan-900 bg-cyan-500 text-slate-950 ${s.burstCd > 0 ? "opacity-40" : ""}`} {...hold("burst")}>{s.burstCd > 0 ? Math.ceil(s.burstCd) : "✺"}</button>
       </div>
+      <div className="flex items-center gap-2" style={{ touchAction: "none" }}>
+        <button className={`${pad} flex-1 border-purple-900 bg-purple-600 text-sm text-white ${s.mp < 1 ? "opacity-40" : ""}`} {...hold("cast")}>✦ Data Bolt (1)</button>
+        <button className={`${pad} flex-1 border-rose-900 bg-rose-600 text-sm text-white ${s.mp < 2 ? "opacity-40" : ""}`} {...hold("mend")}>✚ Patch (2)</button>
+        <span className="text-sm text-cyan-100" aria-label={`${s.mp} energy`}>{"◆".repeat(s.mp)}<span className="opacity-30">{"◆".repeat(3 - s.mp)}</span></span>
+      </div>
+      {s.combo > 1 && <p className="text-center text-sm font-black text-amber-300">{s.combo === 3 ? "FINISHER!" : "Combo ×2"}</p>}
       <button className="w-full rounded border border-cyan-600 py-2 text-sm text-cyan-100" onClick={() => onLeave({ ...haul(s), boss: s.boss, kills: s.kills })}>
         Head home with ◆ {haul(s).crystals}
       </button>
-      <p className="text-[10px] text-muted-foreground">Burst recharges every {BURST_CD} seconds. Keyboard: arrows, space, Z and X.</p>
+      <p className="text-[10px] text-muted-foreground">Burst recharges every {BURST_CD} seconds. Three quick hits chain a finisher; beating a foe restores energy. Keyboard: arrows, space, Z, X, C, V.</p>
     </div>
   );
 }

@@ -181,6 +181,13 @@ export class WildScene extends Phaser.Scene {
     if (run.hp < before.hp) { this.cameras.main.shake(180, 0.014); this.cameras.main.flash(120, 255, 60, 80); }
     if (run.crystals > before.crystals) this.burstAt(run.x, run.y - 30, 0xffe45e, 10);
     if (run.grounded && !before.grounded) this.burstAt(run.x, run.y - 2, 0xd6c3a1, 7, 60);
+    if (run.zap > before.zap && run.mp < before.mp) {
+      const healed = run.hp > before.hp;
+      const beam = healed
+        ? this.add.circle(run.x, run.y - 24, 26, 0x4ade80, 0.5).setDepth(20)
+        : this.add.rectangle(run.x + run.face * 110, run.y - 22, 210, 14, 0xc084fc, 0.9).setStrokeStyle(2, 0xffffff).setDepth(20);
+      this.tweens.add({ targets: beam, alpha: 0, scaleY: healed ? 1.8 : 0.2, duration: 320, onComplete: () => beam.destroy() });
+    }
     if (run.burst > 0 && before.burst === 0) {
       const ring = this.add.circle(run.x, run.y - 20, 18).setStrokeStyle(5, 0x67e8f9).setDepth(20);
       this.tweens.add({ targets: ring, scale: 6.4, alpha: 0, duration: 400, onComplete: () => ring.destroy() });

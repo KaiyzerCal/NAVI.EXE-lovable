@@ -20,6 +20,10 @@ import DataDive from "./DataDive";
 import Dungeon from "./Dungeon";
 import War from "./War";
 import ArmyPanel from "./ArmyPanel";
+import FolkPanel from "./FolkPanel";
+import FusionLab from "./FusionLab";
+import { befriend } from "@/lib/folk";
+import { FUSE_COST } from "@/lib/fusion";
 import { campPay, train as drill } from "@/lib/war";
 import { DUNGEONS, reward } from "@/lib/dungeon";
 import { Deed, grow, nature, NATURES } from "@/lib/deck";
@@ -545,6 +549,13 @@ export default function EraTwo() {
           })}
         </div>
       </div>
+      <FolkPanel town={town} crystals={save.crystals} day={dayKey(new Date())} onBefriend={(id, how) => {
+        const day = dayKey(new Date());
+        const favour = befriend(save, town, id, how, day)[2];
+        update((s) => inTown(s, (w, t) => { const [wallet, next] = befriend(w, t, id, how, day); return [wallet, next]; }));
+        play("gain");
+        if (favour) say(`A friend gives back: ◆${favour.crystals} ✧${favour.essence}.`);
+      }} />
       {Town.canEndEra(town) && (
         <button className="w-full animate-pulse rounded border-2 border-fuchsia-400 py-3 text-sm text-fuchsia-100"
           onClick={() => { if (!window.confirm("Let the Static reset this island? Your Navi, skins, partners and gear stay. The town starts over, stronger.")) return; update((s) => inTown(s, (w, t) => [{ ...w, crystals: 60, essence: 90 }, Town.staticReset(t, Date.now())])); setSelected(null); say("The island falls into static... and rises again. Your Navi remembers all of it."); }}>
@@ -617,6 +628,7 @@ export default function EraTwo() {
       </button>
       {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
       <BondCard navi={navi} />
+      <FusionLab navi={navi} essence={save.essence} onFuse={(change) => { updateNavi(change); update((s) => ({ ...s, essence: s.essence - FUSE_COST })); play("win"); }} />
       <CommandDeck navi={navi} quests={save.quests} onChange={updateNavi} />
             </>)}
           </div>

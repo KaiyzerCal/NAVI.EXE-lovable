@@ -170,10 +170,10 @@ export default function EraTwo() {
 
   const story = save.told ? (done ? chapter.done : null) : chapter.intro[Math.min(line, chapter.intro.length - 1)];
   const art = urls?.["navi2.webp"];
-  const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={46} back={side === "mine"} />;
+  const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={58} back={side === "mine"} />;
 
   const stage = (screen: React.ReactNode, island = false) => (
-    <div className="fixed inset-0 z-[60] !m-0 overflow-y-auto bg-slate-950">
+    <div className="era-play fixed inset-0 z-[60] !m-0 overflow-y-auto bg-slate-950">
       {/* Battles are fought on your island, which stays in view behind the board. */}
       {island && (
         <div className="pointer-events-none fixed inset-0 opacity-60" aria-hidden="true">
@@ -191,7 +191,7 @@ export default function EraTwo() {
         level={navi.level}
         edge={edge(save, level)}
         sound={sound}
-        navi={<NaviFigure skin={navi.skin} art={art} px={40} />}
+        navi={<NaviFigure skin={navi.skin} art={art} px={56} />}
         onLeave={(r) => {
           const z = ZONES.find((q) => q.id === zone)!;
           setZone(null);
@@ -266,7 +266,7 @@ export default function EraTwo() {
   const tab = "flex flex-1 flex-col items-center rounded-xl border-b-4 py-1 text-[10px] font-bold";
 
   return (
-    <div className="fixed inset-0 z-[60] !m-0 overflow-hidden bg-sky-700">
+    <div className="era-play fixed inset-0 z-[60] !m-0 overflow-hidden bg-sky-700">
       <TownView
         town={town}
         partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
@@ -276,7 +276,7 @@ export default function EraTwo() {
         onTile={onTile}
         onBuilding={(x) => { if (!moving) { setSelected(x.id); setPlacing(null); setNote(""); setSheet(null); } }}
         onTalk={talk}
-        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={52} /></button>}
+        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={68} /></button>}
         fill
       />
       {levelled > 0 && (

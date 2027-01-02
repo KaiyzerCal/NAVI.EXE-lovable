@@ -92,7 +92,7 @@ export default function Wilds({ zoneId, level, edge, sound, navi, onLeave }: Pro
         <div ref={box} className="aspect-[3/2] w-full" />
         {/* Your Navi, in whatever skin it wears, drawn over the game. */}
         <div className="pointer-events-none absolute flex h-0 w-0 items-end justify-center" style={{ left: `${((behind.x - s.face * 26 - cam) / VIEW) * 100}%`, top: `${(behind.y / H) * 100}%` }}>
-          <div className="absolute bottom-0 flex h-14 w-14 items-end justify-center">{navi}</div>
+          <div className="absolute bottom-0 flex h-16 w-16 items-end justify-center">{navi}</div>
         </div>
         <div className="absolute left-2 top-2 h-3 w-28 overflow-hidden rounded-full border border-black bg-slate-900">
           <div className="h-full bg-rose-500" style={{ width: `${(s.hp / s.maxHp) * 100}%` }} />

@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 
 // A painted room or base that the hero and Navi walk around in. Positions are
 // percentages of the picture; on a narrow screen the camera follows the hero.
-export interface Walker { src: string; x: number; y: number; height: number }
+export interface Walker { src: string; x: number; y: number; height: number; /** Drawn instead of the painted picture. */ node?: ReactNode }
 export interface Hotspot { label: string; x: number; y: number; onPick: () => void; ready?: boolean; instant?: boolean }
 export interface Area { minX: number; maxX: number; minY: number; maxY: number }
 
@@ -24,7 +24,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const HIP = 64;
 
 // One painted figure cut into a body and two legs, so it can take steps.
-function Figure({ src, alt, height, refs, onTap }: { src: string; alt: string; height: number; refs: { root: (e: HTMLDivElement | null) => void }; onTap?: () => void }) {
+function Figure({ src, alt, height, node, refs, onTap }: { src: string; alt: string; height: number; node?: ReactNode; refs: { root: (e: HTMLDivElement | null) => void }; onTap?: () => void }) {
   return (
     <div
       ref={refs.root}
@@ -32,6 +32,7 @@ function Figure({ src, alt, height, refs, onTap }: { src: string; alt: string; h
       style={{ height: `${height}%` }}
       onPointerDown={onTap ? (e) => { e.stopPropagation(); onTap(); } : undefined}
     >
+      {node ? <div className="flex h-full items-end" role="img" aria-label={alt}>{node}</div> : (<>
       <img src={src} alt={alt} draggable={false} className="h-full w-auto max-w-none" style={{ clipPath: `inset(0 0 ${100 - HIP}% 0)` }} />
       {[[0, 50], [50, 0]].map(([l, r], i) => (
         <img
@@ -44,6 +45,7 @@ function Figure({ src, alt, height, refs, onTap }: { src: string; alt: string; h
           style={{ clipPath: `inset(${HIP - 2}% ${r}% 0 ${l}%)`, transformOrigin: `50% ${HIP}%` }}
         />
       ))}
+      </>)}
     </div>
   );
 }
@@ -144,7 +146,7 @@ export default function PaintedScene({ background, hero, navi, area, alt, hotspo
       >
         <img src={background} alt={alt} draggable={false} className="h-full w-full" />
         <Figure src={hero.src} alt="You" height={hero.height} refs={{ root: (e) => { heroEl.current = e; } }} />
-        <Figure src={navi.src} alt="Your Navi" height={navi.height} refs={{ root: (e) => { naviEl.current = e; } }} onTap={onNavi} />
+        <Figure src={navi.src} alt="Your Navi" height={navi.height} node={navi.node} refs={{ root: (e) => { naviEl.current = e; } }} onTap={onNavi} />
         {layer}
         {hotspots?.map((h) => (
           <button

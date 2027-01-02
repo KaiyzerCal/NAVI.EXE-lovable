@@ -15,7 +15,7 @@ export default function SkinPicker({ navi, art, onWear }: { navi: Navi; art?: st
           <li key={s}>
             <button aria-pressed={navi.skin === s} onClick={() => onWear(s)} className={`w-full rounded border p-1 text-[10px] ${navi.skin === s ? "border-amber-400" : "border-border"}`}>
               <span className="flex h-12 items-end justify-center"><NaviFigure skin={s} art={art} px={44} /></span>
-              <span className="block truncate">{s === "NAVI" ? "Original" : s}</span>
+              <span className="block truncate">{s === "NAVI" ? "My skin" : s}</span>
               <span className="block text-muted-foreground">{SPECIES[s].kind}</span>
             </button>
           </li>

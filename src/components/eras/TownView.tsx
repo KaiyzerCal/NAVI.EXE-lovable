@@ -39,7 +39,7 @@ export default function TownView({ town, partners, placing, selected, raiding, o
         building: (b) => hooks.current.onBuilding(b),
         talk: (who) => hooks.current.onTalk(who === "you" ? null : who),
         navi: (x, y, scale, facing) => {
-          if (pet.current) pet.current.style.transform = `translate(${x}px, ${y}px) scale(${(scale * facing) / 1.35}, ${scale / 1.35})`;
+          if (pet.current) pet.current.style.transform = `translate(${x}px, ${y}px) scale(${(scale * facing) / 1.1}, ${scale / 1.1})`;
         },
         ready: () => setStatus("ready"),
       });
@@ -64,7 +64,7 @@ export default function TownView({ town, partners, placing, selected, raiding, o
     <div className={`overflow-hidden bg-gradient-to-b from-sky-500 via-sky-700 to-indigo-950 ${fill ? "absolute inset-0" : "relative rounded-xl border-2 border-cyan-600/60"}`}>
       <div ref={box} className={`touch-none ${fill ? "h-full w-full" : "h-[62vh] min-h-[340px]"}`} aria-label="Your town" data-status={status} />
       <div ref={pet} className="pointer-events-none absolute left-0 top-0 h-0 w-0" style={{ visibility: status === "ready" ? "visible" : "hidden" }}>
-        <div className="absolute -left-12 -top-24 h-24 w-24">
+        <div className="absolute -left-12 -top-20 h-24 w-24">
           <div className="fx-bob flex h-full w-full items-end justify-center">{navi}</div>
         </div>
       </div>

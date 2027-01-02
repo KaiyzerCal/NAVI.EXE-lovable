@@ -247,7 +247,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     : [];
 
   return (
-    <div className="space-y-3">
+    <div className="era-play space-y-3">
       {!inside && (
       <div className="rounded border-2 border-cyan-500/80 bg-slate-950/85 font-mono text-xs text-cyan-50">
         <p className="bg-cyan-700/80 px-2 py-0.5 font-bold">TO-DO</p>
@@ -277,7 +277,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           start={fight}
           partners={[]}
           naviArt={urls?.["navi1.webp"]}
-          naviNode={navi && navi.skin !== "NAVI" ? <NaviFigure skin={navi.skin} pixel px={112} back /> : undefined}
+          naviNode={navi ? <NaviFigure skin={navi.skin} pixel px={112} back /> : undefined}
           sound={sound}
           tea={save.world.tea}
           foeArt={foes?.[eraOneArt(fight.rogue)]}
@@ -320,7 +320,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           background={urls["room.webp"]}
           alt="A dim bedroom with a glowing computer"
           hero={{ src: urls["hero1.webp"], x: 45.5, y: 62.5, height: 20.3 }}
-          navi={{ src: urls["navi1.webp"], x: 54, y: 62, height: 17.3 }}
+          navi={{ src: urls["navi1.webp"], x: 54, y: 62, height: 17.3, node: <NaviFigure skin={navi?.skin ?? "NAVI"} px={96} /> }}
           area={{ minX: 20, maxX: 82, minY: 44, maxY: 84 }}
           hotspots={hotspots}
         />

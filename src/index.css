@@ -78,7 +78,7 @@
     --secondary-foreground: 0 0% 100%;
 
     --muted: 228 30% 15%;
-    --muted-foreground: 220 15% 50%;
+    --muted-foreground: 215 22% 70%;
 
     --accent: 185 100% 50%;
     --accent-foreground: 228 50% 6%;
@@ -251,3 +251,17 @@ html[data-era="2"] body { background-image: linear-gradient(180deg, rgba(56, 189
 @keyframes gb-lunge-up { 50% { transform: translate(18px, -14px); } }
 @keyframes gb-lunge-down { 50% { transform: translate(-18px, 14px); } }
 @media (prefers-reduced-motion: reduce) { .toon-squash, .toon-grow, .toon-lunge, .toon-wave, .gb-from-left, .gb-from-right, .gb-blink, .gb-lunge-up, .gb-lunge-down { animation: none; } .gb-wipe { display: none; } }
+
+/* The game screens are always dark, whatever the app theme, with text big and bright enough for a phone. */
+.era-play {
+  --background: 228 50% 6%;
+  --foreground: 200 30% 96%;
+  --card: 228 40% 10%;
+  --muted-foreground: 210 30% 82%;
+  --border: 215 40% 48%;
+  --primary: 185 100% 60%;
+  color: hsl(var(--foreground));
+}
+.era-play .text-\[9px\], .era-play .text-\[10px\] { font-size: 12px; line-height: 1.35; }
+.era-play .text-\[11px\], .era-play .text-xs { font-size: 13px; line-height: 1.4; }
+.era-play button:disabled { opacity: 0.6; }

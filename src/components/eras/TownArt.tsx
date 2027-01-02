@@ -121,6 +121,7 @@ export function BuildingArt({ b, age }: { b: Pick<Building, "kind" | "level" | "
       </>
     ),
     dojo: () => (<>{house(undefined, "#1f2937", 0.75)}<Roof w={0.95} y={h - 3} h={7} color="#dc2626" /><Roof w={0.6} y={h + 7} h={10} color="#1f2937" /></>),
+    barracks: () => (<>{house(undefined, "#334155", 0.8)}<rect x={-1} y={-h - 40 - L} width={2} height={20} fill="#475569" /><polygon points={pts([[1, -h - 40 - L], [20, -h - 34 - L], [1, -h - 28 - L]])} fill="#38bdf8" /><circle cx={-18} cy={-6} r={7} fill="#38bdf8" stroke="#0f172a" strokeWidth={2} /></>),
     lab: () => house(<><circle cx={0} cy={-h - 20 - L} r={6 + L / 3} fill="#a78bfa" opacity={0.85} className="animate-pulse" /><ellipse cx={0} cy={-h - 20 - L} rx={14} ry={4} fill="none" stroke="#c4b5fd" /></>, c.roof, 0.6),
     harbor: () => (
       <>

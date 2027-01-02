@@ -18,6 +18,9 @@ import NaviFigure from "./NaviFigure";
 import CommandDeck, { BondCard } from "./CommandDeck";
 import DataDive from "./DataDive";
 import Dungeon from "./Dungeon";
+import War from "./War";
+import ArmyPanel from "./ArmyPanel";
+import { campPay, train as drill } from "@/lib/war";
 import { DUNGEONS, reward } from "@/lib/dungeon";
 import { Deed, grow, nature, NATURES } from "@/lib/deck";
 import { dayKey } from "@/lib/eraOne";
@@ -45,6 +48,7 @@ export default function EraTwo() {
   const [levelled, setLevelled] = useState(0);
   const [diving, setDiving] = useState(false);
   const [delve, setDelve] = useState<string | null>(null);
+  const [march, setMarch] = useState<number | null>(null);
   const [playing, setPlaying] = useState(true);
   const [sheet, setSheet] = useState<"build" | "adventure" | "quests" | "navi" | null>(null);
   const wasLevel = useRef(0);
@@ -261,6 +265,28 @@ export default function EraTwo() {
         }}
       />,
       true,
+    );
+  }
+
+  if (march !== null) {
+    return stage(
+      <War
+        camp={march}
+        army={town.army ?? { guard: 0, ranger: 0, breaker: 0 }}
+        dojo={Town.levelOf(town, "dojo")}
+        naviLevel={navi.level}
+        sound={sound}
+        navi={<NaviFigure skin={navi.skin} art={art} px={32} />}
+        onLeave={(won, survivors) => {
+          const pay = campPay(march);
+          setMarch(null);
+          update((s) => inTown(s, (w, t) => [won ? { ...w, crystals: w.crystals + pay.crystals, essence: w.essence + pay.essence } : w, { ...t, army: survivors, camps: won ? Math.max(t.camps ?? 0, march + 1) : t.camps }]));
+          if (!won) return say("The army is back. Train more and try again.");
+          updateNavi((n) => train(n, questXp(n) * 2).navi);
+          bond("wins");
+          say(`Camp destroyed: ◆${pay.crystals} ✧${pay.essence}.`);
+        }}
+      />,
     );
   }
 
@@ -527,6 +553,7 @@ export default function EraTwo() {
       )}
             </>)}
             {panel === "adventure" && (<>
+      <ArmyPanel town={town} crystals={save.crystals} onTrain={(u) => { update((s) => inTown(s, (w, t) => drill(w, t, u))); play("build"); }} onMarch={(c) => { setNote(""); setSheet(null); setMarch(c); }} />
       <div className="grid grid-cols-2 gap-2">
         {Object.values(DUNGEONS).map((d) => (
           <button key={d.id} className="era-card era-static rounded-xl border-2 border-indigo-300/70 p-2 text-left text-sm text-cyan-50" onClick={() => { setNote(""); setSheet(null); setDelve(d.id); }}>

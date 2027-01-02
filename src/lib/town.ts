@@ -3,7 +3,7 @@
 
 export type Kind =
   | "hall" | "mine" | "forge" | "dome" | "gate" | "house" | "store" | "clinic" | "dojo" | "turret" | "market" | "park" | "lab" | "harbor"
-  | "wall" | "lamp" | "tree" | "banner" | "fountain" | "statue" | "road";
+  | "barracks" | "wall" | "lamp" | "tree" | "banner" | "fountain" | "statue" | "road";
 
 export interface Def {
   name: string;
@@ -31,6 +31,7 @@ export const DEFS: Record<Kind, Def> = {
   tree: { name: "Crystal Tree", about: "Pretty, and happy residents dig more.", crystals: 25, essence: 5, hall: 1, count: (h) => 4 + h * 2, levels: false },
   store: { name: "Storehouse", about: "Holds more of what your mines dig.", crystals: 60, essence: 15, hall: 2, count: (h) => 1 + Math.floor(h / 4), levels: true },
   wall: { name: "Firewall", about: "Holds the Static back during raids.", crystals: 8, essence: 2, hall: 2, count: (h) => h * 8, levels: true },
+  barracks: { name: "Barracks", about: "Trains an army to take on the Static camps.", crystals: 70, essence: 20, hall: 2, count: () => 1, levels: true },
   turret: { name: "Scan Turret", about: "Shoots at the Static during raids.", crystals: 70, essence: 30, hall: 2, count: (h) => Math.floor(h / 2) + 1, levels: true },
   park: { name: "Park", about: "A place to rest. Big boost to happiness.", crystals: 60, essence: 20, hall: 2, count: (h) => 1 + Math.floor(h / 3), levels: true },
   banner: { name: "Banner", about: "Your colours. Your Navi stands taller.", crystals: 30, essence: 15, hall: 2, count: () => 6, levels: false },
@@ -57,6 +58,9 @@ export interface Town {
   /** How many times the Static has reset this island. */
   cycle: number;
   happyNote?: string;
+  /** Trained troops, and how many Static camps have fallen. */
+  army?: { guard: number; ranger: number; breaker: number };
+  camps?: number;
 }
 export interface Wallet { crystals: number; essence: number }
 

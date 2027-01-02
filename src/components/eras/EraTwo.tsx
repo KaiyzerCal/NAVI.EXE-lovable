@@ -22,6 +22,9 @@ import War from "./War";
 import ArmyPanel from "./ArmyPanel";
 import FolkPanel from "./FolkPanel";
 import FusionLab from "./FusionLab";
+import Friends, { Rival } from "./Friends";
+import { SPECIES } from "@/lib/monsters";
+import { NEW_NAVI, naviMon } from "@/lib/oneNavi";
 import { befriend } from "@/lib/folk";
 import { FUSE_COST } from "@/lib/fusion";
 import { campPay, train as drill } from "@/lib/war";
@@ -53,6 +56,7 @@ export default function EraTwo() {
   const [diving, setDiving] = useState(false);
   const [delve, setDelve] = useState<string | null>(null);
   const [march, setMarch] = useState<number | null>(null);
+  const [duel, setDuel] = useState<{ field: Field; rival: Rival } | null>(null);
   const [playing, setPlaying] = useState(true);
   const [sheet, setSheet] = useState<"build" | "adventure" | "quests" | "navi" | null>(null);
   const wasLevel = useRef(0);
@@ -266,6 +270,25 @@ export default function EraTwo() {
           update(winArena);
           play("win");
           say(`You beat ${rival.who} and ${rival.navi}. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
+        }}
+      />,
+      true,
+    );
+  }
+
+  if (duel) {
+    return stage(
+      <Tactics
+        start={duel.field}
+        sound={sound}
+        art={(u) => program(u.species, u.side)}
+        onEnd={(b) => {
+          setDuel(null);
+          if (b.over !== "won") return say(`${duel.rival.name}'s Navi takes this one.`);
+          updateNavi((n) => train(n, lesson(b)).navi);
+          bond("wins");
+          play("win");
+          say(`You beat ${duel.rival.name}'s Navi.`);
         }}
       />,
       true,
@@ -564,6 +587,12 @@ export default function EraTwo() {
       )}
             </>)}
             {panel === "adventure" && (<>
+      <Friends navi={navi} onNavi={updateNavi} onBattle={(r) => {
+        const skin = SPECIES[r.skin] ? r.skin : "NAVI";
+        const theirs = { ...naviMon({ ...NEW_NAVI, level: r.level, skin, skins: [skin] }), name: `${r.name}'s Navi` };
+        setNote(""); setSheet(null);
+        setDuel({ rival: r, field: startField(arenaTeams(save, navi, level).mine, [theirs], `${r.name}'s Navi steps into the ring.`) });
+      }} />
       <ArmyPanel town={town} crystals={save.crystals} onTrain={(u) => { update((s) => inTown(s, (w, t) => drill(w, t, u))); play("build"); }} onMarch={(c) => { setNote(""); setSheet(null); setMarch(c); }} />
       <div className="grid grid-cols-2 gap-2">
         {Object.values(DUNGEONS).map((d) => (

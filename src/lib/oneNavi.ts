@@ -13,6 +13,8 @@ export interface Navi {
   /** Moves picked for the command deck. */
   deck?: string[];
   bond?: Bond;
+  /** Dungeons finished at least once. */
+  cleared?: string[];
 }
 export const NEW_NAVI: Navi = { v: 1, level: 5, xp: 0, skin: "NAVI", skins: ["NAVI"], updatedAt: 0 };
 

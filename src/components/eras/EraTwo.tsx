@@ -17,6 +17,8 @@ import { ZONES } from "@/lib/wilds";
 import NaviFigure from "./NaviFigure";
 import CommandDeck, { BondCard } from "./CommandDeck";
 import DataDive from "./DataDive";
+import Dungeon from "./Dungeon";
+import { DUNGEONS, reward } from "@/lib/dungeon";
 import { Deed, grow, nature, NATURES } from "@/lib/deck";
 import { dayKey } from "@/lib/eraOne";
 import SkinPicker from "./SkinPicker";
@@ -42,6 +44,7 @@ export default function EraTwo() {
   const [zone, setZone] = useState<string | null>(null);
   const [levelled, setLevelled] = useState(0);
   const [diving, setDiving] = useState(false);
+  const [delve, setDelve] = useState<string | null>(null);
   const [playing, setPlaying] = useState(true);
   const [sheet, setSheet] = useState<"build" | "adventure" | "quests" | "navi" | null>(null);
   const wasLevel = useRef(0);
@@ -258,6 +261,27 @@ export default function EraTwo() {
         }}
       />,
       true,
+    );
+  }
+
+  if (delve) {
+    return stage(
+      <Dungeon
+        id={delve}
+        sound={sound}
+        navi={<NaviFigure skin={navi.skin} art={art} px={44} />}
+        onLeave={(won, treasures) => {
+          const d = DUNGEONS[delve];
+          const got = reward(delve, navi.cleared ?? [], won, treasures);
+          setDelve(null);
+          update((s) => ({ ...s, crystals: s.crystals + got.crystals, essence: s.essence + got.essence, wins: s.wins + (won ? 1 : 0) }));
+          if (won) {
+            updateNavi((n) => ({ ...capture(train(n, questXp(n) * (got.first ? 3 : 1)).navi, d.boss.skin), cleared: [...new Set([...(n.cleared ?? []), d.id])] }));
+            bond("wins");
+            say(`${d.name} cleared: ◆${got.crystals} ✧${got.essence}.${got.first ? ` Your Navi can now wear ${d.boss.skin}.` : ""}`);
+          } else if (got.crystals) say(`You carry out ◆${got.crystals}.`);
+        }}
+      />,
     );
   }
 
@@ -503,6 +527,14 @@ export default function EraTwo() {
       )}
             </>)}
             {panel === "adventure" && (<>
+      <div className="grid grid-cols-2 gap-2">
+        {Object.values(DUNGEONS).map((d) => (
+          <button key={d.id} className="era-card era-static rounded-xl border-2 border-indigo-300/70 p-2 text-left text-sm text-cyan-50" onClick={() => { setNote(""); setSheet(null); setDelve(d.id); }}>
+            <b className="block">🗝 {d.name}</b>
+            <span className="text-xs text-muted-foreground">{navi.cleared?.includes(d.id) ? "Cleared ✓" : "Dungeon"}</span>
+          </button>
+        ))}
+      </div>
       <div className="rounded-xl border-2 border-amber-700 bg-amber-950/40 p-2">
         <b className="font-mono text-xs text-amber-100">ADVENTURE: RUN, JUMP AND FIGHT</b>
         <div className="mt-1 flex gap-2 overflow-x-auto pb-1">

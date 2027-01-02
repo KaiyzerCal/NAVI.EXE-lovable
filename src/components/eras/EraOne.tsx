@@ -14,6 +14,9 @@ import Trophies from "./Trophies";
 import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
 import DataDive from "./DataDive";
+import Dungeon from "./Dungeon";
+import { reward } from "@/lib/dungeon";
+import { capture } from "@/lib/oneNavi";
 import { BondCard } from "./CommandDeck";
 import { Deed, grow, nature, NATURES } from "@/lib/deck";
 import { useAppData } from "@/contexts/AppDataContext";
@@ -63,6 +66,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [boss, setBoss] = useState(false);
   const [inside, setInside] = useState(false);
   const [diving, setDiving] = useState(false);
+  const [delve, setDelve] = useState(false);
   const { navi, updateNavi } = useNavi();
   const [wiping, setWiping] = useState(false);
   const { quests, questsLoading } = useAppData();
@@ -254,14 +258,32 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
 
   return (
     <div className="era-play era-one space-y-3" style={{ "--aura": NATURES[nature(navi?.bond)].aura } as React.CSSProperties}>
-      {!inside && !diving && (
+      {!inside && !diving && !delve && (
       <div className="rounded border-2 border-cyan-500/80 bg-slate-950/85 font-mono text-xs text-cyan-50">
         <p className="bg-cyan-700/80 px-2 py-0.5 font-bold">TO-DO</p>
         <ul className="grid grid-cols-2 gap-x-2 px-2 py-1">
           {todo.map(([label, ticked]) => <li key={label}>{ticked ? "[x]" : "[ ]"} {label}</li>)}
         </ul>
       </div>)}
-      {diving ? (
+      {delve && navi ? (
+        <Dungeon
+          id="drive"
+          retro
+          sound={sound}
+          navi={<NaviFigure skin={navi.skin} pixel px={40} />}
+          onLeave={(won, treasures) => {
+            const got = reward("drive", navi.cleared ?? [], won, treasures);
+            setDelve(false);
+            const sparks = won ? (got.first ? 10 : 3) : treasures;
+            world((w) => ({ ...w, sparks: w.sparks + sparks }));
+            if (won) {
+              updateNavi((n) => ({ ...capture(train(n, questXp(n) * (got.first ? 3 : 1)).navi, "HEXCORE"), cleared: [...new Set([...(n.cleared ?? []), "drive"])] }));
+              bond("wins");
+              setRemark(`The Old Drive is clear. ✦${sparks}.`);
+            }
+          }}
+        />
+      ) : diving ? (
         <DataDive onExit={() => setDiving(false)} onClear={() => { finishedOne(); world((w) => ({ ...w, sparks: w.sparks + 1 })); }} />
       ) : inside && navi ? (
         <Overworld
@@ -344,6 +366,11 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
             ◆ Data dive: repair your open quests
           </button>
         )}
+        {save.chapter !== "tap" && save.chapter !== "bot" && (
+          <button className="w-full rounded border-2 border-amber-400 py-3 font-mono text-sm text-amber-100" onClick={() => setDelve(true)}>
+            🗝 The Old Drive (dungeon)
+          </button>
+        )}
         <div className="flex justify-between gap-2 text-xs text-primary">
           <button className="sm:hidden" onClick={() => setWhole((w) => !w)}>{whole ? "Zoom in" : "See the whole room"}</button>
           {hotspots.filter((h) => h.ready).map((h) => (
@@ -361,8 +388,8 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           </div>
         </>
       )}
-      {!fight && !bot && !inside && !diving && dialog}
-      {!fight && !bot && !diving && inRoom && (
+      {!fight && !bot && !inside && !diving && !delve && dialog}
+      {!fight && !bot && !diving && !delve && inRoom && (
         <>
           {!inside && save.chapter === "done" && !save.world.reset && (
             <div className="rounded-lg border border-fuchsia-500/50 bg-slate-950/90 p-3 font-mono space-y-2">

@@ -13,6 +13,9 @@ import NaviFigure from "./NaviFigure";
 import Trophies from "./Trophies";
 import { RoomScenery } from "./Scenery";
 import QuestLog from "./QuestLog";
+import DataDive from "./DataDive";
+import { BondCard } from "./CommandDeck";
+import { Deed, grow, nature, NATURES } from "@/lib/deck";
 import { useAppData } from "@/contexts/AppDataContext";
 import { brew, canReset, NEW_WORLD, eraOneArt, eraOneRogue, ERA_ONE_ROGUES, countQuests, drink, newDay, restore, ROOM_GIFTS, roomTrophies, TEA_COST, tune, restoreCost, RESET_NEEDS, settle, World } from "@/lib/eraOneWorld";
 import { useGameArt } from "./art";
@@ -59,6 +62,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   const [whole, setWhole] = useState(false);
   const [boss, setBoss] = useState(false);
   const [inside, setInside] = useState(false);
+  const [diving, setDiving] = useState(false);
   const { navi, updateNavi } = useNavi();
   const [wiping, setWiping] = useState(false);
   const { quests, questsLoading } = useAppData();
@@ -113,6 +117,8 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
   if (!save) return <p className="text-sm text-muted-foreground">Booting…</p>;
 
   const play = (kind: Parameters<typeof sfx>[0]) => { if (soundRef.current) sfx(kind); };
+  const bond = (deed: Deed) => updateNavi((n) => grow(n, deed, dayKey(new Date())));
+  const finishedOne = () => { play("gain"); world((w) => ({ ...w, explore: { ...explorer(w.explore), chips: explorer(w.explore).chips + 1 } })); updateNavi((n) => train(n, questXp(n)).navi); bond("quests"); };
   const go = (step: Step, patch: Partial<EraOneSave> = {}) => {
     setText("");
     update((s) => ({ ...s, ...patch, step }));
@@ -247,15 +253,17 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
     : [];
 
   return (
-    <div className="era-play space-y-3">
-      {!inside && (
+    <div className="era-play era-one space-y-3" style={{ "--aura": NATURES[nature(navi?.bond)].aura } as React.CSSProperties}>
+      {!inside && !diving && (
       <div className="rounded border-2 border-cyan-500/80 bg-slate-950/85 font-mono text-xs text-cyan-50">
         <p className="bg-cyan-700/80 px-2 py-0.5 font-bold">TO-DO</p>
         <ul className="grid grid-cols-2 gap-x-2 px-2 py-1">
           {todo.map(([label, ticked]) => <li key={label}>{ticked ? "[x]" : "[ ]"} {label}</li>)}
         </ul>
       </div>)}
-      {inside && navi ? (
+      {diving ? (
+        <DataDive onExit={() => setDiving(false)} onClear={() => { finishedOne(); world((w) => ({ ...w, sparks: w.sparks + 1 })); }} />
+      ) : inside && navi ? (
         <Overworld
           explore={explorer(save.world.explore)}
           sparks={save.world.sparks}
@@ -265,7 +273,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           naviArt={urls?.["navi1.webp"]}
           onNavi={updateNavi}
           onChange={(explore) => world((w) => ({ ...w, explore }))}
-          onWin={(n) => { world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
+          onWin={(n) => { bond("wins"); world((w) => ({ ...w, sparks: w.sparks + n, wins: w.wins + 1, static: Math.max(0, w.static - n) })); play("win"); }}
           onTea={() => world(drink)}
           onFindTea={() => world((w) => ({ ...w, tea: Math.min(3, w.tea + 1) }))}
           onSpendSparks={(n) => world((w) => ({ ...w, sparks: Math.max(0, w.sparks - n) }))}
@@ -290,6 +298,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
               if (save.chapter === "done" && !boss) world((w) => ({ ...w, static: Math.min(100, w.static + 5) }));
               return;
             }
+            bond("wins");
             if (save.chapter !== "done") return progress(advance);
             if (boss) { world((w) => ({ ...w, reset: true, waiting: 0, static: 0 })); setWiping(true); window.setTimeout(afterReset, 3200); return; }
             world((w) => settle(w, f.rogue));
@@ -315,6 +324,7 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
             const lines = [`I am here, ${held}.`, "Tell me what you are doing next.", "That lantern is our favourite thing.", save.world.static > 60 ? "The static is loud today. One small quest would help." : "It is quiet. Good quiet."];
             setRemark(lines[Math.floor(Math.random() * lines.length)]);
             play("gain");
+            bond("talks");
           }}
           className={`${whole ? "aspect-video" : "aspect-[4/5] sm:aspect-video"} transition-[filter] duration-1000 ${save.step === "stand" || save.world.restored > 2 ? "brightness-125" : ""}`}
           background={urls["room.webp"]}
@@ -327,6 +337,11 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
         {save.chapter !== "tap" && save.chapter !== "bot" && (
           <button className="w-full rounded border-2 border-cyan-400 py-3 font-mono text-sm text-cyan-100" onClick={() => setInside(true)}>
             ▶ Dive into the computer
+          </button>
+        )}
+        {save.chapter !== "tap" && save.chapter !== "bot" && (
+          <button className="w-full rounded border-2 border-fuchsia-400 py-3 font-mono text-sm text-fuchsia-100" onClick={() => setDiving(true)}>
+            ◆ Data dive: repair your open quests
           </button>
         )}
         <div className="flex justify-between gap-2 text-xs text-primary">
@@ -346,8 +361,8 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
           </div>
         </>
       )}
-      {!fight && !bot && !inside && dialog}
-      {!fight && !bot && inRoom && (
+      {!fight && !bot && !inside && !diving && dialog}
+      {!fight && !bot && !diving && inRoom && (
         <>
           {!inside && save.chapter === "done" && !save.world.reset && (
             <div className="rounded-lg border border-fuchsia-500/50 bg-slate-950/90 p-3 font-mono space-y-2">
@@ -406,7 +421,8 @@ export default function EraOne({ onIsland }: { onIsland?: () => void }) {
               {save.world.dex.length > 0 && <p className="text-[11px] capitalize text-muted-foreground">Settled: {save.world.dex.join(", ").toLowerCase()}</p>}
             </div>
           )}
-          <QuestLog onFinish={() => { play("gain"); world((w) => ({ ...w, explore: { ...explorer(w.explore), chips: explorer(w.explore).chips + 1 } })); updateNavi((n) => train(n, questXp(n)).navi); }} />
+          <QuestLog onFinish={finishedOne} />
+          {navi && <BondCard navi={navi} />}
           {save.chapter === "done" && save.world.reset && (
             <button className="w-full rounded border border-cyan-500/60 py-2 text-xs text-cyan-100" onClick={() => world((w) => ({ ...w, reset: false, static: 30, waiting: 1 }))}>
               Return to living in this universe

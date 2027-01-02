@@ -265,3 +265,44 @@ html[data-era="2"] body { background-image: linear-gradient(180deg, rgba(56, 189
 .era-play .text-\[9px\], .era-play .text-\[10px\] { font-size: 12px; line-height: 1.35; }
 .era-play .text-\[11px\], .era-play .text-xs { font-size: 13px; line-height: 1.4; }
 .era-play button:disabled { opacity: 0.6; }
+
+/* The eras' storybook look: twilight skies and glowing glass panels. */
+.era-play .era-glass, .era-play div[class*="bg-slate-950"][class*="border"] {
+  background-image: linear-gradient(160deg, rgba(88, 80, 200, 0.42), rgba(20, 24, 70, 0.15) 55%, rgba(14, 116, 144, 0.28));
+  border: 2px solid rgba(190, 210, 255, 0.65);
+  box-shadow: 0 0 16px rgba(129, 140, 248, 0.45), inset 0 0 18px rgba(165, 180, 252, 0.18);
+  border-radius: 1.1rem;
+}
+.era-play .era-glass { background-color: rgba(10, 14, 44, 0.92); }
+.era-play .era-card { background-image: linear-gradient(135deg, var(--card-tint, rgba(148, 163, 184, 0.35)), rgba(10, 14, 44, 0.92) 70%); }
+.era-flame { --card-tint: rgba(249, 115, 22, 0.6); }
+.era-flow { --card-tint: rgba(56, 189, 248, 0.6); }
+.era-growth { --card-tint: rgba(74, 222, 128, 0.55); }
+.era-signal { --card-tint: rgba(250, 204, 21, 0.55); }
+.era-static { --card-tint: rgba(192, 132, 252, 0.6); }
+.era-data { --card-tint: rgba(45, 212, 191, 0.6); }
+.era-two { font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+.era-twilight { background: linear-gradient(180deg, #1e1b4b 0%, #4c3a8c 38%, #c2699a 68%, #f7a863 100%); }
+.era-dusk {
+  background:
+    radial-gradient(120% 60% at 80% 0%, rgba(255, 214, 165, 0.35), transparent 60%),
+    linear-gradient(180deg, rgba(98, 84, 214, 0.72), rgba(190, 120, 220, 0.42) 45%, rgba(255, 166, 110, 0.5));
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 90px rgba(30, 20, 90, 0.75);
+}
+.era-motes {
+  background-image: radial-gradient(2px 2px at 20px 30px, #fff 60%, transparent), radial-gradient(2.5px 2.5px at 110px 90px, #fde68a 60%, transparent),
+    radial-gradient(1.5px 1.5px at 70px 160px, #bae6fd 60%, transparent), radial-gradient(2px 2px at 170px 200px, #fbcfe8 60%, transparent);
+  background-size: 200px 230px;
+  animation: era-drift 18s linear infinite;
+  opacity: 0.75;
+}
+@keyframes era-drift { to { background-position: 60px -230px; } }
+.era-dive {
+  background-color: #071233;
+  background-image: linear-gradient(rgba(56, 189, 248, 0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.18) 1px, transparent 1px);
+  background-size: 28px 28px;
+  box-shadow: inset 0 0 60px rgba(99, 102, 241, 0.8);
+}
+.era-corrupt { background: repeating-linear-gradient(135deg, rgba(134, 25, 143, 0.75) 0 10px, rgba(76, 5, 95, 0.75) 10px 14px); }
+@media (prefers-reduced-motion: reduce) { .era-motes { animation: none; } }

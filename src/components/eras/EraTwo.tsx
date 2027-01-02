@@ -15,6 +15,10 @@ import { Chibi } from "./Toon";
 import { startField, Field } from "@/lib/tactics";
 import { ZONES } from "@/lib/wilds";
 import NaviFigure from "./NaviFigure";
+import CommandDeck, { BondCard } from "./CommandDeck";
+import DataDive from "./DataDive";
+import { Deed, grow, nature, NATURES } from "@/lib/deck";
+import { dayKey } from "@/lib/eraOne";
 import SkinPicker from "./SkinPicker";
 import { useNavi } from "./useNavi";
 import { capture, lesson, questXp, train, wear } from "@/lib/oneNavi";
@@ -37,6 +41,7 @@ export default function EraTwo() {
   const [arena, setArena] = useState<Field | null>(null);
   const [zone, setZone] = useState<string | null>(null);
   const [levelled, setLevelled] = useState(0);
+  const [diving, setDiving] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [sheet, setSheet] = useState<"build" | "adventure" | "quests" | "navi" | null>(null);
   const wasLevel = useRef(0);
@@ -98,6 +103,9 @@ export default function EraTwo() {
     if (wasLevel.current && navi.level > wasLevel.current) setLevelled(navi.level);
     wasLevel.current = navi.level;
   }, [navi?.level]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const bond = (deed: Deed) => updateNavi((n) => grow(n, deed, dayKey(new Date())));
+  const aura = { "--aura": NATURES[nature(navi?.bond)].aura } as React.CSSProperties;
 
   if (!save || !save.town || !navi) return <p className="text-sm text-muted-foreground">Waking the island…</p>;
 
@@ -173,7 +181,7 @@ export default function EraTwo() {
   const program = (species: string, side: "mine" | "theirs") => <NaviFigure skin={species} art={art} px={58} back={side === "mine"} />;
 
   const stage = (screen: React.ReactNode, island = false) => (
-    <div className="era-play fixed inset-0 z-[60] !m-0 overflow-y-auto bg-slate-950">
+    <div className="era-play era-two era-twilight fixed inset-0 z-[60] !m-0 overflow-y-auto" style={aura}>
       {/* Battles are fought on your island, which stays in view behind the board. */}
       {island && (
         <div className="pointer-events-none fixed inset-0 opacity-60" aria-hidden="true">
@@ -197,6 +205,7 @@ export default function EraTwo() {
           setZone(null);
           const fresh = r.boss && !navi.skins.includes(z.boss.skin);
           updateNavi((n) => { const t = train(n, r.xp).navi; return r.boss ? capture(t, z.boss.skin) : t; });
+          if (r.boss) bond("wins");
           update((s) => ({ ...s, crystals: s.crystals + r.crystals, wins: s.wins + (r.boss ? 1 : 0) }));
           say(`Back from ${z.name}: ◆${r.crystals}, ${r.xp} xp, ${r.kills} beaten.${fresh ? ` Your Navi can now wear ${z.boss.skin}.` : ""}`);
         }}
@@ -216,6 +225,7 @@ export default function EraTwo() {
           const rogue = b.theirs[0].species;
           const fresh = !navi.skins.includes(rogue);
           updateNavi((n) => capture(train(n, lesson(b)).navi, rogue));
+          bond("wins");
           update((s) => winFight(s, { over: "won", rogue, tier: gate.tier } as Parameters<typeof winFight>[1]));
           play("win");
           say(`◆${fightPay(gate.tier, save)} crystals.${fresh ? ` Your Navi can now wear ${rogue}.` : ""}`);
@@ -241,12 +251,22 @@ export default function EraTwo() {
           setArena(null);
           if (b.over !== "won") return say(`${rival.who} and ${rival.navi} take it. Train up and come back.`);
           updateNavi((n) => train(n, lesson(b)).navi);
+          bond("wins");
           update(winArena);
           play("win");
           say(`You beat ${rival.who} and ${rival.navi}. ◆${arenaPay(save.arena).crystals} ✧${arenaPay(save.arena).essence}.`);
         }}
       />,
       true,
+    );
+  }
+
+  if (diving) {
+    return stage(
+      <DataDive
+        onExit={() => { setDiving(false); void readLife(); }}
+        onClear={() => { play("win"); updateNavi((n) => train(n, questXp(n)).navi); bond("quests"); update((s) => ({ ...s, crystals: s.crystals + 20 })); }}
+      />,
     );
   }
 
@@ -266,7 +286,7 @@ export default function EraTwo() {
   const tab = "flex flex-1 flex-col items-center rounded-xl border-b-4 py-1 text-[10px] font-bold";
 
   return (
-    <div className="era-play fixed inset-0 z-[60] !m-0 overflow-hidden bg-sky-700">
+    <div className="era-play era-two era-twilight fixed inset-0 z-[60] !m-0 overflow-hidden" style={aura}>
       <TownView
         town={town}
         partners={save.partners.filter((p) => save.jobs[p] !== "scout")}
@@ -275,10 +295,13 @@ export default function EraTwo() {
         raiding={raid === "running"}
         onTile={onTile}
         onBuilding={(x) => { if (!moving) { setSelected(x.id); setPlacing(null); setNote(""); setSheet(null); } }}
-        onTalk={talk}
-        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => talk("navi")}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={68} /></button>}
+        onTalk={(who) => { talk(who); if (who === "navi") bond("talks"); }}
+        navi={<button style={{ pointerEvents: "auto" }} aria-label="Talk to your Navi" onClick={() => { talk("navi"); bond("talks"); }}><NaviFigure skin={navi.skin} art={urls?.["navi2.webp"]} px={68} /></button>}
         fill
       />
+      {/* Evening light and drifting sparks over the island. */}
+      <div className="era-dusk pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="era-motes pointer-events-none absolute inset-0" aria-hidden="true" />
       {levelled > 0 && (
         <div key={levelled} className="toon-level pointer-events-none fixed inset-x-0 top-1/3 z-[70] text-center text-3xl font-black text-amber-300" style={{ textShadow: "0 0 8px #000, 0 3px 0 #7c2d12" }} onAnimationEnd={() => setLevelled(0)} role="status">
           LEVEL UP! Lv{levelled}
@@ -501,6 +524,9 @@ export default function EraTwo() {
           ⚔ Arena: you and your Navi vs {arenaRival(save.arena).who} and {arenaRival(save.arena).navi}
         </button>
       )}
+      <button className="w-full rounded-full border-2 border-fuchsia-400 py-3 font-mono text-sm text-fuchsia-100" onClick={() => { setSheet(null); setDiving(true); }}>
+        ◆ Data dive: repair your open quests (+20 ◆ each)
+      </button>
       {(
         <Link to="/oasis" className="block w-full rounded border-2 border-cyan-400 py-3 text-center font-mono text-sm text-cyan-100">
           ▶ Dive from your island into the Oasis
@@ -515,7 +541,7 @@ export default function EraTwo() {
         </div>
         <p className="text-sm">{chapter.goal}</p>
       </div>
-      <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); updateNavi((n) => train(n, questXp(n)).navi); void readLife(); }} />
+      <QuestLog onFinish={() => { play("gain"); say("That one was real. Essence incoming."); updateNavi((n) => train(n, questXp(n)).navi); bond("quests"); void readLife(); }} />
       <p className="text-[11px] text-muted-foreground">Each real quest you finish brings ✧30 essence and completes all building work. New land opens with each Town Hall level; the Static can end the cycle at Hall 7 after 5 raids won.</p>
       <Trophies list={trophies(save)} />
 
@@ -531,12 +557,14 @@ export default function EraTwo() {
         Your Navi Lv{navi.level} · change skin ({navi.skins.length})
       </button>
       {wardrobe && <SkinPicker navi={navi} art={art} onWear={(skin) => updateNavi((n) => wear(n, skin))} />}
+      <BondCard navi={navi} />
+      <CommandDeck navi={navi} quests={save.quests} onChange={updateNavi} />
             </>)}
           </div>
         )}
         <div className="pointer-events-auto mx-auto flex w-full max-w-md gap-1">
           {([["build", "🔨", "Build"], ["quests", "📜", "Quests"], ["adventure", "⚔", "Adventure"], ["navi", "🤖", "Navi"]] as const).map(([id, icon, label]) => (
-            <button key={id} aria-pressed={sheet === id} className={`${tab} ${sheet === id ? "border-amber-800 bg-amber-400 text-slate-950" : "border-slate-900 bg-slate-800 text-white"}`} onClick={() => open(id)}>
+            <button key={id} aria-pressed={sheet === id} className={`${tab} ${sheet === id ? "border-amber-800 bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950" : "border-indigo-950 bg-gradient-to-b from-indigo-500 to-indigo-800 text-white"}`} onClick={() => open(id)}>
               <span className="text-lg" aria-hidden="true">{icon}</span>{label}
             </button>
           ))}

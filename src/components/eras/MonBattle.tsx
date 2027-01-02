@@ -1,6 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { cardPower } from "@/lib/deck";
 import { Action, ABILITIES, Battle, Fighter, Side, MOVES, movesOf, SPECIES, stats, syncChance, turn } from "@/lib/monsters";
 import { sfx } from "./chiptune";
+import SkillCards from "./SkillCards";
 
 interface Props {
   start: Battle;
@@ -48,6 +50,7 @@ export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound
   const [orders, setOrders] = useState<Action[]>([]);
   const [menu, setMenu] = useState<"moves" | "team">("moves");
   const [turns, setTurns] = useState(0);
+  const [used, setUsed] = useState<string[]>([]);
   const [aim, setAim] = useState(0);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, []);
@@ -114,6 +117,7 @@ export default function MonBattle({ start, retro, art, chips = 0, tea = 0, sound
               </button>
             ))}
           </div>
+          {retro && <SkillCards used={used} onPlay={(c) => { setUsed((u) => [...u, c.name]); give({ kind: "card", name: c.name, effect: c.kind, power: cardPower(c) }); }} />}
           <div className="grid grid-cols-4 gap-2 text-xs">
             <button className={`${pick} border-slate-500 text-slate-100`} disabled={!bench.length} onClick={() => setMenu("team")}>Team</button>
             <button className={`${pick} border-amber-500 text-amber-100`} disabled={!b.wild || chips <= 0} onClick={() => give({ kind: "sync" })} title={b.wild ? `${Math.round(syncChance(b.theirs[target]) * 100)}% chance` : "Only wild programs can be synced"}>

@@ -111,7 +111,7 @@ export const DEX = Object.keys(SPECIES);
 
 export interface Base { hp: number; atk: number; def: number; spd: number }
 /** `base` overrides the species' strength: your Navi keeps its own in any skin. */
-export interface Mon { name: string; species: string; level: number; xp: number; hp: number; status: Status; base?: Base }
+export interface Mon { name: string; species: string; level: number; xp: number; hp: number; status: Status; base?: Base; moves?: string[] }
 
 export function stats(m: Pick<Mon, "species" | "level" | "base">) {
   const own = SPECIES[m.species];
@@ -121,7 +121,7 @@ export function stats(m: Pick<Mon, "species" | "level" | "base">) {
 }
 
 /** The four newest moves it knows. */
-export const movesOf = (m: Mon) => SPECIES[m.species].learns.filter(([at]) => at <= m.level).map(([, n]) => n).slice(-4);
+export const movesOf = (m: Mon) => m.moves?.length ? m.moves : SPECIES[m.species].learns.filter(([at]) => at <= m.level).map(([, n]) => n).slice(-4);
 
 export function makeMon(species: string, level: number, name = species): Mon {
   return { name, species, level, xp: 0, hp: stats({ species, level }).hp, status: null };
@@ -171,6 +171,7 @@ export type Action =
   | { kind: "switch"; to: number }
   | { kind: "sync" }
   | { kind: "tea" }
+  | { kind: "card"; name: string; effect: "strike" | "mend" | "ward"; power: number }
   | { kind: "run" };
 
 const enter = (m: Mon): Fighter => ({ ...m, atkDown: 0, guarding: false });
@@ -264,6 +265,27 @@ export function turn(state: Battle, orders: Action[], rng: () => number = Math.r
       me.hp = Math.min(max, me.hp + Math.round(max * 0.5));
       me.status = null;
       b.log.push(`Warm tea. ${me.name} feels much better.`);
+      continue;
+    }
+    if (act.kind === "card") {
+      const max = stats(me).hp;
+      const j = b.out[other].find((k) => b[other][k].hp > 0);
+      if (act.effect === "strike" && j !== undefined) {
+        const foe = b[other][j];
+        const hit = Math.max(1, Math.round(stats(foe).hp * act.power));
+        foe.hp = Math.max(0, foe.hp - hit);
+        b.log.push(`${act.name}! The card cuts ${foe.name} for ${hit}.`);
+        if (foe.hp === 0) b.log.push(`${foe.name} went dark.`);
+        settle(b);
+      } else if (act.effect === "mend") {
+        me.hp = Math.min(max, me.hp + Math.round(max * act.power));
+        me.status = null;
+        b.log.push(`${act.name}. ${me.name} recovers.`);
+      } else {
+        me.guarding = true;
+        me.hp = Math.min(max, me.hp + Math.round((max * act.power) / 3));
+        b.log.push(`${act.name}. A ward wraps ${me.name}.`);
+      }
       continue;
     }
     if (act.kind === "sync") {

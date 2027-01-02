@@ -1,5 +1,6 @@
 // Your one Navi. It keeps its level and the skins it has captured through every era;
 // the skin it wears decides its type and moves.
+import { bondEdge, Bond, deckOf } from "./deck";
 import { Battle, makeMon, Mon, SPECIES, stats, xpNeeded } from "./monsters";
 
 export interface Navi {
@@ -9,6 +10,9 @@ export interface Navi {
   skin: string;
   skins: string[];
   updatedAt: number;
+  /** Moves picked for the command deck. */
+  deck?: string[];
+  bond?: Bond;
 }
 export const NEW_NAVI: Navi = { v: 1, level: 5, xp: 0, skin: "NAVI", skins: ["NAVI"], updatedAt: 0 };
 
@@ -24,8 +28,8 @@ export const NAVI_BASE = { hp: 120, atk: 90, def: 85, spd: 75 };
 
 /** The Navi as a fighter. `edge` is a boost for one fight, from gear and the like. */
 export function naviMon(n: Navi, hp: number | null = null, edge = 0): Mon {
-  const level = n.level + edge;
-  const m: Mon = { ...makeMon(n.skin, level, "Your Navi"), base: NAVI_BASE };
+  const level = n.level + edge + bondEdge(n);
+  const m: Mon = { ...makeMon(n.skin, level, "Your Navi"), base: NAVI_BASE, moves: deckOf(n) };
   const full = stats(m).hp;
   return { ...m, hp: hp === null ? full : Math.max(1, Math.min(full, hp)) };
 }

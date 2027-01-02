@@ -2,6 +2,8 @@ import { Suspense, useEffect, useState } from "react";
 import { skinSprite } from "@/components/SkinArt";
 import { act, canMove, Fight, Move } from "@/lib/eraTwo";
 import { sfx } from "./chiptune";
+import SkillCards from "./SkillCards";
+import { Card, playCard } from "@/lib/deck";
 
 interface Props { start: Fight; winLabel: string; tea?: number; onTea?: () => void; foeArt?: string; foeHue?: number; retro?: boolean; chips?: number; onSync?: (f: Fight) => Fight; partners: string[]; naviArt?: string; naviNode?: React.ReactNode; sound: boolean; onEnd: (f: Fight) => void }
 
@@ -18,6 +20,7 @@ function Bar({ value, max, tone }: { value: number; max: number; tone: string })
 export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foeHue = 0, retro = false, chips = 0, onSync, partners, naviArt, naviNode, sound, onEnd }: Props) {
   const [f, setF] = useState(start);
   const [shake, setShake] = useState(0);
+  const [used, setUsed] = useState<string[]>([]);
   const [floats, setFloats] = useState({ me: 0, foe: 0 });
   const Rogue = skinSprite(f.rogue);
 
@@ -31,6 +34,15 @@ export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foe
     if (m === "item") onTea?.();
     const next = act(f, m, partners, Math.random());
     setFloats({ me: next.hp - f.hp, foe: next.foe - f.foe });
+    setF(next);
+  };
+
+  const card = (c: Card) => {
+    if (sound) sfx("hit");
+    setShake((n) => n + 1);
+    const next = playCard(f, c);
+    setFloats({ me: next.hp - f.hp, foe: next.foe - f.foe });
+    setUsed((u) => [...u, c.name]);
     setF(next);
   };
 
@@ -74,6 +86,7 @@ export default function FightView({ start, winLabel, tea = 0, onTea, foeArt, foe
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-2">
+          <div className="col-span-2"><SkillCards used={used} onPlay={card} /></div>
           {chips > 0 && onSync && (
             <button onClick={trySync} className="rounded border border-amber-500 py-3 text-sm text-amber-100">SYNC ({chips})</button>
           )}

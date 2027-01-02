@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { active, asBattle, cast, COLS, cost, endTurn, Field, reach, reachable, ROWS, targets, think, tileKey, Unit, walk } from "@/lib/tactics";
-import { Battle, movesOf, stats } from "@/lib/monsters";
+import { Battle, MOVES, movesOf, stats } from "@/lib/monsters";
 import { sfx } from "./chiptune";
 import type { BattleFx } from "./battleFx";
 import { useStage } from "./useStage";
@@ -124,8 +124,9 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
           <span key={u.id} className={`shrink-0 rounded-full border-2 px-2 py-0.5 text-[10px] ${u.id === me.id ? "border-amber-300 bg-amber-300 font-bold text-slate-950" : u.side === "mine" ? "border-cyan-500 text-cyan-100" : "border-rose-500 text-rose-100"}`}>{u.name}</span>
         ))}
       </div>
-      <div className="relative overflow-hidden rounded-xl border-4 border-amber-800 bg-gradient-to-b from-sky-500/80 to-indigo-950/80">
-        <svg viewBox={`${LEFT} ${TOP} ${WIDTH} ${HEIGHT}`} className="block w-full">{ground}{tiles}</svg>
+      <div className="relative overflow-hidden rounded-3xl border-2 border-indigo-200/70 bg-gradient-to-b from-indigo-950/90 via-purple-900/70 to-orange-400/50 shadow-[0_0_18px_rgba(129,140,248,0.6)]">
+        <div className="era-motes pointer-events-none absolute inset-0" aria-hidden="true" />
+        <svg viewBox={`${LEFT} ${TOP} ${WIDTH} ${HEIGHT}`} className="relative block w-full">{ground}{tiles}</svg>
         {[...f.units].filter((u) => u.hp > 0).sort((a, b) => a.x + a.y - b.x - b.y).map((u) => {
           const p = iso(...(shown[u.id] ?? [u.x, u.y]));
           const max = stats(u).hp;
@@ -158,7 +159,7 @@ export default function Tactics({ start, sound, art, onEnd }: Props) {
             {mine && movesOf(me).map((n) => (
               <button key={n} aria-pressed={move === n} disabled={me.ap < cost(n)}
                 onClick={() => { if (reach(n) === 0) { setF((now) => cast(now, n, me.id, Math.random())); setMove(null); } else setMove((m) => (m === n ? null : n)); }}
-                className={`rounded-lg border-2 py-2 text-xs disabled:opacity-40 ${move === n ? "border-amber-300 bg-amber-300/20 text-amber-100" : "border-cyan-700 text-cyan-100"}`}>
+                className={`era-card era-${MOVES[n].kind} rounded-xl border-2 py-2 text-xs disabled:opacity-40 ${move === n ? "border-amber-300 text-amber-100 shadow-[0_0_12px_#fcd34d]" : "border-indigo-300/60 text-cyan-50"}`}>
                 <b className="block">{n}</b>
                 <span className="text-muted-foreground">★{cost(n)} · {reach(n) ? `reach ${reach(n)}` : "self"}</span>
               </button>

@@ -787,6 +787,22 @@ export type Database = {
         }
         Relationships: []
       }
+      era_testers: {
+        Row: {
+          added_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       feed_replies: {
         Row: {
           content: string
@@ -4581,6 +4597,7 @@ export type Database = {
         Args: { _party_id: string; _role: string; _user_id: string }
         Returns: boolean
       }
+      can_play_eras: { Args: Record<PropertyKey, never>; Returns: boolean }
       cancel_plan: { Args: { p_plan: string }; Returns: undefined }
       capture_activity: {
         Args: { p_name: string; p_note?: string; p_xp: number }

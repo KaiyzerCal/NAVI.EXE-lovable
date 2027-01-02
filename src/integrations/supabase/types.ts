@@ -765,6 +765,34 @@ export type Database = {
           },
         ]
       }
+      era_gifts: {
+        Row: {
+          claimed: boolean
+          created_at: string
+          from_id: string
+          id: string
+          skin: string
+          to_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed?: boolean
+          created_at?: string
+          from_id?: string
+          id?: string
+          skin: string
+          to_id: string
+        }
+        Update: {
+          claimed?: boolean
+          created_at?: string
+          from_id?: string
+          id?: string
+          skin?: string
+          to_id?: string
+        }
+        Relationships: []
+      }
       era_saves: {
         Row: {
           era: number
@@ -4691,6 +4719,16 @@ export type Database = {
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined }
       disband_party: { Args: { p_party_id: string }; Returns: undefined }
       end_duo: { Args: { p_duo: string }; Returns: undefined }
+      era_players: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          level: number
+          name: string
+          skin: string
+          skins: Json
+          user_id: string
+        }[]
+      }
       evening_checkins: { Args: Record<PropertyKey, never>; Returns: undefined }
       finish_challenges: {
         Args: Record<PropertyKey, never>
@@ -4747,6 +4785,7 @@ export type Database = {
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
       is_blocked_pair: { Args: { p_other: string }; Returns: boolean }
+      is_era_player: { Args: { who: string }; Returns: boolean }
       is_guild_member: {
         Args: { _guild_id: string; _user_id: string }
         Returns: boolean

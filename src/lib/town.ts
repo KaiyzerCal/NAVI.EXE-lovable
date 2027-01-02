@@ -1,6 +1,8 @@
 // Era 2: the town on your island. It grows with real quests and what you spend.
 // Pure rules (the screen supplies the clock and dice); TownView.tsx draws it.
 
+import { trade } from "./world";
+
 export type Kind =
   | "hall" | "mine" | "forge" | "dome" | "gate" | "house" | "store" | "clinic" | "dojo" | "turret" | "market" | "park" | "lab" | "harbor"
   | "barracks" | "wall" | "lamp" | "tree" | "banner" | "fountain" | "statue" | "road";
@@ -61,6 +63,8 @@ export interface Town {
   /** Trained troops, and how many Static camps have fallen. */
   army?: { guard: number; ranger: number; breaker: number };
   camps?: number;
+  /** Outpost level on each settled land across the sea. */
+  lands?: Record<string, number>;
   /** Friendship with each resident. */
   folk?: Record<number, { level: number; chatted?: string; gifted?: string }>;
 }
@@ -189,7 +193,7 @@ export function happiness(t: Town) {
 export function income(t: Town, helpers = 0) {
   const mines = 8 * sum(t, "mine") * (1 + 0.1 * levelOf(t, "lab"));
   const tax = residents(t) * (1 + 0.25 * levelOf(t, "market"));
-  return Math.round((mines + tax) * (0.75 + happiness(t) / 200) + helpers * 4);
+  return Math.round((mines + tax) * (0.75 + happiness(t) / 200) + helpers * 4) + trade(t);
 }
 export const capacity = (t: Town) => 200 + 300 * sum(t, "store") + 100 * hallLevel(t);
 export function waiting(t: Town, now: number, helpers = 0) {

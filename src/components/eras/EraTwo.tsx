@@ -22,6 +22,8 @@ import War from "./War";
 import ArmyPanel from "./ArmyPanel";
 import FolkPanel from "./FolkPanel";
 import FusionLab from "./FusionLab";
+import WorldMap from "./WorldMap";
+import { LANDS, settle } from "@/lib/world";
 import Friends, { Rival } from "./Friends";
 import { SPECIES } from "@/lib/monsters";
 import { NEW_NAVI, naviMon } from "@/lib/oneNavi";
@@ -54,6 +56,7 @@ export default function EraTwo() {
   const [zone, setZone] = useState<string | null>(null);
   const [levelled, setLevelled] = useState(0);
   const [diving, setDiving] = useState(false);
+  const [sailing, setSailing] = useState(false);
   const [delve, setDelve] = useState<string | null>(null);
   const [march, setMarch] = useState<number | null>(null);
   const [duel, setDuel] = useState<{ field: Field; rival: Rival } | null>(null);
@@ -273,6 +276,21 @@ export default function EraTwo() {
         }}
       />,
       true,
+    );
+  }
+
+  if (sailing) {
+    return stage(
+      <WorldMap
+        town={town}
+        wallet={save}
+        onExit={() => setSailing(false)}
+        onSettle={(id) => {
+          update((s) => inTown(s, (w, t) => settle(w, t, id), true));
+          play("build");
+          bond("wins");
+        }}
+      />,
     );
   }
 
@@ -668,6 +686,9 @@ export default function EraTwo() {
               <span className="text-lg" aria-hidden="true">{icon}</span>{label}
             </button>
           ))}
+          <button className={`${tab} border-indigo-950 bg-gradient-to-b from-sky-500 to-sky-800 text-white`} onClick={() => { setSheet(null); setNote(""); setSailing(true); }}>
+            <span className="text-lg" aria-hidden="true">🗺</span>World
+          </button>
           <button className={`${tab} border-emerald-900 bg-emerald-600 text-white`} onClick={gather}>
             <span className="text-lg" aria-hidden="true">◆</span>Gather {Town.waiting(town, now, helpers(save))}
           </button>
